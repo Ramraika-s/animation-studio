@@ -20,13 +20,14 @@ Audio carries retention and comedic/dramatic timing. Output must sound clean, ba
 - Never burn captions onto `hi` or `hinglish` videos unless explicitly overridden for that run, and never mutate `studio_config.json` for one-off runs.
 - Burned captions (when enabled) must stay legible, properly timed, high-contrast, and clear of YouTube UI chrome and speaker faces. Exported `.srt` files must remain clean, accurate, and accurately synced.
 
-## Commercial-Safe Voice Stack
-Use **only** approved commercial-safe TTS models suited to the target language and tone:
-- `Maya 2 Native` (`Maya3` / `Apache-2.0`)
-- `Orpheus 3B`
-- `Chatterbox Multilingual`
-- `IndicF5`
-- `Indic Parler-TTS`
-- `Kokoro-82M` *(English and draft voiceovers only — never final Hindi/Hinglish output)*
+## Commercial-Safe Voice Stack & Routing
+Resolve every line from (1) Character Bible voice lock or (2) `studio_config.json` `voice_routing` for the active language and compute target—never guess models:
+- **Hindi & Hinglish (Cloud GPU primary):** `Maya 2 Native` (`Maya3`, `Apache-2.0`)
+- **English (Expressive primary):** `Orpheus 3B` (`Apache-2.0`)
+- **Emotion-Dial / Cloning (EN & HI):** `Chatterbox Multilingual` (`MIT`)
+- **Local Hindi Fallbacks:** `IndicF5` (`MIT`) and `Indic Parler-TTS` (`Apache-2.0`)
+
+## Kaggle 80% Quota Policy
+Whenever Kaggle weekly GPU usage exceeds `max_weekly_quota_percent` (`80%`, `on_quota_exceeded: "prompt_user"`), **STOP and ask the user** whether to proceed via **Google Colab (`colab_fallback`)** or **Local laptop compute (`local`)**, and strictly follow the user's choice.
 
 Match voice casting consistently to each character across episodes (and across seasons for serialized shows). Never substitute banned non-commercial or scraping TTS tools (see `monetization-and-licenses.md`).

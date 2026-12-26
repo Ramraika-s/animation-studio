@@ -3,11 +3,11 @@
 ## North Star
 Build a 100% free, commercial-safe, multi-genre 2D animation studio producing monetizable, hand-crafted-feeling YouTube episodes (`16:9`) and Shorts (`9:16`) across launch genres (`comedy`, `history`, `dark_romance`) and future user-added categories.
 
-Primary target workstation: Fedora Linux 45, AMD Ryzen 7 8840HS, 32 GB RAM, Radeon 780M iGPU, Wayland. Keep local workflows lightweight; offload heavy generation only through quota-guarded free cloud workers (`kaggle` <= 80% weekly GPU quota, `colab_fallback`).
+Primary target workstation: Fedora Linux 45, AMD Ryzen 7 8840HS, 32 GB RAM, Radeon 780M iGPU, Wayland. Keep local workflows lightweight; offload heavy generation only through quota-guarded free cloud workers (`kaggle` <= 80% weekly GPU quota). When Kaggle weekly GPU usage exceeds 80% (`on_quota_exceeded: "prompt_user"`), **STOP and ask the user** whether to proceed via **Google Colab (`colab_fallback`)** or **Local laptop compute (`local`)**, and strictly follow their choice.
 
 ## Single Source of Truth: `studio_config.json`
 - Read and obey `studio_config.json` (validated via `studio_config.schema.json` and `npm run verify:config`) before **any** creative, audio, caption, lip-sync, format, brand, or compute decision.
-- Never hardcode FPS, loudness, caption burn-in flags, lip-sync modes, or active languages when `studio_config.json` defines them.
+- Never hardcode FPS, loudness, caption burn-in flags, lip-sync modes, voice models (`voice_routing`), or active languages when `studio_config.json` defines them.
 - Each category has exactly one default `active_language` (`en`, `hi`, or `hinglish`). Honor ad-hoc per-run language or compute overrides via CLI/chat without mutating `studio_config.json`.
 - Share each category's `brand_profile` across all languages for that category.
 

@@ -8,9 +8,84 @@
     "compute_mode": "local",
     "kaggle_quota_guard": {
       "max_weekly_quota_percent": 80,
-      "weekly_gpu_hours_limit": 30
+      "weekly_gpu_hours_limit": 30,
+      "on_quota_exceeded": "prompt_user",
+      "quota_exceeded_choices": [
+        "colab_fallback",
+        "local"
+      ]
     },
     "strict_commercial_licenses": true
+  },
+  "voice_routing": {
+    "kaggle": {
+      "en": {
+        "engine": "orpheus_3b",
+        "model": "Orpheus 3B",
+        "license": "Apache-2.0",
+        "default_voice_id": "tara",
+        "supports_emotion_tags": true,
+        "fallback_engines": [
+          "chatterbox_multilingual"
+        ]
+      },
+      "hi": {
+        "engine": "maya2_native",
+        "model": "Maya 2 Native (Maya3)",
+        "license": "Apache-2.0",
+        "default_voice_id": "maya_hi_default",
+        "supports_emotion_tags": true,
+        "fallback_engines": [
+          "chatterbox_multilingual",
+          "indic_f5"
+        ]
+      },
+      "hinglish": {
+        "engine": "maya2_native",
+        "model": "Maya 2 Native (Maya3)",
+        "license": "Apache-2.0",
+        "default_voice_id": "maya_hinglish_default",
+        "supports_emotion_tags": true,
+        "fallback_engines": [
+          "chatterbox_multilingual",
+          "indic_parler_tts"
+        ]
+      }
+    },
+    "local": {
+      "en": {
+        "engine": "orpheus_3b",
+        "model": "Orpheus 3B",
+        "license": "Apache-2.0",
+        "default_voice_id": "tara",
+        "supports_emotion_tags": true,
+        "fallback_engines": [
+          "chatterbox_multilingual"
+        ]
+      },
+      "hi": {
+        "engine": "indic_f5",
+        "model": "IndicF5",
+        "license": "MIT",
+        "default_voice_id": "indic_f5_default",
+        "supports_emotion_tags": false,
+        "fallback_engines": [
+          "indic_parler_tts",
+          "chatterbox_multilingual"
+        ]
+      },
+      "hinglish": {
+        "engine": "indic_parler_tts",
+        "model": "Indic Parler-TTS",
+        "license": "Apache-2.0",
+        "default_voice_id": "indic_parler_default",
+        "supports_emotion_tags": false,
+        "fallback_engines": [
+          "indic_f5",
+          "chatterbox_multilingual"
+        ]
+      }
+    }
   },
   "categories": {
     "comedy": {

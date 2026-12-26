@@ -48,17 +48,36 @@
               "type": "number",
               "minimum": 1,
               "maximum": 100,
-              "description": "Maximum allowed percentage of Kaggle weekly GPU quota before fallback/pause."
+              "description": "Maximum allowed percentage of Kaggle weekly GPU quota before prompting the user."
             },
             "weekly_gpu_hours_limit": {
               "type": "number",
               "exclusiveMinimum": 0,
               "description": "Nominal Kaggle weekly GPU hours limit used to compute quota percentage."
+            },
+            "on_quota_exceeded": {
+              "type": "string",
+              "const": "prompt_user",
+              "description": "Must stop and prompt the user before switching compute backend when quota exceeds limit."
+            },
+            "quota_exceeded_choices": {
+              "minItems": 2,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "colab_fallback",
+                  "local"
+                ]
+              },
+              "description": "Valid fallback choices presented to the user when Kaggle quota exceeds max_weekly_quota_percent."
             }
           },
           "required": [
             "max_weekly_quota_percent",
-            "weekly_gpu_hours_limit"
+            "weekly_gpu_hours_limit",
+            "on_quota_exceeded",
+            "quota_exceeded_choices"
           ],
           "additionalProperties": false,
           "description": "Safety guardrails for free Kaggle weekly GPU quota usage."
@@ -78,6 +97,375 @@
         "strict_commercial_licenses"
       ],
       "additionalProperties": false
+    },
+    "voice_routing": {
+      "type": "object",
+      "properties": {
+        "kaggle": {
+          "type": "object",
+          "properties": {
+            "en": {
+              "type": "object",
+              "properties": {
+                "engine": {
+                  "type": "string",
+                  "enum": [
+                    "maya2_native",
+                    "orpheus_3b",
+                    "chatterbox_multilingual",
+                    "indic_f5",
+                    "indic_parler_tts"
+                  ]
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "default_voice_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "supports_emotion_tags": {
+                  "type": "boolean"
+                },
+                "fallback_engines": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "maya2_native",
+                      "orpheus_3b",
+                      "chatterbox_multilingual",
+                      "indic_f5",
+                      "indic_parler_tts"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "engine",
+                "model",
+                "license",
+                "default_voice_id",
+                "supports_emotion_tags",
+                "fallback_engines"
+              ],
+              "additionalProperties": false
+            },
+            "hi": {
+              "type": "object",
+              "properties": {
+                "engine": {
+                  "type": "string",
+                  "enum": [
+                    "maya2_native",
+                    "orpheus_3b",
+                    "chatterbox_multilingual",
+                    "indic_f5",
+                    "indic_parler_tts"
+                  ]
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "default_voice_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "supports_emotion_tags": {
+                  "type": "boolean"
+                },
+                "fallback_engines": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "maya2_native",
+                      "orpheus_3b",
+                      "chatterbox_multilingual",
+                      "indic_f5",
+                      "indic_parler_tts"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "engine",
+                "model",
+                "license",
+                "default_voice_id",
+                "supports_emotion_tags",
+                "fallback_engines"
+              ],
+              "additionalProperties": false
+            },
+            "hinglish": {
+              "type": "object",
+              "properties": {
+                "engine": {
+                  "type": "string",
+                  "enum": [
+                    "maya2_native",
+                    "orpheus_3b",
+                    "chatterbox_multilingual",
+                    "indic_f5",
+                    "indic_parler_tts"
+                  ]
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "default_voice_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "supports_emotion_tags": {
+                  "type": "boolean"
+                },
+                "fallback_engines": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "maya2_native",
+                      "orpheus_3b",
+                      "chatterbox_multilingual",
+                      "indic_f5",
+                      "indic_parler_tts"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "engine",
+                "model",
+                "license",
+                "default_voice_id",
+                "supports_emotion_tags",
+                "fallback_engines"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "en",
+            "hi",
+            "hinglish"
+          ],
+          "additionalProperties": false
+        },
+        "local": {
+          "type": "object",
+          "properties": {
+            "en": {
+              "type": "object",
+              "properties": {
+                "engine": {
+                  "type": "string",
+                  "enum": [
+                    "maya2_native",
+                    "orpheus_3b",
+                    "chatterbox_multilingual",
+                    "indic_f5",
+                    "indic_parler_tts"
+                  ]
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "default_voice_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "supports_emotion_tags": {
+                  "type": "boolean"
+                },
+                "fallback_engines": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "maya2_native",
+                      "orpheus_3b",
+                      "chatterbox_multilingual",
+                      "indic_f5",
+                      "indic_parler_tts"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "engine",
+                "model",
+                "license",
+                "default_voice_id",
+                "supports_emotion_tags",
+                "fallback_engines"
+              ],
+              "additionalProperties": false
+            },
+            "hi": {
+              "type": "object",
+              "properties": {
+                "engine": {
+                  "type": "string",
+                  "enum": [
+                    "maya2_native",
+                    "orpheus_3b",
+                    "chatterbox_multilingual",
+                    "indic_f5",
+                    "indic_parler_tts"
+                  ]
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "default_voice_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "supports_emotion_tags": {
+                  "type": "boolean"
+                },
+                "fallback_engines": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "maya2_native",
+                      "orpheus_3b",
+                      "chatterbox_multilingual",
+                      "indic_f5",
+                      "indic_parler_tts"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "engine",
+                "model",
+                "license",
+                "default_voice_id",
+                "supports_emotion_tags",
+                "fallback_engines"
+              ],
+              "additionalProperties": false
+            },
+            "hinglish": {
+              "type": "object",
+              "properties": {
+                "engine": {
+                  "type": "string",
+                  "enum": [
+                    "maya2_native",
+                    "orpheus_3b",
+                    "chatterbox_multilingual",
+                    "indic_f5",
+                    "indic_parler_tts"
+                  ]
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "default_voice_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "supports_emotion_tags": {
+                  "type": "boolean"
+                },
+                "fallback_engines": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "maya2_native",
+                      "orpheus_3b",
+                      "chatterbox_multilingual",
+                      "indic_f5",
+                      "indic_parler_tts"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "engine",
+                "model",
+                "license",
+                "default_voice_id",
+                "supports_emotion_tags",
+                "fallback_engines"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "en",
+            "hi",
+            "hinglish"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kaggle",
+        "local"
+      ],
+      "additionalProperties": false,
+      "description": "Explicit default TTS model routing per language for cloud (kaggle) and local compute modes."
     },
     "categories": {
       "type": "object",
@@ -419,6 +807,7 @@
   "required": [
     "schema_version",
     "global",
+    "voice_routing",
     "categories"
   ],
   "additionalProperties": false

@@ -25,8 +25,19 @@ assert.equal(config.global.default_fps, 24);
 assert.equal(config.global.character_animation_cadence_fps, 12);
 assert.equal(config.global.audio_loudness_target_lufs, -14);
 assert.equal(config.global.kaggle_quota_guard.max_weekly_quota_percent, 80);
+assert.equal(config.global.kaggle_quota_guard.on_quota_exceeded, "prompt_user");
+assert.deepEqual(config.global.kaggle_quota_guard.quota_exceeded_choices, [
+  "colab_fallback",
+  "local",
+]);
+assert.equal(config.voice_routing.kaggle.en.engine, "orpheus_3b");
+assert.equal(config.voice_routing.kaggle.hi.engine, "maya2_native");
+assert.equal(config.voice_routing.kaggle.hinglish.engine, "maya2_native");
+assert.equal(config.voice_routing.local.en.engine, "orpheus_3b");
+assert.equal(config.voice_routing.local.hi.engine, "indic_f5");
+assert.equal(config.voice_routing.local.hinglish.engine, "indic_parler_tts");
 assert.equal(config.global.strict_commercial_licenses, true);
-console.log("[PASS] studio_config.json validated against StudioConfigSchema");
+console.log("[PASS] studio_config.json validated against StudioConfigSchema (incl. voice_routing & quota guard)");
 
 // 2. Verify studio_config.schema.json is present and up to date
 assert.ok(existsSync(schemaPath), `Missing ${schemaPath} — run npm run generate:schema`);

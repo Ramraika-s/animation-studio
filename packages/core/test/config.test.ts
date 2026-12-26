@@ -26,6 +26,17 @@ describe("studio_config.json & loader", () => {
     assert.equal(config.global.audio_loudness_target_lufs, -14);
     assert.equal(config.global.compute_mode, "local");
     assert.equal(config.global.kaggle_quota_guard.max_weekly_quota_percent, 80);
+    assert.equal(config.global.kaggle_quota_guard.on_quota_exceeded, "prompt_user");
+    assert.deepEqual(config.global.kaggle_quota_guard.quota_exceeded_choices, [
+      "colab_fallback",
+      "local",
+    ]);
+    assert.equal(config.voice_routing.kaggle.en.engine, "orpheus_3b");
+    assert.equal(config.voice_routing.kaggle.hi.engine, "maya2_native");
+    assert.equal(config.voice_routing.kaggle.hinglish.engine, "maya2_native");
+    assert.equal(config.voice_routing.local.en.engine, "orpheus_3b");
+    assert.equal(config.voice_routing.local.hi.engine, "indic_f5");
+    assert.equal(config.voice_routing.local.hinglish.engine, "indic_parler_tts");
     assert.equal(config.global.strict_commercial_licenses, true);
 
     const expectedPresets = {

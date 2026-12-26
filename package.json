@@ -10,11 +10,13 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm --workspace=@animation-studio/core run build",
+    "build": "npm --workspace=@animation-studio/core run build && npm --workspace=@animation-studio/audio run build",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test packages/core/test/*.test.ts",
+    "test": "node --import tsx --test packages/core/test/*.test.ts packages/audio/test/*.test.ts",
     "generate:schema": "tsx packages/core/src/scripts/generate-schema.ts",
-    "verify:config": "tsx packages/core/src/scripts/verify-config.ts"
+    "verify:config": "tsx packages/core/src/scripts/verify-config.ts",
+    "sync:audio": "tsx packages/audio/src/scripts/sync-audio.ts",
+    "fetch:cc0-audio": "tsx packages/audio/src/scripts/fetch-cc0-audio.ts"
   },
   "devDependencies": {
     "@types/node": "^22.13.0",

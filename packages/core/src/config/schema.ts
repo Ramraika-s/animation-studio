@@ -6,6 +6,45 @@ export type LanguageCode = z.infer<typeof LanguageCodeSchema>;
 export const ComputeModeSchema = z.enum(["local", "kaggle", "colab_fallback"]);
 export type ComputeMode = z.infer<typeof ComputeModeSchema>;
 
+export const ApprovedVoiceEngineSchema = z.enum([
+  "maya2_native",
+  "orpheus_3b",
+  "chatterbox_multilingual",
+  "indic_f5",
+  "indic_parler_tts",
+]);
+export type ApprovedVoiceEngine = z.infer<typeof ApprovedVoiceEngineSchema>;
+
+export const QuotaExceededChoiceSchema = z.enum(["colab_fallback", "local"]);
+export type QuotaExceededChoice = z.infer<typeof QuotaExceededChoiceSchema>;
+
+export const VoiceModelRouteSchema = z.strictObject({
+  engine: ApprovedVoiceEngineSchema,
+  model: z.string().min(1),
+  license: z.enum(["Apache-2.0", "MIT"]),
+  default_voice_id: z.string().min(1),
+  supports_emotion_tags: z.boolean(),
+  fallback_engines: z.array(ApprovedVoiceEngineSchema).default([]),
+});
+export type VoiceModelRoute = z.infer<typeof VoiceModelRouteSchema>;
+
+export const LanguageVoiceRoutingSchema = z.strictObject({
+  en: VoiceModelRouteSchema,
+  hi: VoiceModelRouteSchema,
+  hinglish: VoiceModelRouteSchema,
+});
+export type LanguageVoiceRouting = z.infer<typeof LanguageVoiceRoutingSchema>;
+
+export const VoiceRoutingSchema = z
+  .strictObject({
+    kaggle: LanguageVoiceRoutingSchema,
+    local: LanguageVoiceRoutingSchema,
+  })
+  .describe(
+    "Explicit default TTS model routing per language for cloud (kaggle) and local compute modes.",
+  );
+export type VoiceRouting = z.infer<typeof VoiceRoutingSchema>;
+
 export const KNOWN_STYLE_PACKS = [
   "rg_bucket_comic",
   "oversimplified_vector",
@@ -60,11 +99,25 @@ export const GlobalSettingsSchema = z
           .number()
           .min(1)
           .max(100)
-          .describe("Maximum allowed percentage of Kaggle weekly GPU quota before fallback/pause."),
+          .describe("Maximum allowed percentage of Kaggle weekly GPU quota before prompting the user."),
         weekly_gpu_hours_limit: z
           .number()
           .positive()
           .describe("Nominal Kaggle weekly GPU hours limit used to compute quota percentage."),
+        on_quota_exceeded: z
+          .literal("prompt_user")
+          .describe("Must stop and prompt the user before switching compute backend when quota exceeds limit."),
+        quota_exceeded_choices: z
+          .array(QuotaExceededChoiceSchema)
+          .min(2)
+          .refine(
+            (choices) =>
+              new Set(choices).size === choices.length &&
+              choices.includes("colab_fallback") &&
+              choices.includes("local"),
+            'quota_exceeded_choices must contain unique entries including both "colab_fallback" and "local"',
+          )
+          .describe("Valid fallback choices presented to the user when Kaggle quota exceeds max_weekly_quota_percent."),
       })
       .describe("Safety guardrails for free Kaggle weekly GPU quota usage."),
     strict_commercial_licenses: z
@@ -222,6 +275,7 @@ export const StudioConfigSchema = z.strictObject({
   $schema: z.string().optional(),
   schema_version: z.literal("1.0.0"),
   global: GlobalSettingsSchema,
+  voice_routing: VoiceRoutingSchema,
   categories: z
     .record(CategoryIdSchema, CategoryConfigSchema)
     .refine((c) => Object.keys(c).length > 0, "At least one category must be configured"),

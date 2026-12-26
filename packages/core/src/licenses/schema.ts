@@ -47,11 +47,6 @@ export function isBannedModelName(value: string): boolean {
   );
 }
 
-export function isKokoroModelName(value: string): boolean {
-  const normalized = normalizeModelToken(value);
-  return normalized.includes("kokoro82m") || /kokoro/.test(normalized);
-}
-
 export const LicenseAssetKindSchema = z.enum([
   "voice_model",
   "image_model",
@@ -64,9 +59,6 @@ export const LicenseAssetKindSchema = z.enum([
   "other",
 ]);
 export type LicenseAssetKind = z.infer<typeof LicenseAssetKindSchema>;
-
-const KOKORO_NON_ENGLISH_FINAL_ERROR =
-  "Kokoro-82M is permitted for English or draft voiceovers only and cannot be used as the final Hindi/Hinglish voice model";
 
 export const LicenseEntrySchema = z
   .strictObject({
@@ -104,50 +96,20 @@ export const LicenseEntrySchema = z
         message: "attribution_text is required when attribution_required is true",
       });
     }
-    if (
-      val.kind === "voice_model" &&
-      isKokoroModelName(val.name) &&
-      val.usage_stage !== "draft" &&
-      (val.language === "hi" || val.language === "hinglish")
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["name"],
-        message: KOKORO_NON_ENGLISH_FINAL_ERROR,
-      });
-    }
   });
 export type LicenseEntry = z.infer<typeof LicenseEntrySchema>;
 
-export const EpisodeLicenseManifestSchema = z
-  .strictObject({
-    schema_version: z.literal("1.0.0"),
-    episode_id: z.string().min(1),
-    category: CategoryIdSchema,
-    language: LanguageCodeSchema.optional(),
-    series_id: z.string().min(1).optional(),
-    season: z.number().int().positive().optional(),
-    episode_number: z.number().int().positive().optional(),
-    commercial_safe: z.literal(true),
-    generated_at: z.iso.datetime(),
-    entries: z.array(LicenseEntrySchema).min(1),
-  })
-  .superRefine((val, ctx) => {
-    val.entries.forEach((entry, idx) => {
-      const effectiveLanguage = entry.language ?? val.language;
-      if (
-        entry.kind === "voice_model" &&
-        isKokoroModelName(entry.name) &&
-        entry.usage_stage !== "draft" &&
-        (effectiveLanguage === "hi" || effectiveLanguage === "hinglish")
-      ) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["entries", idx, "name"],
-          message: KOKORO_NON_ENGLISH_FINAL_ERROR,
-        });
-      }
-    });
-  });
+export const EpisodeLicenseManifestSchema = z.strictObject({
+  schema_version: z.literal("1.0.0"),
+  episode_id: z.string().min(1),
+  category: CategoryIdSchema,
+  language: LanguageCodeSchema.optional(),
+  series_id: z.string().min(1).optional(),
+  season: z.number().int().positive().optional(),
+  episode_number: z.number().int().positive().optional(),
+  commercial_safe: z.literal(true),
+  generated_at: z.iso.datetime(),
+  entries: z.array(LicenseEntrySchema).min(1),
+});
 export type EpisodeLicenseManifest = z.infer<typeof EpisodeLicenseManifestSchema>;
 export type EpisodeLicenseManifestInput = z.input<typeof EpisodeLicenseManifestSchema>;

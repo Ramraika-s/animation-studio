@@ -3,12 +3,10 @@ import { describe, it } from "node:test";
 import {
   ALLOWED_COMMERCIAL_LICENSES,
   BANNED_NON_COMMERCIAL_MODELS,
-  EpisodeLicenseManifestSchema,
   LicenseEntrySchema,
   createEpisodeLicenseManifest,
   isBannedModelName,
   isCommercialSafeLicense,
-  isKokoroModelName,
 } from "../src/index.js";
 
 const NOW = "2026-12-27T00:00:00.000Z";
@@ -118,82 +116,30 @@ describe("license ledger security", () => {
     assert.equal(urlResult.success, false, "banned model in source_url must be rejected");
   });
 
-  it("allows Kokoro-82M for English/drafts and blocks it as final Hindi/Hinglish voice model", () => {
-    assert.equal(isKokoroModelName("Kokoro-82M"), true);
-    assert.equal(isKokoroModelName("hexgrad/Kokoro-82M"), true);
-    assert.equal(isKokoroModelName("kokoro_82m"), true);
+  it("validates all 5 approved commercial-safe voice models", () => {
+    const approvedModels = [
+      { name: "Maya 2 Native (Maya3)", provider_or_author: "Maya Research", license: "Apache-2.0" as const, language: "hi" as const },
+      { name: "Orpheus 3B", provider_or_author: "Canopy Labs", license: "Apache-2.0" as const, language: "en" as const },
+      { name: "Chatterbox Multilingual", provider_or_author: "Resemble AI", license: "MIT" as const, language: "hinglish" as const },
+      { name: "IndicF5", provider_or_author: "AI4Bharat", license: "MIT" as const, language: "hi" as const },
+      { name: "Indic Parler-TTS", provider_or_author: "AI4Bharat", license: "Apache-2.0" as const, language: "hinglish" as const },
+    ];
 
-    // Allowed: English final & draft
-    assert.equal(
-      LicenseEntrySchema.safeParse(
-        baseEntry({ name: "Kokoro-82M", language: "en", usage_stage: "final" }),
-      ).success,
-      true,
-    );
-    assert.equal(
-      LicenseEntrySchema.safeParse(
-        baseEntry({ name: "hexgrad/Kokoro-82M", language: "en", usage_stage: "draft" }),
-      ).success,
-      true,
-    );
+    const manifest = createEpisodeLicenseManifest({
+      episode_id: "ep_voices_01",
+      category: "comedy",
+      entries: approvedModels.map((model, idx) =>
+        baseEntry({
+          asset_id: `voice_${idx + 1}`,
+          name: model.name,
+          provider_or_author: model.provider_or_author,
+          license: model.license,
+          language: model.language,
+        }),
+      ),
+    });
 
-    // Allowed: Hindi/Hinglish draft only
-    assert.equal(
-      LicenseEntrySchema.safeParse(
-        baseEntry({ name: "Kokoro-82M", language: "hi", usage_stage: "draft" }),
-      ).success,
-      true,
-    );
-    assert.equal(
-      LicenseEntrySchema.safeParse(
-        baseEntry({ name: "Kokoro-82M", language: "hinglish", usage_stage: "draft" }),
-      ).success,
-      true,
-    );
-
-    // Rejected: entry-level final (explicit or default) for hi / hinglish
-    for (const language of ["hi", "hinglish"] as const) {
-      assert.equal(
-        LicenseEntrySchema.safeParse(
-          baseEntry({ name: "Kokoro-82M", language, usage_stage: "final" }),
-        ).success,
-        false,
-        `Kokoro-82M final for ${language} must fail`,
-      );
-      assert.equal(
-        LicenseEntrySchema.safeParse(baseEntry({ name: "hexgrad/Kokoro-82M", language })).success,
-        false,
-        `Kokoro-82M default stage (final) for ${language} must fail`,
-      );
-
-      // Rejected: manifest-level language inheritance
-      assert.equal(
-        EpisodeLicenseManifestSchema.safeParse({
-          schema_version: "1.0.0",
-          episode_id: "ep_kokoro_bad",
-          category: "history",
-          language,
-          commercial_safe: true,
-          generated_at: NOW,
-          entries: [baseEntry({ name: "Kokoro-82M" })],
-        }).success,
-        false,
-        `Manifest-level ${language} with Kokoro-82M final must fail`,
-      );
-    }
-
-    // Allowed: manifest-level hi when entry is explicitly marked draft
-    assert.equal(
-      EpisodeLicenseManifestSchema.safeParse({
-        schema_version: "1.0.0",
-        episode_id: "ep_kokoro_draft",
-        category: "history",
-        language: "hi",
-        commercial_safe: true,
-        generated_at: NOW,
-        entries: [baseEntry({ name: "Kokoro-82M", usage_stage: "draft" })],
-      }).success,
-      true,
-    );
+    assert.equal(manifest.commercial_safe, true);
+    assert.equal(manifest.entries.length, 5);
   });
 });
