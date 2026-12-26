@@ -1,0 +1,164 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  ALLOWED_COMMERCIAL_LICENSES,
+  BANNED_NON_COMMERCIAL_MODELS,
+  EpisodeLicenseManifestSchema,
+  StudioConfigSchema,
+  createEpisodeLicenseManifest,
+  findWorkspaceRoot,
+  generateStudioConfigJsonSchema,
+  isCommercialSafeLicense,
+  loadStudioConfig,
+  resolveCategoryConfig,
+  type LanguagePreset,
+} from "../index.js";
+
+const workspaceRoot = findWorkspaceRoot();
+const configPath = join(workspaceRoot, "studio_config.json");
+const schemaPath = join(workspaceRoot, "studio_config.schema.json");
+
+// 1. Validate studio_config.json against strict Zod schema
+const config = loadStudioConfig(configPath);
+assert.equal(config.global.default_fps, 24);
+assert.equal(config.global.character_animation_cadence_fps, 12);
+assert.equal(config.global.audio_loudness_target_lufs, -14);
+assert.equal(config.global.kaggle_quota_guard.max_weekly_quota_percent, 80);
+assert.equal(config.global.strict_commercial_licenses, true);
+console.log("[PASS] studio_config.json validated against StudioConfigSchema");
+
+// 2. Verify studio_config.schema.json is present and up to date
+assert.ok(existsSync(schemaPath), `Missing ${schemaPath} — run npm run generate:schema`);
+const expectedSchema = `${JSON.stringify(generateStudioConfigJsonSchema(), null, 2)}\n`;
+const actualSchema = readFileSync(schemaPath, "utf8");
+assert.equal(
+  actualSchema,
+  expectedSchema,
+  "studio_config.schema.json is out of sync with StudioConfigSchema — run npm run generate:schema",
+);
+console.log("[PASS] studio_config.schema.json matches StudioConfigSchema");
+
+// 3. Verify launch categories, style packs, lip sync, and exact language caption presets
+const expectedLanguagePresets: Record<"en" | "hi" | "hinglish", LanguagePreset> = {
+  en: { burn_captions_16x9: true, burn_captions_9x16: true, export_srt: true },
+  hi: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
+  hinglish: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
+};
+
+const launchExpectations = [
+  { id: "comedy", style_pack: "rg_bucket_comic", lip_sync_mode: "rhubarb_mouth_flaps" },
+  { id: "history", style_pack: "oversimplified_vector", lip_sync_mode: "rhubarb_mouth_flaps" },
+  { id: "dark_romance", style_pack: "webtoon_2_5d_drama", lip_sync_mode: "configurable_per_show" },
+] as const;
+
+for (const expected of launchExpectations) {
+  const cat = config.categories[expected.id];
+  assert.ok(cat, `Missing launch category: ${expected.id}`);
+  assert.equal(cat.style_pack, expected.style_pack);
+  assert.equal(cat.lip_sync_mode, expected.lip_sync_mode);
+  assert.deepEqual(cat.language_presets, expectedLanguagePresets);
+}
+assert.deepEqual(
+  config.categories.dark_romance?.supported_show_lip_sync_modes,
+  ["mouth_flaps", "motion_comic_cuts"],
+);
+console.log("[PASS] Launch categories (comedy, history, dark_romance) and caption presets verified");
+
+// 4. Verify ad-hoc language override does not mutate config
+const comedyBefore = config.categories.comedy?.active_language;
+const resolvedOverride = resolveCategoryConfig(config, "comedy", { language: "hinglish" });
+assert.equal(resolvedOverride.activeLanguage, "hinglish");
+assert.equal(resolvedOverride.isLanguageOverride, true);
+assert.equal(resolvedOverride.captionPreset.burn_captions_16x9, false);
+assert.equal(resolvedOverride.captionPreset.burn_captions_9x16, false);
+assert.equal(resolvedOverride.captionPreset.export_srt, true);
+assert.equal(config.categories.comedy?.active_language, comedyBefore);
+console.log("[PASS] Ad-hoc language override works without mutating studio_config");
+
+// 5. Verify extensible CategoryConfigSchema supports additional categories without core edits
+const comedyTemplate = config.categories.comedy;
+assert.ok(comedyTemplate);
+const extendedConfig = {
+  ...config,
+  categories: {
+    ...config.categories,
+    sci_fi_demo: {
+      ...comedyTemplate,
+      display_name: "Sci-Fi Demo",
+      style_pack: "retro_cel_scifi",
+    },
+  },
+};
+const extResult = StudioConfigSchema.safeParse(extendedConfig);
+assert.ok(extResult.success, "Extended config with additional category should validate");
+console.log("[PASS] Extensible CategoryConfigSchema accepts custom categories");
+
+// 6. Verify commercial license ledger allowlist and non-commercial/banned rejections
+const now = new Date().toISOString();
+const allowedEntries = ALLOWED_COMMERCIAL_LICENSES.map((license, idx) => {
+  assert.equal(isCommercialSafeLicense(license), true);
+  return {
+    asset_id: `asset_${idx + 1}`,
+    kind: "other" as const,
+    name: `Commercial Safe Asset ${idx + 1}`,
+    provider_or_author: "Studio Verification",
+    license,
+    verified_at: now,
+  };
+});
+const validManifest = createEpisodeLicenseManifest({
+  episode_id: "verify_ep_01",
+  category: "comedy",
+  entries: allowedEntries,
+});
+assert.equal(validManifest.commercial_safe, true);
+assert.equal(validManifest.entries.length, ALLOWED_COMMERCIAL_LICENSES.length);
+
+for (const badLicense of ["CC-BY-NC-4.0", "Research-Only", "GPL-3.0-NC"]) {
+  assert.equal(isCommercialSafeLicense(badLicense), false);
+  const badResult = EpisodeLicenseManifestSchema.safeParse({
+    schema_version: "1.0.0",
+    episode_id: "bad_ep",
+    category: "comedy",
+    commercial_safe: true,
+    generated_at: now,
+    entries: [
+      {
+        asset_id: "bad_1",
+        kind: "bgm",
+        name: "Unauthorized Track",
+        provider_or_author: "Unknown",
+        license: badLicense,
+        verified_at: now,
+      },
+    ],
+  });
+  assert.equal(badResult.success, false, `License ${badLicense} must be rejected`);
+}
+
+for (const bannedModel of BANNED_NON_COMMERCIAL_MODELS) {
+  const badModelResult = EpisodeLicenseManifestSchema.safeParse({
+    schema_version: "1.0.0",
+    episode_id: "bad_model_ep",
+    category: "history",
+    commercial_safe: true,
+    generated_at: now,
+    entries: [
+      {
+        asset_id: "bad_model",
+        kind: "voice_model",
+        name: bannedModel,
+        provider_or_author: "External",
+        license: "MIT",
+        verified_at: now,
+      },
+    ],
+  });
+  assert.equal(badModelResult.success, false, `Banned model ${bannedModel} must be rejected`);
+}
+console.log(
+  `[PASS] License ledger allows ${ALLOWED_COMMERCIAL_LICENSES.length} commercial licenses and rejects non-commercial licenses + ${BANNED_NON_COMMERCIAL_MODELS.length} banned models`,
+);
+
+console.log("\nAll studio configuration and license ledger checks passed.");

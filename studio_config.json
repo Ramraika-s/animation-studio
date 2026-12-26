@@ -1,0 +1,200 @@
+{
+  "$schema": "./studio_config.schema.json",
+  "schema_version": "1.0.0",
+  "global": {
+    "default_fps": 24,
+    "character_animation_cadence_fps": 12,
+    "audio_loudness_target_lufs": -14,
+    "compute_mode": "local",
+    "kaggle_quota_guard": {
+      "max_weekly_quota_percent": 80,
+      "weekly_gpu_hours_limit": 30
+    },
+    "strict_commercial_licenses": true
+  },
+  "categories": {
+    "comedy": {
+      "display_name": "Comedy",
+      "brand_profile": {
+        "channel_name": "PLACEHOLDER_COMEDY_CHANNEL",
+        "watermark": {
+          "path": "assets/shared/comedy/watermark.png",
+          "position": "bottom_right",
+          "opacity": 0.75
+        },
+        "intro_sting_path": "assets/shared/comedy/intro_sting.wav",
+        "outro_sting_path": "assets/shared/comedy/outro_sting.wav",
+        "font_family": "Comic Neue",
+        "color_palette": {
+          "primary": "#1E1E24",
+          "secondary": "#FFD166",
+          "accent": "#EF476F",
+          "background": "#FFF8E7",
+          "text": "#1A1A1A"
+        }
+      },
+      "style_pack": "rg_bucket_comic",
+      "lip_sync_mode": "rhubarb_mouth_flaps",
+      "active_language": "en",
+      "language_presets": {
+        "en": {
+          "burn_captions_16x9": true,
+          "burn_captions_9x16": true,
+          "export_srt": true
+        },
+        "hi": {
+          "burn_captions_16x9": false,
+          "burn_captions_9x16": false,
+          "export_srt": true
+        },
+        "hinglish": {
+          "burn_captions_16x9": false,
+          "burn_captions_9x16": false,
+          "export_srt": true
+        }
+      },
+      "format_presets": {
+        "structure": "standalone_or_episodic",
+        "long_form": {
+          "aspect_ratio": "16:9",
+          "min_duration_minutes": 3,
+          "max_duration_minutes": 6,
+          "auto_recap_previously_on": false,
+          "cliffhanger_endings": false
+        },
+        "shorts": {
+          "aspect_ratio": "9:16",
+          "min_count_per_episode": 2,
+          "max_count_per_episode": 3,
+          "min_duration_seconds": 30,
+          "max_duration_seconds": 60
+        }
+      }
+    },
+    "history": {
+      "display_name": "History",
+      "brand_profile": {
+        "channel_name": "PLACEHOLDER_HISTORY_CHANNEL",
+        "watermark": {
+          "path": "assets/shared/history/watermark.png",
+          "position": "bottom_right",
+          "opacity": 0.75
+        },
+        "intro_sting_path": "assets/shared/history/intro_sting.wav",
+        "outro_sting_path": "assets/shared/history/outro_sting.wav",
+        "font_family": "Montserrat",
+        "color_palette": {
+          "primary": "#264653",
+          "secondary": "#E9C46A",
+          "accent": "#E76F51",
+          "background": "#F4F1DE",
+          "text": "#1D2D35"
+        }
+      },
+      "style_pack": "oversimplified_vector",
+      "lip_sync_mode": "rhubarb_mouth_flaps",
+      "active_language": "en",
+      "language_presets": {
+        "en": {
+          "burn_captions_16x9": true,
+          "burn_captions_9x16": true,
+          "export_srt": true
+        },
+        "hi": {
+          "burn_captions_16x9": false,
+          "burn_captions_9x16": false,
+          "export_srt": true
+        },
+        "hinglish": {
+          "burn_captions_16x9": false,
+          "burn_captions_9x16": false,
+          "export_srt": true
+        }
+      },
+      "format_presets": {
+        "structure": "narrative_chapters",
+        "long_form": {
+          "aspect_ratio": "16:9",
+          "min_duration_minutes": 8,
+          "max_duration_minutes": 12,
+          "auto_recap_previously_on": false,
+          "cliffhanger_endings": false
+        },
+        "shorts": {
+          "aspect_ratio": "9:16",
+          "min_count_per_episode": 2,
+          "max_count_per_episode": 3,
+          "min_duration_seconds": 30,
+          "max_duration_seconds": 60
+        }
+      }
+    },
+    "dark_romance": {
+      "display_name": "Dark Romance",
+      "brand_profile": {
+        "channel_name": "PLACEHOLDER_DARK_ROMANCE_CHANNEL",
+        "watermark": {
+          "path": "assets/shared/dark_romance/watermark.png",
+          "position": "bottom_right",
+          "opacity": 0.65
+        },
+        "intro_sting_path": "assets/shared/dark_romance/intro_sting.wav",
+        "outro_sting_path": "assets/shared/dark_romance/outro_sting.wav",
+        "font_family": "Cinzel",
+        "color_palette": {
+          "primary": "#1A1025",
+          "secondary": "#7B2D5F",
+          "accent": "#D4AF37",
+          "background": "#0E0814",
+          "text": "#F2E9E4"
+        }
+      },
+      "style_pack": "webtoon_2_5d_drama",
+      "lip_sync_mode": "configurable_per_show",
+      "supported_show_lip_sync_modes": [
+        "mouth_flaps",
+        "motion_comic_cuts"
+      ],
+      "default_show_lip_sync_mode": "motion_comic_cuts",
+      "active_language": "en",
+      "language_presets": {
+        "en": {
+          "burn_captions_16x9": true,
+          "burn_captions_9x16": true,
+          "export_srt": true
+        },
+        "hi": {
+          "burn_captions_16x9": false,
+          "burn_captions_9x16": false,
+          "export_srt": true
+        },
+        "hinglish": {
+          "burn_captions_16x9": false,
+          "burn_captions_9x16": false,
+          "export_srt": true
+        }
+      },
+      "format_presets": {
+        "structure": "serialized_episodes",
+        "long_form": {
+          "aspect_ratio": "16:9",
+          "min_duration_minutes": 6,
+          "max_duration_minutes": 10,
+          "episodes_per_season": {
+            "min": 10,
+            "max": 12
+          },
+          "auto_recap_previously_on": true,
+          "cliffhanger_endings": true
+        },
+        "shorts": {
+          "aspect_ratio": "9:16",
+          "min_count_per_episode": 2,
+          "max_count_per_episode": 3,
+          "min_duration_seconds": 30,
+          "max_duration_seconds": 60
+        }
+      }
+    }
+  }
+}

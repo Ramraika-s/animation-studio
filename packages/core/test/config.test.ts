@@ -1,0 +1,302 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import {
+  StudioConfigSchema,
+  findWorkspaceRoot,
+  loadStudioConfig,
+  resolveCategoryConfig,
+  type ComputeMode,
+  type LanguageCode,
+} from "../src/index.js";
+
+const workspaceRoot = findWorkspaceRoot();
+const configPath = join(workspaceRoot, "studio_config.json");
+
+describe("studio_config.json & loader", () => {
+  it("loads studio_config.json with expected launch invariants", () => {
+    const config = loadStudioConfig(configPath);
+    assert.equal(config.$schema, "./studio_config.schema.json");
+    assert.equal(config.schema_version, "1.0.0");
+
+    assert.equal(config.global.default_fps, 24);
+    assert.equal(config.global.character_animation_cadence_fps, 12);
+    assert.equal(config.global.audio_loudness_target_lufs, -14);
+    assert.equal(config.global.compute_mode, "local");
+    assert.equal(config.global.kaggle_quota_guard.max_weekly_quota_percent, 80);
+    assert.equal(config.global.strict_commercial_licenses, true);
+
+    const expectedPresets = {
+      en: { burn_captions_16x9: true, burn_captions_9x16: true, export_srt: true },
+      hi: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
+      hinglish: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
+    };
+
+    for (const id of ["comedy", "history", "dark_romance"] as const) {
+      const cat = config.categories[id];
+      assert.ok(cat, `missing category ${id}`);
+      assert.ok(["en", "hi", "hinglish"].includes(cat.active_language));
+      assert.deepEqual(cat.language_presets, expectedPresets);
+      assert.ok(cat.brand_profile.channel_name.length > 0);
+      assert.ok(cat.brand_profile.watermark.path.length > 0);
+      assert.ok(cat.brand_profile.intro_sting_path.length > 0);
+      assert.ok(cat.brand_profile.outro_sting_path.length > 0);
+      assert.equal(cat.format_presets.shorts.aspect_ratio, "9:16");
+      assert.equal(cat.format_presets.shorts.min_count_per_episode, 2);
+      assert.equal(cat.format_presets.shorts.max_count_per_episode, 3);
+      assert.equal(cat.format_presets.shorts.min_duration_seconds, 30);
+      assert.equal(cat.format_presets.shorts.max_duration_seconds, 60);
+    }
+
+    assert.equal(config.categories.comedy?.format_presets.long_form.min_duration_minutes, 3);
+    assert.equal(config.categories.comedy?.format_presets.long_form.max_duration_minutes, 6);
+    assert.equal(config.categories.history?.format_presets.long_form.min_duration_minutes, 8);
+    assert.equal(config.categories.history?.format_presets.long_form.max_duration_minutes, 12);
+
+    const dr = config.categories.dark_romance;
+    assert.ok(dr);
+    assert.equal(dr.lip_sync_mode, "configurable_per_show");
+    assert.deepEqual(dr.supported_show_lip_sync_modes, ["mouth_flaps", "motion_comic_cuts"]);
+    assert.equal(dr.format_presets.long_form.min_duration_minutes, 6);
+    assert.equal(dr.format_presets.long_form.max_duration_minutes, 10);
+    assert.deepEqual(dr.format_presets.long_form.episodes_per_season, { min: 10, max: 12 });
+    assert.equal(dr.format_presets.long_form.auto_recap_previously_on, true);
+    assert.equal(dr.format_presets.long_form.cliffhanger_endings, true);
+  });
+
+  it("rejects malformed JSON files with a clear error", () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-cfg-"));
+    try {
+      const badJsonPath = join(dir, "bad.json");
+      writeFileSync(badJsonPath, "{ not valid json", "utf8");
+      assert.throws(() => loadStudioConfig(badJsonPath), /Failed to parse JSON/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects malformed schema configurations", () => {
+    const valid = loadStudioConfig(configPath);
+
+    assert.equal(
+      StudioConfigSchema.safeParse({
+        ...valid,
+        global: { ...valid.global, strict_commercial_licenses: false },
+      }).success,
+      false,
+    );
+
+    assert.equal(
+      StudioConfigSchema.safeParse({
+        ...valid,
+        unexpected_root_key: true,
+      }).success,
+      false,
+    );
+
+    assert.equal(
+      StudioConfigSchema.safeParse({
+        ...valid,
+        global: { ...valid.global, character_animation_cadence_fps: 10 },
+      }).success,
+      false,
+    );
+
+    assert.equal(
+      StudioConfigSchema.safeParse({
+        ...valid,
+        categories: {
+          ...valid.categories,
+          comedy: {
+            ...valid.categories.comedy,
+            format_presets: {
+              ...valid.categories.comedy!.format_presets,
+              long_form: {
+                ...valid.categories.comedy!.format_presets.long_form,
+                min_duration_minutes: 10,
+                max_duration_minutes: 5,
+              },
+            },
+          },
+        },
+      }).success,
+      false,
+    );
+
+    assert.equal(
+      StudioConfigSchema.safeParse({
+        ...valid,
+        categories: {
+          ...valid.categories,
+          dark_romance: {
+            ...valid.categories.dark_romance,
+            supported_show_lip_sync_modes: undefined,
+          },
+        },
+      }).success,
+      false,
+    );
+
+    assert.equal(
+      StudioConfigSchema.safeParse({
+        ...valid,
+        categories: {
+          ...valid.categories,
+          dark_romance: {
+            ...valid.categories.dark_romance,
+            supported_show_lip_sync_modes: ["motion_comic_cuts"],
+            default_show_lip_sync_mode: "mouth_flaps",
+          },
+        },
+      }).success,
+      false,
+    );
+
+    assert.equal(
+      StudioConfigSchema.safeParse({
+        ...valid,
+        categories: {
+          ...valid.categories,
+          history: {
+            ...valid.categories.history,
+            brand_profile: {
+              ...valid.categories.history!.brand_profile,
+              color_palette: {
+                ...valid.categories.history!.brand_profile.color_palette,
+                primary: "not-a-hex",
+              },
+            },
+          },
+        },
+      }).success,
+      false,
+    );
+  });
+
+  it("applies ad-hoc overrides without mutating memory or disk", () => {
+    const rawBefore = readFileSync(configPath, "utf8");
+    const config = loadStudioConfig(configPath);
+    const snapshot = structuredClone(config);
+
+    const resolved = resolveCategoryConfig(config, "comedy", {
+      language: "hinglish",
+      computeMode: "kaggle",
+    });
+
+    assert.equal(resolved.activeLanguage, "hinglish");
+    assert.equal(resolved.isLanguageOverride, true);
+    assert.equal(resolved.computeMode, "kaggle");
+    assert.deepEqual(resolved.captionPreset, {
+      burn_captions_16x9: false,
+      burn_captions_9x16: false,
+      export_srt: true,
+    });
+
+    // Mutate returned objects and ensure original config remains untouched
+    resolved.captionPreset.burn_captions_16x9 = true;
+    resolved.category.active_language = "hi";
+    resolved.category.brand_profile.channel_name = "MUTATED";
+
+    assert.deepEqual(config, snapshot);
+    assert.equal(readFileSync(configPath, "utf8"), rawBefore);
+  });
+
+  it("rejects unknown categories, prototype keys, unknown languages, and unknown compute modes", () => {
+    const config = loadStudioConfig(configPath);
+
+    for (const badCat of ["anime", "toString", "constructor", "__proto__"]) {
+      assert.throws(() => resolveCategoryConfig(config, badCat), /Unknown category/);
+    }
+
+    assert.throws(
+      () => resolveCategoryConfig(config, "comedy", { language: "fr" as LanguageCode }),
+      /Invalid language override/,
+    );
+
+    assert.throws(
+      () => resolveCategoryConfig(config, "comedy", { computeMode: "aws" as ComputeMode }),
+      /Invalid compute mode override/,
+    );
+  });
+
+  it("supports extensible categories while rejecting malformed custom category fields", () => {
+    const config = loadStudioConfig(configPath);
+    const template = config.categories.comedy!;
+
+    const withHorror = {
+      ...config,
+      categories: {
+        ...config.categories,
+        horror: {
+          ...template,
+          display_name: "Horror",
+          style_pack: "gothic_ink_noir",
+        },
+      },
+    };
+    assert.equal(StudioConfigSchema.safeParse(withHorror).success, true);
+
+    // Unknown property inside custom category
+    assert.equal(
+      StudioConfigSchema.safeParse({
+        ...config,
+        categories: {
+          ...config.categories,
+          horror: { ...withHorror.categories.horror, bogus_field: 123 },
+        },
+      }).success,
+      false,
+    );
+
+    // Invalid hex color inside custom category
+    assert.equal(
+      StudioConfigSchema.safeParse({
+        ...config,
+        categories: {
+          ...config.categories,
+          horror: {
+            ...withHorror.categories.horror,
+            brand_profile: {
+              ...withHorror.categories.horror.brand_profile,
+              color_palette: {
+                ...withHorror.categories.horror.brand_profile.color_palette,
+                accent: "#XYZ",
+              },
+            },
+          },
+        },
+      }).success,
+      false,
+    );
+
+    // Invalid category key format
+    assert.equal(
+      StudioConfigSchema.safeParse({
+        ...config,
+        categories: {
+          ...config.categories,
+          "Horror-1": withHorror.categories.horror,
+        },
+      }).success,
+      false,
+    );
+
+    // Missing hinglish preset
+    const { hinglish: _drop, ...partialPresets } = withHorror.categories.horror.language_presets;
+    assert.equal(
+      StudioConfigSchema.safeParse({
+        ...config,
+        categories: {
+          ...config.categories,
+          horror: {
+            ...withHorror.categories.horror,
+            language_presets: partialPresets,
+          },
+        },
+      }).success,
+      false,
+    );
+  });
+});
