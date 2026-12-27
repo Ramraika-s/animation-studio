@@ -7,11 +7,14 @@ import { describe, it } from "node:test";
 import { promisify } from "node:util";
 import {
   NbformatV4Schema,
+  createAudioForgeJob,
   createCharacterBible,
   createInitialForgeJob,
+  generateColabAudioForgeNotebook,
   generateColabForgeNotebook,
   generateColabTtsNotebook,
 } from "../src/index.js";
+import { loadStudioConfig } from "@animation-studio/core";
 
 const execFileAsync = promisify(execFile);
 
@@ -123,6 +126,47 @@ describe("Google Colab nbformat v4 fallback notebook generator", () => {
       assert.match(forgeRaw, /Qwen-Image-Edit/);
       assert.match(forgeRaw, /files\.download/);
       await assertAllCodeCellsParseAsPython(forgeNb.cells);
+
+      // Audio Forge notebook (MOSS-SoundEffect-v2.0 + ACE-Step 1.5)
+      const config = loadStudioConfig();
+      const audioJobPath = join(dir, "audio_forge_job.json");
+      const audioJobRes = createAudioForgeJob({
+        jobId: "audio_colab_01",
+        config,
+        computeTarget: "colab_fallback",
+        outputPath: audioJobPath,
+        tasks: [
+          {
+            taskId: "sfx_1",
+            kind: "sfx",
+            bucket: "impacts",
+            filename: "thunder_crack.wav",
+            prompt: "Distant thunder crack in heavy rain",
+            durationSec: 4,
+          },
+          {
+            taskId: "bgm_1",
+            kind: "bgm",
+            bucket: "themes",
+            filename: "noir_theme.wav",
+            prompt: "Dark gothic cello piano loop",
+            durationSec: 30,
+          },
+        ],
+      });
+      assert.equal(audioJobRes.allowed, true);
+      const audioNbPath = join(dir, "audio_forge.ipynb");
+      const audioNb = generateColabAudioForgeNotebook(audioJobPath, audioNbPath);
+      const parsedAudioNb = NbformatV4Schema.parse(JSON.parse(readFileSync(audioNbPath, "utf8")));
+      assert.equal(parsedAudioNb.nbformat, 4);
+      const audioRaw = readFileSync(audioNbPath, "utf8");
+      assert.equal(audioRaw.includes(dummySecret), false, "HF_TOKEN leaked into Audio Forge .ipynb!");
+      assert.match(audioRaw, /userdata\.get/);
+      assert.match(audioRaw, /getpass\.getpass/);
+      assert.match(audioRaw, /MOSS-SoundEffect-v2\.0/);
+      assert.match(audioRaw, /ACE-Music\/Ace-Step1\.5/);
+      assert.match(audioRaw, /TORCHDYNAMO_DISABLE/);
+      await assertAllCodeCellsParseAsPython(audioNb.cells);
     } finally {
       if (prevHf === undefined) {
         delete process.env.HF_TOKEN;

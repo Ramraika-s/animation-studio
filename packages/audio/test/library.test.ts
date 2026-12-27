@@ -142,4 +142,68 @@ describe("incremental audio library sync & Freesound CC0 helper", () => {
     assert.equal(out.results.length, 1);
     assert.equal(out.results[0]?.id, 1);
   });
+
+  it("supports Royalty-Free-Commercial via _folder.meta.json and per-file .meta.json plus Apache-2.0/MIT audio forge sidecars", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-rfc-"));
+    try {
+      const sonnissDir = join(dir, "sfx", "sonniss");
+      const bgmDir = join(dir, "bgm", "themes");
+      mkdirSync(sonnissDir, { recursive: true });
+      mkdirSync(bgmDir, { recursive: true });
+
+      writeFileSync(
+        join(sonnissDir, "_folder.meta.json"),
+        JSON.stringify({
+          license: "Royalty-Free-Commercial",
+          source: "Sonniss #GameAudioGDC",
+          tags: ["sonniss", "gdc"],
+        }),
+      );
+      const rainWav = join(sonnissDir, "heavy_rain.wav");
+      writeToneWav(rainWav, 300, 0.25);
+
+      const overrideWav = join(sonnissDir, "custom_sting.wav");
+      writeToneWav(overrideWav, 440, 0.25);
+      writeFileSync(
+        `${overrideWav}.meta.json`,
+        JSON.stringify({
+          license: "Apache-2.0",
+          source: "MOSS-SoundEffect-v2.0",
+          tags: ["forged"],
+        }),
+      );
+
+      const themeWav = join(bgmDir, "series_theme.wav");
+      writeToneWav(themeWav, 220, 0.3);
+      writeFileSync(
+        `${themeWav}.meta.json`,
+        JSON.stringify({
+          license: "MIT",
+          source: "ACE-Step 1.5",
+          mood_tags: ["dark_romance"],
+        }),
+      );
+
+      const res = await syncAudioLibrary({ audioRoot: dir, libraryPath: join(dir, "audio_library.json") });
+      assert.equal(res.added, 3);
+
+      const rainTrack = res.library.tracks.find((t) => t.relative_path === "sfx/sonniss/heavy_rain.wav")!;
+      assert.equal(rainTrack.license, "Royalty-Free-Commercial");
+      assert.equal(rainTrack.source, "Sonniss #GameAudioGDC");
+      assert.ok(rainTrack.tags.includes("sonniss"));
+
+      const stingTrack = res.library.tracks.find((t) => t.relative_path === "sfx/sonniss/custom_sting.wav")!;
+      assert.equal(stingTrack.license, "Apache-2.0");
+      assert.equal(stingTrack.source, "MOSS-SoundEffect-v2.0");
+      assert.ok(stingTrack.tags.includes("forged"));
+      assert.ok(stingTrack.tags.includes("gdc"));
+
+      const themeTrack = res.library.tracks.find((t) => t.relative_path === "bgm/themes/series_theme.wav")!;
+      assert.equal(themeTrack.license, "MIT");
+      assert.equal(themeTrack.source, "ACE-Step 1.5");
+      assert.deepEqual(themeTrack.mood_tags, ["dark_romance"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

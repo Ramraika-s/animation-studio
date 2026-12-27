@@ -10,7 +10,7 @@ import { z } from "zod";
 
 export const QuotaHistoryEntrySchema = z.strictObject({
   job_id: z.string().min(1),
-  kind: z.enum(["tts", "forge", "sync"]),
+  kind: z.enum(["tts", "forge", "audio_forge", "sync"]),
   gpu_seconds: z.number().nonnegative(),
   recorded_at: z.iso.datetime(),
 });
@@ -107,7 +107,7 @@ export class KaggleQuotaGatekeeper {
 
   recordUsage(input: {
     job_id: string;
-    kind: "tts" | "forge";
+    kind: "tts" | "forge" | "audio_forge";
     gpu_seconds: number;
   }): KaggleQuotaState {
     if (!Number.isFinite(input.gpu_seconds) || input.gpu_seconds < 0) {

@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DialogueJobSchema } from "@animation-studio/audio";
 import { z } from "zod";
+import { AudioForgeJobSchema } from "../audio-forge/schema.js";
 import { ForgeJobSchema } from "../forge/schema.js";
 
 export const NotebookCellSchema = z.strictObject({
@@ -236,6 +237,67 @@ export function generateColabForgeNotebook(
       `# 5. Zip outputs + forge_output_manifest.json and trigger 1-click download\n` +
         `import shutil\n` +
         `zip_path = shutil.make_archive("forge_output_${job.job_id}", "zip", "forge_output")\n` +
+        `print("Packaged:", zip_path)\n` +
+        `try:\n` +
+        `    from google.colab import files\n` +
+        `    files.download(zip_path)\n` +
+        `except ImportError:\n` +
+        `    print("Download manually from:", zip_path)`,
+    ),
+  ]);
+
+  const fullOut = resolve(outPath);
+  mkdirSync(dirname(fullOut), { recursive: true });
+  writeFileSync(fullOut, serializeNotebookSafely(notebook), "utf8");
+  return notebook;
+}
+
+export function generateColabAudioForgeNotebook(
+  audioForgeJobPath: string,
+  outPath: string,
+  options?: { maxWallClockSec?: number },
+): NbformatV4 {
+  const rawJob = JSON.parse(readFileSync(resolve(audioForgeJobPath), "utf8")) as unknown;
+  const job = AudioForgeJobSchema.parse(rawJob);
+  const workerCode = readFileSync(resolveWorkerScript("kaggle_audio_forge_worker.py"), "utf8");
+  const maxWallClock = options?.maxWallClockSec ?? 1800;
+  const notebookName = `colab_audio_forge_${job.job_id}.ipynb`;
+
+  const notebook = buildNotebookEnvelope(notebookName, [
+    makeMarkdownCell(
+      `# Animation Studio — Colab Audio Forge Fallback (\`${job.job_id}\`)\n\n` +
+        `Generates **${job.tasks.length}** reusable commercial-safe audio asset(s) using ` +
+        `\`OpenMOSS-Team/MOSS-SoundEffect-v2.0\` (Apache-2.0, SFX) and/or ` +
+        `\`ACE-Music/Ace-Step1.5\` (MIT, BGM).\n\n` +
+        `Click **Runtime → Change runtime type → T4 GPU**, then **Runtime → Run all**.`,
+    ),
+    makeCodeCell(
+      `# 1. Verify GPU availability\n!nvidia-smi`,
+    ),
+    makeCodeCell(
+      `# 2. Install commercial-safe Audio Forge dependencies\n` +
+        `!pip install -q torch torchaudio soundfile transformers accelerate`,
+    ),
+    makeHfTokenSetupCell(),
+    makeCodeCell(
+      `# 3. Write audio_forge_job.json and commercial-safe Audio Forge worker\n` +
+        `import os\n` +
+        `from pathlib import Path\n` +
+        `os.environ["TORCHDYNAMO_DISABLE"] = "1"\n` +
+        `JOB_JSON = ${JSON.stringify(JSON.stringify(job, null, 2))}\n` +
+        `WORKER_PY = ${JSON.stringify(workerCode)}\n` +
+        `Path("audio_forge_job.json").write_text(JOB_JSON, encoding="utf-8")\n` +
+        `Path("kaggle_audio_forge_worker.py").write_text(WORKER_PY, encoding="utf-8")\n` +
+        `print("Prepared audio_forge_job.json and kaggle_audio_forge_worker.py")`,
+    ),
+    makeCodeCell(
+      `# 4. Run Audio Forge worker (single T4 GPU fallback)\n` +
+        `!TORCHDYNAMO_DISABLE=1 python3 kaggle_audio_forge_worker.py --job audio_forge_job.json --output-dir audio_forge_output --compute-backend colab_fallback --max-wall-clock-sec ${maxWallClock}`,
+    ),
+    makeCodeCell(
+      `# 5. Zip outputs + audio_forge_manifest.json and trigger 1-click download\n` +
+        `import shutil\n` +
+        `zip_path = shutil.make_archive("audio_forge_output_${job.job_id}", "zip", "audio_forge_output")\n` +
         `print("Packaged:", zip_path)\n` +
         `try:\n` +
         `    from google.colab import files\n` +

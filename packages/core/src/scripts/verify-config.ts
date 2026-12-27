@@ -37,6 +37,17 @@ assert.equal(config.voice_routing.local.en.engine, "orpheus_3b");
 assert.equal(config.voice_routing.local.hi.engine, "indic_f5");
 assert.equal(config.voice_routing.local.hinglish.engine, "indic_parler_tts");
 assert.equal(config.global.kaggle.secrets_dataset_slug, "animation-studio-secrets");
+assert.equal(
+  config.global.kaggle.secrets_dataset_ref,
+  "shivamramraika/animation-studio-secrets",
+);
+assert.equal(
+  config.model_registry.audio_forge.moss_soundeffect_v2.repo_id,
+  "OpenMOSS-Team/MOSS-SoundEffect-v2.0",
+);
+assert.equal(config.model_registry.audio_forge.moss_soundeffect_v2.max_duration_sec, 30);
+assert.equal(config.model_registry.audio_forge.moss_soundeffect_v2.sample_rate, 48000);
+assert.equal(config.model_registry.audio_forge.ace_step_1_5.repo_id, "ACE-Music/Ace-Step1.5");
 assert.equal(config.model_registry.voice.maya2_native.repo_id, "maya-research/maya2-native");
 assert.equal(config.model_registry.voice.orpheus_3b.repo_id, "canopylabs/orpheus-3b-0.1-ft");
 assert.equal(config.model_registry.voice.chatterbox_multilingual.repo_id, "ResembleAI/chatterbox");

@@ -84,7 +84,8 @@
         },
         "kaggle": {
           "default": {
-            "secrets_dataset_slug": "animation-studio-secrets"
+            "secrets_dataset_slug": "animation-studio-secrets",
+            "secrets_dataset_ref": "shivamramraika/animation-studio-secrets"
           },
           "description": "Kaggle cloud integration settings.",
           "type": "object",
@@ -94,10 +95,17 @@
               "description": "Private Kaggle dataset slug storing hf_token.txt (<username>/<slug>).",
               "type": "string",
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            },
+            "secrets_dataset_ref": {
+              "default": "shivamramraika/animation-studio-secrets",
+              "description": "Pinned default private Kaggle dataset ref (<username>/<slug>).",
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]*\\/[a-z0-9]+(?:-[a-z0-9]+)*$"
             }
           },
           "required": [
-            "secrets_dataset_slug"
+            "secrets_dataset_slug",
+            "secrets_dataset_ref"
           ],
           "additionalProperties": false
         },
@@ -464,12 +472,94 @@
             "rembg"
           ],
           "additionalProperties": false
+        },
+        "audio_forge": {
+          "type": "object",
+          "properties": {
+            "moss_soundeffect_v2": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "gated": {
+                  "type": "boolean"
+                },
+                "max_duration_sec": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "sample_rate": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license",
+                "gated",
+                "max_duration_sec",
+                "sample_rate"
+              ],
+              "additionalProperties": false
+            },
+            "ace_step_1_5": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "gated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license",
+                "gated"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "moss_soundeffect_v2",
+            "ace_step_1_5"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
         "voice",
         "alignment",
-        "forge"
+        "forge",
+        "audio_forge"
       ],
       "additionalProperties": false,
       "description": "Verified commercial-safe model repository IDs, URLs, licenses, and gating metadata."

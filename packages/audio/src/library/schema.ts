@@ -5,6 +5,9 @@ export const AudioLibraryLicenseSchema = z.enum([
   "YouTube-Audio-Library",
   "Public-Domain",
   "Original-Work",
+  "Royalty-Free-Commercial",
+  "Apache-2.0",
+  "MIT",
 ]);
 export type AudioLibraryLicense = z.infer<typeof AudioLibraryLicenseSchema>;
 
@@ -13,6 +16,7 @@ export type AudioTrackKind = z.infer<typeof AudioTrackKindSchema>;
 
 export const AudioTrackSidecarSchema = z.strictObject({
   license: AudioLibraryLicenseSchema.optional(),
+  source: z.string().min(1).optional(),
   author: z.string().min(1).optional(),
   source_url: z.url().optional(),
   tags: z.array(z.string().min(1)).optional(),
@@ -33,6 +37,7 @@ export const AudioLibraryTrackSchema = z.strictObject({
   channels: z.number().int().positive(),
   integrated_lufs: z.number().nullable(),
   license: AudioLibraryLicenseSchema,
+  source: z.string().min(1).optional(),
   author: z.string().min(1).optional(),
   source_url: z.url().optional(),
   tags: z.array(z.string().min(1)),

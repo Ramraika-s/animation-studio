@@ -53,6 +53,7 @@ export interface BuildKernelMetadataOptions {
   enableInternet?: boolean;
   config?: StudioConfig;
   secretsDatasetSlug?: string;
+  secretsDatasetRef?: string;
   kaggleUsername?: string;
   attachSecretsDataset?: boolean;
 }
@@ -66,8 +67,9 @@ export function buildKernelMetadata(options: BuildKernelMetadataOptions): Kernel
       ...(owner ? { username: owner } : {}),
       ...(options.config ? { config: options.config } : {}),
       ...(options.secretsDatasetSlug ? { secretsDatasetSlug: options.secretsDatasetSlug } : {}),
+      ...(options.secretsDatasetRef ? { secretsDatasetRef: options.secretsDatasetRef } : {}),
     });
-    if (secretsRef && !sources.includes(secretsRef)) {
+    if (!sources.includes(secretsRef)) {
       sources.push(secretsRef);
     }
   }
@@ -93,7 +95,7 @@ export const KaggleMcpJobSpecSchema = z.strictObject({
   schema_version: z.literal("1.0.0"),
   mcp_server_url: z.literal(KAGGLE_MCP_ENDPOINT),
   job_id: z.string().min(1),
-  kind: z.enum(["tts", "forge"]),
+  kind: z.enum(["tts", "forge", "audio_forge"]),
   dataset_slug: z.string().min(1),
   dataset_dir: z.string().min(1),
   secrets_dataset_slug: z.string().min(1).optional(),
@@ -101,7 +103,11 @@ export const KaggleMcpJobSpecSchema = z.strictObject({
   kernel_metadata: KernelMetadataSchema,
   max_wall_clock_sec: z.number().int().positive(),
   projected_gpu_seconds: z.number().nonnegative(),
-  output_manifest_name: z.enum(["output_manifest.json", "forge_output_manifest.json"]),
+  output_manifest_name: z.enum([
+    "output_manifest.json",
+    "forge_output_manifest.json",
+    "audio_forge_manifest.json",
+  ]),
   operations: z.array(
     z.strictObject({
       step: z.enum(["upload_dataset", "push_kernel", "poll_kernel_status", "download_kernel_output"]),
@@ -114,7 +120,7 @@ export type KaggleMcpJobSpec = z.infer<typeof KaggleMcpJobSpecSchema>;
 
 export function buildKaggleMcpJobSpec(options: {
   jobId: string;
-  kind: "tts" | "forge";
+  kind: "tts" | "forge" | "audio_forge";
   datasetSlug: string;
   datasetDir: string;
   kernelMetadata: KernelMetadata;
@@ -122,13 +128,18 @@ export function buildKaggleMcpJobSpec(options: {
   projectedGpuSeconds?: number;
   config?: StudioConfig;
   secretsDatasetSlug?: string;
+  secretsDatasetRef?: string;
   attachSecretsDataset?: boolean;
 }): KaggleMcpJobSpec {
   loadStudioEnv();
   const maxWallClockSec = options.maxWallClockSec ?? 1800;
   const projectedGpuSeconds = options.projectedGpuSeconds ?? maxWallClockSec;
   const outputManifestName =
-    options.kind === "tts" ? "output_manifest.json" : "forge_output_manifest.json";
+    options.kind === "tts"
+      ? "output_manifest.json"
+      : options.kind === "audio_forge"
+        ? "audio_forge_manifest.json"
+        : "forge_output_manifest.json";
 
   const sources = [...options.kernelMetadata.dataset_sources];
   let attachedSecretsRef: string | undefined;
@@ -140,13 +151,13 @@ export function buildKaggleMcpJobSpec(options: {
       DEFAULT_SECRETS_DATASET_SLUG;
     const secretsRef = resolveSecretsDatasetRef({
       ...(owner ? { username: owner } : {}),
+      ...(options.config ? { config: options.config } : {}),
       secretsDatasetSlug: slug,
+      ...(options.secretsDatasetRef ? { secretsDatasetRef: options.secretsDatasetRef } : {}),
     });
-    if (secretsRef) {
-      attachedSecretsRef = secretsRef;
-      if (!sources.includes(secretsRef)) {
-        sources.push(secretsRef);
-      }
+    attachedSecretsRef = secretsRef;
+    if (!sources.includes(secretsRef)) {
+      sources.push(secretsRef);
     }
   }
   const kernelMetadata: KernelMetadata = KernelMetadataSchema.parse({

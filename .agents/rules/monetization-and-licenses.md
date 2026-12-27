@@ -20,6 +20,7 @@ Accept **only** these exact license values:
 - `Public-Domain`
 - `YouTube-Audio-Library`
 - `Original-Work`
+- `Royalty-Free-Commercial` (permitted for commercial video production: Sonniss `#GameAudioGDC`, 99Sounds, Mixkit SFX, Sonilo, PacDV; strictly prohibit non-commercial libraries such as BBC Sound Effects RemArc)
 
 Reject non-commercial (`NC`), research-only, share-alike traps incompatible with commercial publishing, unlicensed scrapes, or assets with unclear provenance. If an asset's license cannot be verified, do not use it.
 

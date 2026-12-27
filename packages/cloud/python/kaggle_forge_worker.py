@@ -36,7 +36,10 @@ APPROVED_REMBG_MODEL = "rembg"
 APPROVED_REMBG_REPO_URL = "https://github.com/danielgatis/rembg"
 DEFAULT_REMBG_WEIGHTS = "birefnet-general"
 ALLOWED_REMBG_WEIGHTS = ("birefnet-general", "u2net", "isnet-general-use")
-DEFAULT_SECRETS_FILE = "/kaggle/input/animation-studio-secrets/hf_token.txt"
+DEFAULT_KAGGLE_INPUT_ROOT = "/kaggle/input"
+DEFAULT_SECRETS_OWNER = "shivamramraika"
+DEFAULT_SECRETS_SLUG = "animation-studio-secrets"
+DEFAULT_SECRETS_FILENAME = "hf_token.txt"
 
 BANNED_TOKENS = (
     "flux2klein9b",
@@ -56,12 +59,35 @@ BANNED_TOKENS = (
 BANNED_PATTERNS = (re.compile(r"bria[a-z0-9]{0,6}rmbg"),)
 
 
-def resolve_hf_token(secrets_file: str | Path | None = None) -> tuple[str | None, str]:
-    """3-step HF_TOKEN resolver without ever printing the secret value.
+def _read_safe_secret_file(candidate: Path, base_root: Path | None = None) -> str | None:
+    try:
+        if candidate.is_symlink() or not candidate.is_file():
+            return None
+        if base_root is not None:
+            resolved_root = base_root.resolve()
+            resolved_candidate = candidate.resolve()
+            if resolved_root not in resolved_candidate.parents:
+                return None
+        val = candidate.read_text(encoding="utf-8").strip()
+        return val or None
+    except OSError:
+        return None
+
+
+def resolve_hf_token(
+    secrets_file: str | Path | None = None,
+    kaggle_input_root: str | Path = DEFAULT_KAGGLE_INPUT_ROOT,
+    kaggle_username: str | None = None,
+) -> tuple[str | None, str]:
+    """3-step HF_TOKEN resolver (supporting 2026 & legacy Kaggle mount layouts).
 
     1. os.environ["HF_TOKEN"] / os.environ["HUGGING_FACE_HUB_TOKEN"] (local or Colab)
     2. kaggle_secrets.UserSecretsClient().get_secret("HF_TOKEN") (interactive Kaggle)
-    3. Private Kaggle dataset file (/kaggle/input/animation-studio-secrets/hf_token.txt)
+    3. Explicit --secrets-file, then Kaggle mount layouts in order:
+       a. <input_root>/datasets/<username>/animation-studio-secrets/hf_token.txt
+       b. <input_root>/datasets/*/animation-studio-secrets/hf_token.txt (2026 glob)
+       c. <input_root>/animation-studio-secrets/hf_token.txt (legacy)
+       d. safe recursive fallback under <input_root>/**/animation-studio-secrets/hf_token.txt
     """
     token = os.environ.get("HF_TOKEN", "").strip()
     source = "env:HF_TOKEN"
@@ -80,16 +106,59 @@ def resolve_hf_token(secrets_file: str | Path | None = None) -> tuple[str | None
         except Exception:
             pass
 
+    if not token and secrets_file:
+        val = _read_safe_secret_file(Path(secrets_file))
+        if val:
+            token = val
+            source = "secrets_file"
+
     if not token:
-        candidate = Path(secrets_file) if secrets_file is not None else Path(DEFAULT_SECRETS_FILE)
-        try:
-            if candidate.is_file():
-                val = candidate.read_text(encoding="utf-8").strip()
+        input_root = Path(kaggle_input_root)
+        # 3a. Pinned / dynamic 2026 Kaggle mount layout
+        owners: list[str] = []
+        dyn_owner = (kaggle_username or os.environ.get("KAGGLE_USERNAME") or "").strip().lower()
+        if dyn_owner and re.fullmatch(r"[a-z0-9][a-z0-9_-]*", dyn_owner):
+            owners.append(dyn_owner)
+        if DEFAULT_SECRETS_OWNER not in owners:
+            owners.append(DEFAULT_SECRETS_OWNER)
+        for owner in owners:
+            cand = input_root / "datasets" / owner / DEFAULT_SECRETS_SLUG / DEFAULT_SECRETS_FILENAME
+            val = _read_safe_secret_file(cand, input_root)
+            if val:
+                token = val
+                source = "kaggle_dataset_2026_pinned"
+                break
+
+        # 3b. Glob match <input_root>/datasets/*/animation-studio-secrets/hf_token.txt
+        if not token and (input_root / "datasets").is_dir():
+            for cand in sorted((input_root / "datasets").glob(f"*/{DEFAULT_SECRETS_SLUG}/{DEFAULT_SECRETS_FILENAME}")):
+                val = _read_safe_secret_file(cand, input_root)
                 if val:
                     token = val
-                    source = "secrets_file"
-        except OSError:
-            pass
+                    source = "kaggle_dataset_2026_glob"
+                    break
+
+        # 3c. Legacy <input_root>/animation-studio-secrets/hf_token.txt
+        if not token:
+            cand = input_root / DEFAULT_SECRETS_SLUG / DEFAULT_SECRETS_FILENAME
+            val = _read_safe_secret_file(cand, input_root)
+            if val:
+                token = val
+                source = "kaggle_dataset_legacy"
+
+        # 3d. Safe recursive fallback under <input_root>
+        if not token and input_root.is_dir():
+            for dirpath, dirnames, filenames in os.walk(input_root, followlinks=False):
+                dirnames.sort()
+                if (
+                    Path(dirpath).name == DEFAULT_SECRETS_SLUG
+                    and DEFAULT_SECRETS_FILENAME in filenames
+                ):
+                    val = _read_safe_secret_file(Path(dirpath) / DEFAULT_SECRETS_FILENAME, input_root)
+                    if val:
+                        token = val
+                        source = "kaggle_dataset_recursive"
+                        break
 
     if token:
         os.environ["HF_TOKEN"] = token
@@ -367,17 +436,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--simulate-cutoff-after", type=int, default=None, help="Simulate soft timeout after N slots total.")
     parser.add_argument(
         "--secrets-file",
-        default=DEFAULT_SECRETS_FILE,
-        help="Path to private dataset hf_token.txt (tier-3 HF_TOKEN fallback).",
+        default=None,
+        help="Optional explicit path to hf_token.txt (checked before Kaggle mount layouts).",
+    )
+    parser.add_argument(
+        "--kaggle-input-root",
+        default=DEFAULT_KAGGLE_INPUT_ROOT,
+        help="Root directory for Kaggle dataset mounts (default: /kaggle/input).",
     )
     args = parser.parse_args(argv)
 
     start_mono = time.monotonic()
     deadline = start_mono + max(10, args.max_wall_clock_sec)
 
-    hf_token, hf_source = resolve_hf_token(args.secrets_file)
-
     job = json.loads(Path(args.job).read_text(encoding="utf-8"))
+    hf_token, hf_source = resolve_hf_token(
+        secrets_file=args.secrets_file,
+        kaggle_input_root=args.kaggle_input_root,
+        kaggle_username=job.get("kaggle_username"),
+    )
     master_repo_id, edit_repo_id, rembg_model = validate_forge_job_safety(job)
 
     target_slots: list[dict[str, Any]] = job.get("target_slots", [])

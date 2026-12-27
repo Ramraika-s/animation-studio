@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { basename, extname, join, posix, relative, sep } from "node:path";
+import { basename, dirname, extname, join, posix, relative, resolve, sep } from "node:path";
 import { findWorkspaceRoot } from "@animation-studio/core";
 import { probeAudioFile } from "./probe.js";
 import {
@@ -41,13 +41,72 @@ function walkAudioFiles(dir: string): string[] {
   return results.sort();
 }
 
-function readSidecar(audioPath: string): AudioTrackSidecar | null {
-  const sidecarPath = `${audioPath}.meta.json`;
-  if (!existsSync(sidecarPath)) {
-    return null;
+const FOLDER_SIDECAR_FILENAME = "_folder.meta.json";
+
+function mergeSidecars(
+  base: AudioTrackSidecar | null,
+  override: AudioTrackSidecar | null,
+): AudioTrackSidecar | null {
+  if (!base) return override;
+  if (!override) return base;
+  const tags =
+    base.tags || override.tags
+      ? Array.from(new Set([...(base.tags ?? []), ...(override.tags ?? [])]))
+      : undefined;
+  const moodTags =
+    base.mood_tags || override.mood_tags
+      ? Array.from(new Set([...(base.mood_tags ?? []), ...(override.mood_tags ?? [])]))
+      : undefined;
+  const license = override.license ?? base.license;
+  const source = override.source ?? base.source;
+  const author = override.author ?? base.author;
+  const sourceUrl = override.source_url ?? base.source_url;
+  const notes = override.notes ?? base.notes;
+  return {
+    ...(license ? { license } : {}),
+    ...(source ? { source } : {}),
+    ...(author ? { author } : {}),
+    ...(sourceUrl ? { source_url: sourceUrl } : {}),
+    ...(tags ? { tags } : {}),
+    ...(moodTags ? { mood_tags: moodTags } : {}),
+    ...(notes ? { notes } : {}),
+  };
+}
+
+function readFolderSidecars(audioPath: string, audioRoot: string): AudioTrackSidecar | null {
+  const rootResolved = resolve(audioRoot);
+  const dirs: string[] = [];
+  let cursor = resolve(dirname(audioPath));
+  while (true) {
+    dirs.push(cursor);
+    if (cursor === rootResolved) {
+      break;
+    }
+    const parent = dirname(cursor);
+    if (parent === cursor || (!parent.startsWith(rootResolved + sep) && parent !== rootResolved)) {
+      break;
+    }
+    cursor = parent;
   }
-  const raw = JSON.parse(readFileSync(sidecarPath, "utf8")) as unknown;
-  return AudioTrackSidecarSchema.parse(raw);
+  dirs.reverse(); // audioRoot -> deepest folder so closer folder overrides outer folder
+  let merged: AudioTrackSidecar | null = null;
+  for (const dir of dirs) {
+    const candidate = join(dir, FOLDER_SIDECAR_FILENAME);
+    if (existsSync(candidate)) {
+      const raw = JSON.parse(readFileSync(candidate, "utf8")) as unknown;
+      merged = mergeSidecars(merged, AudioTrackSidecarSchema.parse(raw));
+    }
+  }
+  return merged;
+}
+
+function readSidecar(audioPath: string, audioRoot: string): AudioTrackSidecar | null {
+  const folderSidecar = readFolderSidecars(audioPath, audioRoot);
+  const sidecarPath = `${audioPath}.meta.json`;
+  const fileSidecar = existsSync(sidecarPath)
+    ? AudioTrackSidecarSchema.parse(JSON.parse(readFileSync(sidecarPath, "utf8")) as unknown)
+    : null;
+  return mergeSidecars(folderSidecar, fileSidecar);
 }
 
 function defaultIdFromPath(kind: AudioTrackKind, relFromAudioRoot: string): string {
@@ -126,7 +185,7 @@ export async function syncAudioLibrary(
       }
 
       const probe = await probeAudioFile(filePath);
-      const sidecar = readSidecar(filePath);
+      const sidecar = readSidecar(filePath, audioRoot);
       const defaultTags = [kind, bucket, basename(filePath, extname(filePath)).toLowerCase()];
 
       if (existing) {
@@ -147,6 +206,7 @@ export async function syncAudioLibrary(
           channels: probe.channels,
           integrated_lufs: probe.integrated_lufs,
           license: existing.license ?? sidecar?.license ?? defaultLicense,
+          ...(existing.source ?? sidecar?.source ? { source: existing.source ?? sidecar?.source } : {}),
           ...(existing.author ?? sidecar?.author ? { author: existing.author ?? sidecar?.author } : {}),
           ...(existing.source_url ?? sidecar?.source_url
             ? { source_url: existing.source_url ?? sidecar?.source_url }
@@ -172,6 +232,7 @@ export async function syncAudioLibrary(
           channels: probe.channels,
           integrated_lufs: probe.integrated_lufs,
           license: sidecar?.license ?? defaultLicense,
+          ...(sidecar?.source ? { source: sidecar.source } : {}),
           ...(sidecar?.author ? { author: sidecar.author } : {}),
           ...(sidecar?.source_url ? { source_url: sidecar.source_url } : {}),
           tags: mergedTags,

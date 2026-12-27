@@ -16,7 +16,8 @@
       ]
     },
     "kaggle": {
-      "secrets_dataset_slug": "animation-studio-secrets"
+      "secrets_dataset_slug": "animation-studio-secrets",
+      "secrets_dataset_ref": "shivamramraika/animation-studio-secrets"
     },
     "strict_commercial_licenses": true
   },
@@ -88,6 +89,22 @@
           "u2net",
           "isnet-general-use"
         ]
+      }
+    },
+    "audio_forge": {
+      "moss_soundeffect_v2": {
+        "repo_id": "OpenMOSS-Team/MOSS-SoundEffect-v2.0",
+        "repo_url": "https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0",
+        "license": "Apache-2.0",
+        "gated": false,
+        "max_duration_sec": 30,
+        "sample_rate": 48000
+      },
+      "ace_step_1_5": {
+        "repo_id": "ACE-Music/Ace-Step1.5",
+        "repo_url": "https://huggingface.co/ACE-Music/Ace-Step1.5",
+        "license": "MIT",
+        "gated": false
       }
     }
   },

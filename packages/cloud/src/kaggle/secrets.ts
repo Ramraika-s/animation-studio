@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import {
+  DEFAULT_SECRETS_DATASET_REF,
   DEFAULT_SECRETS_DATASET_SLUG,
   detectHfToken,
   loadStudioEnv,
@@ -14,7 +15,7 @@ import type { KaggleExecFileFn } from "./runner.js";
 
 const execFileAsync = promisify(execFile);
 
-export { DEFAULT_SECRETS_DATASET_SLUG };
+export { DEFAULT_SECRETS_DATASET_REF, DEFAULT_SECRETS_DATASET_SLUG };
 export const HF_TOKEN_DATASET_FILENAME = "hf_token.txt";
 export const KAGGLE_MCP_SECRETS_ENDPOINT = "https://www.kaggle.com/mcp";
 
@@ -59,13 +60,10 @@ export function resolveSecretsDatasetRef(options: {
   username?: string;
   config?: StudioConfig;
   secretsDatasetSlug?: string;
+  secretsDatasetRef?: string;
   env?: NodeJS.ProcessEnv;
-} = {}): string | null {
+} = {}): string {
   const env = options.env ?? process.env;
-  const rawUser = (options.username ?? env.KAGGLE_USERNAME ?? "").trim().toLowerCase();
-  if (!rawUser) {
-    return null;
-  }
   const slug = (
     options.secretsDatasetSlug ??
     options.config?.global.kaggle?.secrets_dataset_slug ??
@@ -73,7 +71,17 @@ export function resolveSecretsDatasetRef(options: {
   )
     .trim()
     .toLowerCase();
-  const ref = `${rawUser}/${slug}`;
+
+  const explicitRef = options.secretsDatasetRef?.trim().toLowerCase();
+  const rawUser = (options.username ?? env.KAGGLE_USERNAME ?? "").trim().toLowerCase();
+  const ref = explicitRef
+    ? explicitRef
+    : rawUser
+      ? `${rawUser}/${slug}`
+      : (options.config?.global.kaggle?.secrets_dataset_ref ?? DEFAULT_SECRETS_DATASET_REF)
+          .trim()
+          .toLowerCase();
+
   if (!/^[a-z0-9][a-z0-9_-]*\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(ref)) {
     throw new Error(
       `Invalid Kaggle secrets dataset ref "${ref}". Expected <lowercase-username>/<lowercase-hyphenated-slug>.`,
@@ -87,9 +95,6 @@ export function buildPrivateSecretsDatasetMetadata(
   slug: string = DEFAULT_SECRETS_DATASET_SLUG,
 ): KaggleDatasetMetadata {
   const ref = resolveSecretsDatasetRef({ username, secretsDatasetSlug: slug });
-  if (!ref) {
-    throw new Error("KAGGLE_USERNAME is required to build private secrets dataset metadata.");
-  }
   return KaggleDatasetMetadataSchema.parse({
     title: "Animation Studio Secrets",
     id: ref,
@@ -98,18 +103,17 @@ export function buildPrivateSecretsDatasetMetadata(
 }
 
 export function buildSecretsDatasetMcpSpec(options: {
-  username: string;
+  username?: string;
   secretsDatasetSlug?: string;
+  secretsDatasetRef?: string;
   config?: StudioConfig;
 }): SecretsDatasetMcpSpec {
   const ref = resolveSecretsDatasetRef({
-    username: options.username,
+    ...(options.username ? { username: options.username } : {}),
     ...(options.secretsDatasetSlug ? { secretsDatasetSlug: options.secretsDatasetSlug } : {}),
+    ...(options.secretsDatasetRef ? { secretsDatasetRef: options.secretsDatasetRef } : {}),
     ...(options.config ? { config: options.config } : {}),
   });
-  if (!ref) {
-    throw new Error("KAGGLE_USERNAME is required to build private secrets dataset MCP spec.");
-  }
   return SecretsDatasetMcpSpecSchema.parse({
     schema_version: "1.0.0",
     mcp_server_url: KAGGLE_MCP_SECRETS_ENDPOINT,
@@ -177,16 +181,12 @@ export async function syncHfTokenToPrivateKaggleDataset(
     DEFAULT_SECRETS_DATASET_SLUG;
   const datasetSlug = resolveSecretsDatasetRef({
     ...(options.username ? { username: options.username } : {}),
+    ...(options.config ? { config: options.config } : {}),
     secretsDatasetSlug: slug,
     env,
   });
-  if (!datasetSlug) {
-    throw new Error(
-      "Cannot sync HF_TOKEN to Kaggle: KAGGLE_USERNAME is missing. Set KAGGLE_USERNAME in root .env.",
-    );
-  }
-  const [owner] = datasetSlug.split("/");
-  const metadata = buildPrivateSecretsDatasetMetadata(owner!, slug);
+  const [owner, resolvedSlug] = datasetSlug.split("/");
+  const metadata = buildPrivateSecretsDatasetMetadata(owner!, resolvedSlug!);
 
   const bin = options.kagglePath ?? env.KAGGLE_BIN ?? "kaggle";
   const timeout = options.timeoutMs ?? 120_000;

@@ -56,6 +56,7 @@ const PYTHON_WORKERS = [
   "packages/audio/python/tts_worker.py",
   "packages/cloud/python/kaggle_tts_worker.py",
   "packages/cloud/python/kaggle_forge_worker.py",
+  "packages/cloud/python/kaggle_audio_forge_worker.py",
 ] as const;
 
 const EXPECTED_REMOTION_VERSION = "4.0.551";

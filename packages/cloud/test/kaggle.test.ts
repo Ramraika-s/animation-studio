@@ -27,6 +27,7 @@ import {
   buildKernelMetadata,
   buildSecretsDatasetMcpSpec,
   ingestCloudTtsOutput,
+  resolveSecretsDatasetRef,
   runKaggleJob,
   shardItemsAcrossGpus,
   syncHfTokenToPrivateKaggleDataset,
@@ -120,10 +121,18 @@ describe("Kaggle T4 x 2 metadata, runner, Zip-Slip security, partial recovery, a
       "studio/animation-studio-secrets",
     ]);
 
-    const secretMcp = buildSecretsDatasetMcpSpec({ username: "studio", config });
-    assert.equal(secretMcp.dataset_slug, "studio/animation-studio-secrets");
+    const secretMcp = buildSecretsDatasetMcpSpec({ config });
+    assert.equal(secretMcp.dataset_slug, "shivamramraika/animation-studio-secrets");
     assert.equal(secretMcp.is_private, true);
     assert.equal(secretMcp.expected_filename, "hf_token.txt");
+    assert.equal(
+      resolveSecretsDatasetRef({ config, env: {} }),
+      "shivamramraika/animation-studio-secrets",
+    );
+    assert.equal(
+      resolveSecretsDatasetRef({ config, env: { KAGGLE_USERNAME: "other_user" } }),
+      "other_user/animation-studio-secrets",
+    );
 
     assert.throws(() => assertNoPublicDatasetFlags(["datasets", "create", "--public"]), /private/i);
     assert.throws(() => assertNoPublicDatasetFlags(["datasets", "create", "-u"]), /private/i);
@@ -604,6 +613,59 @@ with zipfile.ZipFile(zp, "w") as zf:
       const t3Json = JSON.parse(tier3Dry.stdout) as { hf_token_configured: boolean; hf_token_source: string };
       assert.equal(t3Json.hf_token_configured, true);
       assert.equal(t3Json.hf_token_source, "secrets_file");
+
+      // Tier 3 Kaggle 2026 & legacy mount path resolution matrix
+      const mountCases: Array<{
+        label: string;
+        relPath: string;
+        expectedSource: string;
+      }> = [
+        {
+          label: "pinned_2026",
+          relPath: "datasets/shivamramraika/animation-studio-secrets/hf_token.txt",
+          expectedSource: "kaggle_dataset_2026_pinned",
+        },
+        {
+          label: "glob_2026",
+          relPath: "datasets/anotheruser/animation-studio-secrets/hf_token.txt",
+          expectedSource: "kaggle_dataset_2026_glob",
+        },
+        {
+          label: "legacy",
+          relPath: "animation-studio-secrets/hf_token.txt",
+          expectedSource: "kaggle_dataset_legacy",
+        },
+        {
+          label: "recursive",
+          relPath: "nested/mount/animation-studio-secrets/hf_token.txt",
+          expectedSource: "kaggle_dataset_recursive",
+        },
+      ];
+      for (const mc of mountCases) {
+        const inputRoot = join(dir, `kaggle_input_${mc.label}`);
+        const secretPath = join(inputRoot, mc.relPath);
+        mkdirSync(dirname(secretPath), { recursive: true });
+        writeFileSync(secretPath, `  ${dummySecret}\n`);
+        const res = await execFileAsync(
+          "python3",
+          [
+            TTS_WORKER_PY,
+            "--job",
+            jobPath,
+            "--output-dir",
+            outDir,
+            "--kaggle-input-root",
+            inputRoot,
+            "--dry-run",
+          ],
+          { env: cleanEnv },
+        );
+        assert.equal(res.stdout.includes(dummySecret), false);
+        assert.equal(res.stderr.includes(dummySecret), false);
+        const parsed = JSON.parse(res.stdout) as { hf_token_configured: boolean; hf_token_source: string };
+        assert.equal(parsed.hf_token_configured, true, `case ${mc.label}`);
+        assert.equal(parsed.hf_token_source, mc.expectedSource, `case ${mc.label}`);
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

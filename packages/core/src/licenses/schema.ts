@@ -8,9 +8,11 @@ export const ALLOWED_COMMERCIAL_LICENSES = [
   "Public-Domain",
   "YouTube-Audio-Library",
   "Original-Work",
+  "Royalty-Free-Commercial",
 ] as const;
 
 export const AllowedCommercialLicenseSchema = z.enum(ALLOWED_COMMERCIAL_LICENSES);
+export const CommercialLicenseSchema = AllowedCommercialLicenseSchema;
 export type AllowedCommercialLicense = z.infer<typeof AllowedCommercialLicenseSchema>;
 
 export const BANNED_NON_COMMERCIAL_MODELS = [

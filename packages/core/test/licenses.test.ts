@@ -24,7 +24,9 @@ function baseEntry(overrides: Record<string, unknown> = {}) {
 }
 
 describe("license ledger security", () => {
-  it("accepts all 6 commercial-safe licenses and valid attribution", () => {
+  it("accepts all 7 commercial-safe licenses (incl. Royalty-Free-Commercial) and valid attribution", () => {
+    assert.equal(ALLOWED_COMMERCIAL_LICENSES.length, 7);
+    assert.equal(isCommercialSafeLicense("Royalty-Free-Commercial"), true);
     const entries = ALLOWED_COMMERCIAL_LICENSES.map((license, idx) => {
       assert.equal(isCommercialSafeLicense(license), true);
       return {
@@ -52,6 +54,7 @@ describe("license ledger security", () => {
     const rejectedLicenses = [
       "",
       "Unknown",
+      "BBC-RemArc",
       "CC-BY-NC-4.0",
       "CC-BY-NC-SA-4.0",
       "Coqui-Public-Model-License",

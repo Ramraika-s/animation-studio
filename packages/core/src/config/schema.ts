@@ -31,6 +31,7 @@ export const ApprovedRembgModelSchema = z.enum(APPROVED_REMBG_MODELS);
 export type ApprovedRembgModel = z.infer<typeof ApprovedRembgModelSchema>;
 export const DEFAULT_REMBG_MODEL: ApprovedRembgModel = "birefnet-general";
 export const DEFAULT_SECRETS_DATASET_SLUG = "animation-studio-secrets";
+export const DEFAULT_SECRETS_DATASET_REF = "shivamramraika/animation-studio-secrets";
 
 export const VoiceModelRouteSchema = z.strictObject({
   engine: ApprovedVoiceEngineSchema,
@@ -164,8 +165,19 @@ export const GlobalSettingsSchema = z
           .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "secrets_dataset_slug must be lowercase hyphenated")
           .default(DEFAULT_SECRETS_DATASET_SLUG)
           .describe("Private Kaggle dataset slug storing hf_token.txt (<username>/<slug>)."),
+        secrets_dataset_ref: z
+          .string()
+          .regex(
+            /^[a-z0-9][a-z0-9_-]*\/[a-z0-9]+(?:-[a-z0-9]+)*$/,
+            "secrets_dataset_ref must be <lowercase-username>/<lowercase-hyphenated-slug>",
+          )
+          .default(DEFAULT_SECRETS_DATASET_REF)
+          .describe("Pinned default private Kaggle dataset ref (<username>/<slug>)."),
       })
-      .default({ secrets_dataset_slug: DEFAULT_SECRETS_DATASET_SLUG })
+      .default({
+        secrets_dataset_slug: DEFAULT_SECRETS_DATASET_SLUG,
+        secrets_dataset_ref: DEFAULT_SECRETS_DATASET_REF,
+      })
       .describe("Kaggle cloud integration settings."),
     strict_commercial_licenses: z
       .literal(true)
@@ -404,6 +416,46 @@ export const RembgModelRegistryEntrySchema = z
   });
 export type RembgModelRegistryEntry = z.infer<typeof RembgModelRegistryEntrySchema>;
 
+export const MossSoundEffectRegistryEntrySchema = z.strictObject({
+  repo_id: z
+    .string()
+    .min(1)
+    .refine(
+      (v) => !DISALLOWED_MODEL_PATTERN.test(v),
+      "Disallowed non-commercial or removed audio forge model repo_id",
+    ),
+  repo_url: z
+    .url()
+    .refine(
+      (v) => !DISALLOWED_MODEL_PATTERN.test(v),
+      "Disallowed non-commercial or removed audio forge model repo_url",
+    ),
+  license: z.enum(["Apache-2.0", "MIT"]),
+  gated: z.boolean(),
+  max_duration_sec: z.number().positive(),
+  sample_rate: z.number().int().positive(),
+});
+export type MossSoundEffectRegistryEntry = z.infer<typeof MossSoundEffectRegistryEntrySchema>;
+
+export const AceStepRegistryEntrySchema = z.strictObject({
+  repo_id: z
+    .string()
+    .min(1)
+    .refine(
+      (v) => !DISALLOWED_MODEL_PATTERN.test(v),
+      "Disallowed non-commercial or removed audio forge model repo_id",
+    ),
+  repo_url: z
+    .url()
+    .refine(
+      (v) => !DISALLOWED_MODEL_PATTERN.test(v),
+      "Disallowed non-commercial or removed audio forge model repo_url",
+    ),
+  license: z.enum(["Apache-2.0", "MIT"]),
+  gated: z.boolean(),
+});
+export type AceStepRegistryEntry = z.infer<typeof AceStepRegistryEntrySchema>;
+
 export const ModelRegistrySchema = z
   .strictObject({
     voice: z.strictObject({
@@ -421,6 +473,10 @@ export const ModelRegistrySchema = z
       flux2_klein_4b: ForgeModelRegistryEntrySchema,
       qwen_image_edit: ForgeModelRegistryEntrySchema,
       rembg: RembgModelRegistryEntrySchema,
+    }),
+    audio_forge: z.strictObject({
+      moss_soundeffect_v2: MossSoundEffectRegistryEntrySchema,
+      ace_step_1_5: AceStepRegistryEntrySchema,
     }),
   })
   .describe("Verified commercial-safe model repository IDs, URLs, licenses, and gating metadata.");

@@ -70,6 +70,7 @@ export const CachedAudioMetaSchema = z.strictObject({
     "Public-Domain",
     "YouTube-Audio-Library",
     "Original-Work",
+    "Royalty-Free-Commercial",
   ]),
   source: z.enum(["human_drop_in", "character_bible_lock", "studio_config_routing"]),
   original_path: z.string().optional(),
