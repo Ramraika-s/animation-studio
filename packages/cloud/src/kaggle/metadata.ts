@@ -132,7 +132,7 @@ export function buildKaggleMcpJobSpec(options: {
   attachSecretsDataset?: boolean;
 }): KaggleMcpJobSpec {
   loadStudioEnv();
-  const maxWallClockSec = options.maxWallClockSec ?? 1800;
+  const maxWallClockSec = options.maxWallClockSec ?? 5400;
   const projectedGpuSeconds = options.projectedGpuSeconds ?? maxWallClockSec;
   const outputManifestName =
     options.kind === "tts"

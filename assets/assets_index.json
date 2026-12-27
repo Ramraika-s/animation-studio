@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-27T13:17:02.477Z",
+  "updated_at": "2026-12-27T15:16:00.302Z",
   "shared_assets": [
     {
       "path": "assets/shared/branding/buried-timeline.png",
@@ -16,6 +16,26 @@
       "path": "assets/shared/branding/zero-survival-skills.png",
       "kind": "image",
       "category_folder": "branding"
+    },
+    {
+      "path": "assets/shared/history/intro_sting.wav",
+      "kind": "audio",
+      "category_folder": "history"
+    },
+    {
+      "path": "assets/shared/history/intro_sting.wav.meta.json",
+      "kind": "other",
+      "category_folder": "history"
+    },
+    {
+      "path": "assets/shared/history/outro_sting.wav",
+      "kind": "audio",
+      "category_folder": "history"
+    },
+    {
+      "path": "assets/shared/history/outro_sting.wav.meta.json",
+      "kind": "other",
+      "category_folder": "history"
     }
   ],
   "audio_summary": {

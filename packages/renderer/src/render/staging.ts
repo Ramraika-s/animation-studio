@@ -120,8 +120,10 @@ export function stageEpisodePublicAssets(options: {
   }
 
   let outroBgmSrc: string | undefined;
-  if (brandProfile.outro_bgm_path && brandProfile.outro_bgm_path.trim()) {
-    const cand = resolve(brandBase, brandProfile.outro_bgm_path);
+  const outroCandidateRel =
+    brandProfile.outro_bgm_path?.trim() || brandProfile.outro_sting_path?.trim() || "";
+  if (outroCandidateRel) {
+    const cand = resolve(brandBase, outroCandidateRel);
     if (existsSync(cand)) {
       outroBgmSrc = stageOnce(cand, `brand/outro_bgm${extname(cand) || ".wav"}`);
     }

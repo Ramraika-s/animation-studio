@@ -373,12 +373,32 @@ with zipfile.ZipFile(zp, "w") as zf:
       assert.equal(existsSync(join(dir, "align")), true);
       assert.ok(gatekeeper.loadState().history.length === 1);
 
-      // 4. Zip round-trip check
+      // 4. Zip round-trip check (before auto-resume fills the remaining 2 lines)
       const zipPath = join(dir, "partial_tts.zip");
       await execFileAsync("zip", ["-q", "-r", zipPath, "."], { cwd: outDir });
       const cacheZip = new AudioLineCache(join(dir, "cache_zip"));
       const zipIngest = await ingestCloudTtsOutput({ outputDirOrZip: zipPath, cache: cacheZip });
       assert.equal(zipIngest.ingestedCount, 2);
+
+      // 4b. Auto-resume skips the 2 pre-existing WAV + alignment entries on disk and completes the remaining 2
+      const resumeRes = await execFileAsync("python3", [
+        TTS_WORKER_PY,
+        "--job",
+        jobPath,
+        "--output-dir",
+        outDir,
+        "--devices",
+        "2",
+        "--mock-backend",
+        "--align",
+      ]);
+      assert.match(resumeRes.stdout, /cached on disk — skipping/);
+      const resumedManifest = JSON.parse(readFileSync(join(outDir, "output_manifest.json"), "utf8")) as {
+        items: unknown[];
+        aborted_timeout: boolean;
+      };
+      assert.equal(resumedManifest.items.length, 4);
+      assert.equal(resumedManifest.aborted_timeout, false);
 
       // 5. Defense-in-depth: tampered JSON with XTTS-v2 or Kokoro-82M rejected by Python worker itself
       for (const badModel of ["coqui/XTTS-v2", "Kokoro-82M"]) {
@@ -418,6 +438,12 @@ with zipfile.ZipFile(zp, "w") as zf:
       assert.match(ttsSrc, /normalize=True/);
       assert.match(ttsSrc, /select_torch_dtype/);
       assert.match(ttsSrc, /WhisperModel/);
+      assert.match(ttsSrc, /libcublas\.so\.12/);
+      assert.match(ttsSrc, /_load_wav_16k_mono_f32/);
+      assert.doesNotMatch(ttsSrc, /torch_dtype=/);
+      assert.match(ttsSrc, /unsloth\/orpheus-3b-0\.1-ft/);
+      assert.match(ttsSrc, /canopylabs\/orpheus-3b-0\.1-ft/);
+      assert.match(ttsSrc, /default=5400/);
 
       const afSrc = readFileSync(resolve(THIS_DIR, "..", "python", "kaggle_audio_forge_worker.py"), "utf8");
       assert.doesNotMatch(afSrc, /import moss_soundeffect|import acestep/);
@@ -618,16 +644,68 @@ with zipfile.ZipFile(zp, "w") as zf:
       assert.equal(manifestRaw.includes(dummySecret), false);
       assert.match(manifestRaw, /canopylabs\/orpheus-3b-0\.1-ft/);
 
-      // Direct check of tier-3 dry-run metadata
+      // Direct check of tier-3 dry-run metadata (also verifies HF_TOKEN= prefix + quotes stripping & default 5400s cutoff)
+      const prefixedSecretsFile = join(dir, "hf_token_prefixed.txt");
+      writeFileSync(prefixedSecretsFile, `export HF_TOKEN="${dummySecret}"\n`);
       const tier3Dry = await execFileAsync(
         "python3",
-        [TTS_WORKER_PY, "--job", jobPath, "--output-dir", outDir, "--secrets-file", secretsFile, "--dry-run"],
+        [TTS_WORKER_PY, "--job", jobPath, "--output-dir", outDir, "--secrets-file", prefixedSecretsFile, "--dry-run"],
         { env: cleanEnv },
       );
       assert.equal(tier3Dry.stdout.includes(dummySecret), false);
-      const t3Json = JSON.parse(tier3Dry.stdout) as { hf_token_configured: boolean; hf_token_source: string };
+      const t3Json = JSON.parse(tier3Dry.stdout) as {
+        hf_token_configured: boolean;
+        hf_token_source: string;
+        max_wall_clock_sec: number;
+      };
       assert.equal(t3Json.hf_token_configured, true);
       assert.equal(t3Json.hf_token_source, "secrets_file");
+      assert.equal(t3Json.max_wall_clock_sec, 5400);
+
+      // Verify omitted repo_id defaults to ungated unsloth/orpheus-3b-0.1-ft
+      const unslothJobPath = join(dir, "unsloth_job.json");
+      const unslothOutDir = join(dir, "unsloth_out");
+      writeFileSync(
+        unslothJobPath,
+        JSON.stringify({
+          schema_version: "1.0.0",
+          job_id: "unsloth_default_job",
+          episode_id: "ep_unsloth",
+          category: "history",
+          language: "en",
+          compute_target: "kaggle",
+          created_at: "2026-12-27T00:00:00.000Z",
+          total_lines: 1,
+          cached_lines: 0,
+          pending_lines: 1,
+          lines: [
+            {
+              hash,
+              line_id: "l1",
+              character_id: "narrator",
+              engine: "orpheus_3b",
+              model: "Orpheus 3B",
+              license: "Apache-2.0",
+              voice_id: "dan",
+              language: "en",
+              emotion_tag: null,
+              speed: 1.0,
+              pause_after_ms: 100,
+              text: "Hello",
+              subtitle_text: "Hello",
+              rhubarb_text: "Hello",
+              output_relative_path: `${hash}/audio.wav`,
+            },
+          ],
+        }),
+      );
+      await execFileAsync(
+        "python3",
+        [TTS_WORKER_PY, "--job", unslothJobPath, "--output-dir", unslothOutDir, "--mock-backend"],
+        { env: cleanEnv },
+      );
+      const unslothManifest = readFileSync(join(unslothOutDir, "output_manifest.json"), "utf8");
+      assert.match(unslothManifest, /unsloth\/orpheus-3b-0\.1-ft/);
 
       // Tier 3 Kaggle 2026 & legacy mount path resolution matrix
       const mountCases: Array<{

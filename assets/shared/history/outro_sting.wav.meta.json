@@ -1,0 +1,32 @@
+{
+  "license": "YouTube-Audio-Library",
+  "source": "Composed locally via FFmpeg from verified YouTube Audio Library track",
+  "tags": [
+    "branding",
+    "sting",
+    "outro",
+    "history",
+    "buried_timeline"
+  ],
+  "sfx_type": "bgm",
+  "original_filename": "outro_sting.wav",
+  "components": [
+    {
+      "relative_path": "assets/audio/bgm/history_tragedy/bg_hanu_dixit_requiem_in_cello.wav",
+      "license": "YouTube-Audio-Library",
+      "role": "outro_end_screen_bed",
+      "slice_start_sec": 12.0,
+      "slice_duration_sec": 10.0
+    }
+  ],
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "duration_sec": 10.0,
+    "peak_limited": true,
+    "output_max_volume_db": -3.1,
+    "mean_volume_db": -16.8,
+    "processed_at": "2026-12-27T15:15:00.000Z"
+  }
+}

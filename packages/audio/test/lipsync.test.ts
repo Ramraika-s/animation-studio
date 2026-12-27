@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import {
   buildRhubarbArgs,
+  computeDefaultLipSyncConcurrency,
   generateLipSync,
+  generateLipSyncBatch,
   selectRhubarbRecognizer,
 } from "../src/index.js";
 
@@ -151,6 +153,111 @@ describe("Rhubarb lip-sync wrapper", () => {
       });
       assert.equal(callCount, 1);
       assert.deepEqual(second, first);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("supports --threads and computes bounded default concurrency", () => {
+    const argsWithThreads = buildRhubarbArgs({
+      wavPath: "/tmp/a.wav",
+      outputJsonPath: "/tmp/out.json",
+      language: "en",
+      dialogTxtPath: "/tmp/dialog.txt",
+      threads: 1,
+    });
+    assert.deepEqual(argsWithThreads, [
+      "-f",
+      "json",
+      "--recognizer",
+      "pocketSphinx",
+      "-o",
+      "/tmp/out.json",
+      "-d",
+      "/tmp/dialog.txt",
+      "--threads",
+      "1",
+      "/tmp/a.wav",
+    ]);
+
+    assert.throws(
+      () =>
+        buildRhubarbArgs({
+          wavPath: "/tmp/a.wav",
+          outputJsonPath: "/tmp/out.json",
+          language: "en",
+          threads: 0,
+        }),
+      /threads/i,
+    );
+
+    assert.equal(computeDefaultLipSyncConcurrency(16), 10);
+    assert.equal(computeDefaultLipSyncConcurrency(8), 4);
+    assert.equal(computeDefaultLipSyncConcurrency(4), 1);
+    assert.equal(computeDefaultLipSyncConcurrency(2), 1);
+    assert.equal(computeDefaultLipSyncConcurrency(32), 10);
+  });
+
+  it("runs generateLipSyncBatch with bounded concurrency, --threads 1, cache reuse, and ordered output", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-lip-batch-"));
+    try {
+      const cacheDir = join(dir, "cache");
+      let active = 0;
+      let maxActive = 0;
+      let execCalls = 0;
+      const seenThreadFlags: string[] = [];
+
+      const items = Array.from({ length: 8 }, (_, idx) => ({
+        wavPath: join(dir, `line_${idx}.wav`),
+        language: "en" as const,
+        lipSyncMode: "rhubarb_mouth_flaps" as const,
+        dialogueText: `Line number ${idx}`,
+        audioHash: String(idx).repeat(64),
+        cacheDir,
+        execFileFn: async (_file: string, args: string[]) => {
+          execCalls += 1;
+          active += 1;
+          if (active > maxActive) maxActive = active;
+          const tIdx = args.indexOf("--threads");
+          seenThreadFlags.push(tIdx !== -1 ? `${args[tIdx]}=${args[tIdx + 1]}` : "missing");
+          const outIdx = args.indexOf("-o");
+          const outPath = args[outIdx + 1]!;
+          await new Promise((r) => setTimeout(r, idx % 2 === 0 ? 45 : 20));
+          writeFileSync(
+            outPath,
+            JSON.stringify({
+              metadata: { duration: 1 + idx * 0.1 },
+              mouthCues: [{ start: 0, end: 0.5, value: "A" }],
+            }),
+          );
+          active -= 1;
+          return { stdout: "", stderr: "" };
+        },
+      }));
+
+      // Pre-cache item 0 so it skips execFileFn.
+      await generateLipSync(items[0]!);
+      assert.equal(execCalls, 1);
+      execCalls = 0;
+      seenThreadFlags.length = 0;
+      maxActive = 0;
+
+      const progressMarks: number[] = [];
+      const results = await generateLipSyncBatch(items, {
+        concurrency: 3,
+        onProgress: (completed) => progressMarks.push(completed),
+      });
+
+      assert.equal(execCalls, 7, "cached item 0 must not invoke Rhubarb again");
+      assert.ok(maxActive <= 3, `expected maxActive <= 3, got ${maxActive}`);
+      assert.ok(maxActive >= 2, `expected genuine parallelism (maxActive >= 2), got ${maxActive}`);
+      assert.ok(seenThreadFlags.every((f) => f === "--threads=1"));
+      assert.deepEqual(
+        results.map((r) => r.audio_hash),
+        items.map((i) => i.audioHash),
+      );
+      assert.equal(progressMarks.length, 8);
+      assert.equal(progressMarks[progressMarks.length - 1], 8);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

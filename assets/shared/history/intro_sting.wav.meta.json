@@ -1,0 +1,40 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Composed locally via FFmpeg from verified studio audio library tracks",
+  "tags": [
+    "branding",
+    "sting",
+    "intro",
+    "history",
+    "buried_timeline"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "intro_sting.wav",
+  "components": [
+    {
+      "relative_path": "assets/audio/sfx/history/history_stamp_thud_quest_game_heavy_stomp_v.wav",
+      "license": "Royalty-Free-Commercial",
+      "role": "impact_thud"
+    },
+    {
+      "relative_path": "assets/audio/sfx/history/history_accent_war_drum_01.wav",
+      "license": "Royalty-Free-Commercial",
+      "role": "war_drum_accent"
+    },
+    {
+      "relative_path": "assets/audio/bgm/history_march/bg_aakash_gandhi_buccaneers_march.wav",
+      "license": "YouTube-Audio-Library",
+      "role": "march_swell"
+    }
+  ],
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "duration_sec": 2.0,
+    "peak_limited": true,
+    "output_max_volume_db": -2.8,
+    "mean_volume_db": -12.8,
+    "processed_at": "2026-12-27T15:15:00.000Z"
+  }
+}

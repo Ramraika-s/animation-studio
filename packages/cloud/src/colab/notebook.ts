@@ -136,7 +136,7 @@ export function generateColabTtsNotebook(
   const rawJob = JSON.parse(readFileSync(resolve(jobPath), "utf8")) as unknown;
   const job = DialogueJobSchema.parse(rawJob);
   const workerCode = readFileSync(resolveWorkerScript("kaggle_tts_worker.py"), "utf8");
-  const maxWallClock = options?.maxWallClockSec ?? 1800;
+  const maxWallClock = options?.maxWallClockSec ?? 5400;
   const alignFlag = options?.enableAlignment ? " --align" : "";
   const notebookName = `colab_tts_${job.job_id}.ipynb`;
 

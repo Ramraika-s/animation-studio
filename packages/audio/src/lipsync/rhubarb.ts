@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpus, tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import {
@@ -49,6 +49,7 @@ export interface BuildRhubarbArgsOptions {
   outputJsonPath: string;
   language: LanguageCode;
   dialogTxtPath?: string;
+  threads?: number;
 }
 
 export function buildRhubarbArgs(options: BuildRhubarbArgsOptions): string[] {
@@ -57,8 +58,18 @@ export function buildRhubarbArgs(options: BuildRhubarbArgsOptions): string[] {
   if (recognizer === "pocketSphinx" && options.dialogTxtPath) {
     args.push("-d", options.dialogTxtPath);
   }
+  if (options.threads !== undefined) {
+    if (!Number.isFinite(options.threads) || options.threads < 1) {
+      throw new Error(`Invalid Rhubarb threads value: ${options.threads} (must be >= 1)`);
+    }
+    args.push("--threads", String(Math.floor(options.threads)));
+  }
   args.push(options.wavPath);
   return args;
+}
+
+export function computeDefaultLipSyncConcurrency(cpuCount: number = cpus().length): number {
+  return Math.min(10, Math.max(1, Math.floor(cpuCount) - 4));
 }
 
 export type ExecFileRunner = (
@@ -79,6 +90,7 @@ export interface GenerateLipSyncOptions {
   audioHash?: string;
   cacheDir?: string;
   rhubarbPath?: string;
+  threads?: number;
   execFileFn?: ExecFileRunner;
 }
 
@@ -142,6 +154,7 @@ export async function generateLipSync(options: GenerateLipSyncOptions): Promise<
       outputJsonPath,
       language: options.language,
       ...(dialogTxtPath ? { dialogTxtPath } : {}),
+      ...(options.threads !== undefined ? { threads: options.threads } : {}),
     });
 
     try {
@@ -183,4 +196,49 @@ export async function generateLipSync(options: GenerateLipSyncOptions): Promise<
   } finally {
     rmSync(tempDir, { recursive: true, force: true });
   }
+}
+
+export interface GenerateLipSyncBatchOptions {
+  concurrency?: number;
+  onProgress?: (completed: number, total: number, result: LipSyncResult) => void;
+}
+
+/**
+ * Runs a bounded concurrent pool of Rhubarb lip-sync workers, passing `--threads 1`
+ * to each worker so multi-core CPUs stay saturated without thread oversubscription.
+ * Preserves input order and reuses cached `.cache/audio/<hash>/lipsync.json` entries.
+ */
+export async function generateLipSyncBatch(
+  items: ReadonlyArray<GenerateLipSyncOptions>,
+  options?: GenerateLipSyncBatchOptions,
+): Promise<LipSyncResult[]> {
+  if (items.length === 0) {
+    return [];
+  }
+  const requestedConcurrency = options?.concurrency ?? computeDefaultLipSyncConcurrency();
+  const workerCount = Math.min(items.length, Math.max(1, Math.floor(requestedConcurrency)));
+  const results = new Array<LipSyncResult>(items.length);
+  let nextIndex = 0;
+  let completed = 0;
+
+  async function worker(): Promise<void> {
+    while (true) {
+      const idx = nextIndex;
+      nextIndex += 1;
+      if (idx >= items.length) {
+        return;
+      }
+      const item = items[idx]!;
+      const result = await generateLipSync({
+        ...item,
+        threads: item.threads ?? 1,
+      });
+      results[idx] = result;
+      completed += 1;
+      options?.onProgress?.(completed, items.length, result);
+    }
+  }
+
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  return results;
 }

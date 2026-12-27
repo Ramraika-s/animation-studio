@@ -84,3 +84,4 @@ Thumbs.db
 llama.cpp/
 .models/
 .agents/mcp_config.json
+shows
