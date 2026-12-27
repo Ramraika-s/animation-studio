@@ -1,0 +1,391 @@
+import assert from "node:assert/strict";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, it } from "node:test";
+import {
+  loadStudioConfig,
+  runStudioDoctor,
+  scaffoldNewCategory,
+  syncAssetsIndex,
+} from "../src/index.js";
+
+const REPO_ROOT = resolve(import.meta.dirname, "../../..");
+
+describe("syncAssetsIndex", () => {
+  it("indexes shared assets, real audio_library status/bucket schema, and ONLY approved character/location slots", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "studio-assets-"));
+    try {
+      mkdirSync(join(tmp, "assets", "shared", "comedy"), { recursive: true });
+      writeFileSync(join(tmp, "assets", "shared", "comedy", "chai_cup.svg"), "<svg/>", "utf8");
+      writeFileSync(join(tmp, "assets", "shared", ".gitkeep"), "", "utf8");
+
+      mkdirSync(join(tmp, "assets", "audio"), { recursive: true });
+      writeFileSync(
+        join(tmp, "assets", "audio", "audio_library.json"),
+        JSON.stringify({
+          schema_version: "1.0.0",
+          updated_at: "2026-12-27T00:00:00.000Z",
+          tracks: [
+            { kind: "bgm", status: "active", bucket: "mystery", mood_tags: ["tense", "noir"] },
+            { kind: "bgm", status: "removed", bucket: "deleted_bucket", mood_tags: ["deleted_mood"] },
+            { kind: "sfx", status: "active", bucket: "impacts", tags: ["door_slam"] },
+          ],
+        }),
+        "utf8",
+      );
+
+      const charDir = join(tmp, "shows", "dark_romance", "series", "s1", "cast", "aria");
+      mkdirSync(charDir, { recursive: true });
+      writeFileSync(
+        join(charDir, "character.json"),
+        JSON.stringify({
+          character_id: "aria",
+          series_id: "s1",
+          name: "Aria",
+          mouth_anchor: { x: 100, y: 200, scale: 1, rotation: 0 },
+          expressions: {
+            neutral: { status: "approved" },
+            cold_smirk: { status: "approved" },
+            vulnerable: { status: "pending" },
+            furious: { status: "needs_regen" },
+          },
+        }),
+        "utf8",
+      );
+
+      // Completely unapproved character MUST be excluded
+      const pendingCharDir = join(tmp, "shows", "dark_romance", "series", "s1", "cast", "draft_char");
+      mkdirSync(pendingCharDir, { recursive: true });
+      writeFileSync(
+        join(pendingCharDir, "character.json"),
+        JSON.stringify({
+          character_id: "draft_char",
+          series_id: "s1",
+          name: "Draft Char",
+          expressions: {
+            neutral: { status: "pending" },
+            furious: { status: "needs_regen" },
+          },
+        }),
+        "utf8",
+      );
+
+      const locDir = join(tmp, "shows", "dark_romance", "series", "s1", "locations", "penthouse");
+      mkdirSync(locDir, { recursive: true });
+      writeFileSync(
+        join(locDir, "location.json"),
+        JSON.stringify({
+          location_id: "penthouse",
+          series_id: "s1",
+          name: "Penthouse",
+          variants: {
+            day: { status: "approved" },
+            night: { status: "pending" },
+          },
+        }),
+        "utf8",
+      );
+
+      // Completely unapproved location MUST be excluded
+      const pendingLocDir = join(tmp, "shows", "dark_romance", "series", "s1", "locations", "draft_loc");
+      mkdirSync(pendingLocDir, { recursive: true });
+      writeFileSync(
+        join(pendingLocDir, "location.json"),
+        JSON.stringify({
+          location_id: "draft_loc",
+          series_id: "s1",
+          name: "Draft Location",
+          variants: {
+            day: { status: "pending" },
+          },
+        }),
+        "utf8",
+      );
+
+      const { index, outputPath } = syncAssetsIndex({ workspaceRoot: tmp });
+      assert.equal(existsSync(outputPath), true);
+      assert.equal(index.shared_assets.length, 1);
+      assert.equal(index.shared_assets[0]?.path, "assets/shared/comedy/chai_cup.svg");
+      assert.equal(index.shared_assets[0]?.category_folder, "comedy");
+
+      assert.equal(index.audio_summary.bgm_count, 1);
+      assert.equal(index.audio_summary.sfx_count, 1);
+      assert.deepEqual(index.audio_summary.bgm_moods, ["mystery", "noir", "tense"]);
+      assert.deepEqual(index.audio_summary.sfx_tags, ["door_slam", "impacts"]);
+
+      assert.equal(index.approved_characters.length, 1);
+      assert.equal(index.approved_characters[0]?.character_id, "aria");
+      assert.deepEqual(index.approved_characters[0]?.approved_expressions, ["cold_smirk", "neutral"]);
+      assert.equal(index.approved_characters[0]?.pending_expression_count, 2);
+      assert.equal(index.approved_characters[0]?.has_mouth_anchor, true);
+
+      assert.equal(index.approved_locations.length, 1);
+      assert.equal(index.approved_locations[0]?.location_id, "penthouse");
+      assert.deepEqual(index.approved_locations[0]?.approved_variants, ["day"]);
+      assert.equal(index.approved_locations[0]?.pending_variant_count, 1);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("scaffoldNewCategory (add:category)", () => {
+  it("supports --dry-run without mutating files and writes atomically on a temp workspace", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "studio-scaffold-"));
+    try {
+      cpSync(join(REPO_ROOT, "studio_config.json"), join(tmp, "studio_config.json"));
+      const before = readFileSync(join(tmp, "studio_config.json"), "utf8");
+
+      const dry = scaffoldNewCategory({
+        categoryId: "horror",
+        stylePack: "ink_noir_horror",
+        activeLanguage: "hi",
+        workspaceRoot: tmp,
+        dryRun: true,
+      });
+      assert.equal(dry.dryRun, true);
+      assert.equal(readFileSync(join(tmp, "studio_config.json"), "utf8"), before);
+      assert.equal(existsSync(dry.rulePath), false);
+      assert.equal(existsSync(dry.stylePackPath), false);
+
+      const real = scaffoldNewCategory({
+        categoryId: "horror",
+        stylePack: "ink_noir_horror",
+        activeLanguage: "hi",
+        workspaceRoot: tmp,
+      });
+      assert.equal(real.dryRun, false);
+      assert.equal(existsSync(real.rulePath), true);
+      assert.equal(existsSync(real.stylePackPath), true);
+
+      const updated = loadStudioConfig(join(tmp, "studio_config.json"));
+      assert.ok(updated.categories.horror);
+      assert.equal(updated.categories.horror.active_language, "hi");
+      assert.equal(updated.categories.horror.style_pack, "ink_noir_horror");
+      assert.equal(updated.categories.horror.language_presets.en.burn_captions_16x9, true);
+      assert.equal(updated.categories.horror.language_presets.hi.burn_captions_16x9, false);
+      assert.equal(updated.categories.horror.language_presets.hinglish.burn_captions_16x9, false);
+      assert.equal(updated.categories.horror.language_presets.hi.export_srt, true);
+
+      const ruleText = readFileSync(real.rulePath, "utf8");
+      assert.match(ruleText, /^---\ntrigger: model_decision\n/);
+      assert.ok(Buffer.byteLength(ruleText, "utf8") < 4096);
+
+      const packText = readFileSync(real.stylePackPath, "utf8");
+      assert.match(packText, /registerStylePack/);
+      assert.match(packText, /layout\.canvasWidth/);
+      assert.doesNotMatch(packText, /layout\.width\b/);
+
+      const afterValid = readFileSync(join(tmp, "studio_config.json"), "utf8");
+
+      // Rejects duplicate, invalid, prototype keys, and bad lang/style without mutating studio_config.json
+      assert.throws(() =>
+        scaffoldNewCategory({ categoryId: "horror", workspaceRoot: tmp }),
+      );
+      for (const badId of ["Bad-Name", "constructor", "prototype", "__proto__"]) {
+        assert.throws(() =>
+          scaffoldNewCategory({ categoryId: badId, workspaceRoot: tmp }),
+        );
+      }
+      assert.throws(() =>
+        scaffoldNewCategory({
+          categoryId: "sci_fi",
+          activeLanguage: "fr" as "en",
+          workspaceRoot: tmp,
+        }),
+      );
+      assert.throws(() =>
+        scaffoldNewCategory({
+          categoryId: "sci_fi",
+          stylePack: "Bad-Style!",
+          workspaceRoot: tmp,
+        }),
+      );
+      assert.equal(readFileSync(join(tmp, "studio_config.json"), "utf8"), afterValid);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Antigravity rules & skills structural validator", () => {
+  it("keeps GEMINI.md, flat rules, and all 5 skills inside discovery limits with negative triggers", () => {
+    const gemini = readFileSync(join(REPO_ROOT, "GEMINI.md"), "utf8");
+    assert.equal(/^---\r?\n/.test(gemini), false, "GEMINI.md must not have YAML frontmatter");
+    assert.ok(gemini.split(/\r?\n/).length < 100, "GEMINI.md must be < 100 lines");
+    assert.ok(Buffer.byteLength(gemini, "utf8") < 6144, "GEMINI.md must be < 6 KB");
+
+    const rulesDir = join(REPO_ROOT, ".agents", "rules");
+    for (const entry of readdirSync(rulesDir, { withFileTypes: true })) {
+      assert.equal(entry.isDirectory(), false, `.agents/rules must be flat: ${entry.name}`);
+      if (!entry.name.endsWith(".md")) continue;
+      const content = readFileSync(join(rulesDir, entry.name), "utf8");
+      assert.ok(Buffer.byteLength(content, "utf8") < 4096, `${entry.name} must be < 4 KB`);
+      assert.match(content, /^---\r?\ntrigger: model_decision\r?\ndescription: .+/);
+    }
+
+    const expectedSkills = [
+      "add-category",
+      "forge-character",
+      "forge-location",
+      "produce-episode",
+      "sync-audio-library",
+    ];
+    const skillsDir = join(REPO_ROOT, ".agents", "skills");
+    const actualDirs = readdirSync(skillsDir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+      .sort();
+    assert.deepEqual(actualDirs, expectedSkills);
+
+    for (const skill of expectedSkills) {
+      const content = readFileSync(join(skillsDir, skill, "SKILL.md"), "utf8");
+      assert.ok(content.split(/\r?\n/).length < 300, `${skill}/SKILL.md must be < 300 lines`);
+      assert.match(content, new RegExp(`^---\\r?\\nname: ${skill}\\r?\\n`));
+      assert.match(content, /Do NOT use/i, `${skill}/SKILL.md must state negative triggers`);
+    }
+  });
+});
+
+function createDoctorFixtureWorkspace(): string {
+  const tmp = mkdtempSync(join(tmpdir(), "studio-doctor-"));
+  cpSync(join(REPO_ROOT, "studio_config.json"), join(tmp, "studio_config.json"));
+  cpSync(join(REPO_ROOT, "studio_config.schema.json"), join(tmp, "studio_config.schema.json"));
+  cpSync(join(REPO_ROOT, "GEMINI.md"), join(tmp, "GEMINI.md"));
+  cpSync(join(REPO_ROOT, ".agents"), join(tmp, ".agents"), { recursive: true });
+  cpSync(join(REPO_ROOT, "package.json"), join(tmp, "package.json"));
+
+  for (const pkg of ["core", "audio", "cloud", "renderer"]) {
+    mkdirSync(join(tmp, "packages", pkg, "dist"), { recursive: true });
+    cpSync(join(REPO_ROOT, "packages", pkg, "package.json"), join(tmp, "packages", pkg, "package.json"));
+    writeFileSync(join(tmp, "packages", pkg, "dist", "index.js"), "export {};\n", "utf8");
+  }
+  mkdirSync(join(tmp, "packages", "audio", "python"), { recursive: true });
+  mkdirSync(join(tmp, "packages", "cloud", "python"), { recursive: true });
+  writeFileSync(join(tmp, "packages", "audio", "python", "tts_worker.py"), "x = 1\n", "utf8");
+  writeFileSync(join(tmp, "packages", "cloud", "python", "kaggle_tts_worker.py"), "x = 1\n", "utf8");
+  writeFileSync(join(tmp, "packages", "cloud", "python", "kaggle_forge_worker.py"), "x = 1\n", "utf8");
+  return tmp;
+}
+
+function getCurrentUtcWeekStart(): string {
+  const now = new Date();
+  const utc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const day = utc.getUTCDay();
+  utc.setUTCDate(utc.getUTCDate() + (day === 0 ? -6 : 1 - day));
+  return utc.toISOString().slice(0, 10);
+}
+
+describe("runStudioDoctor", () => {
+  it("reports healthy repo prerequisites with zero failures", () => {
+    const report = runStudioDoctor({ workspaceRoot: REPO_ROOT });
+    assert.equal(report.ok, true, JSON.stringify(report.checks.filter((c) => c.status === "FAIL")));
+    assert.equal(report.fail_count, 0);
+    assert.ok(report.estimated_customization_tokens < 20_000);
+    assert.ok(report.checks.some((c) => c.id === "config.license_safety" && c.status === "PASS"));
+    assert.ok(report.checks.some((c) => c.id === "antigravity.skills" && c.status === "PASS"));
+  });
+
+  it("FAILs when Kokoro-82M or XTTS-v2 is injected into studio_config.json", () => {
+    const tmp = createDoctorFixtureWorkspace();
+    try {
+      const cfg = JSON.parse(readFileSync(join(tmp, "studio_config.json"), "utf8")) as {
+        voice_routing: { local: { hi: { model: string } }; kaggle: { en: { model: string } } };
+      };
+      cfg.voice_routing.local.hi.model = "Kokoro-82M";
+      cfg.voice_routing.kaggle.en.model = "XTTS-v2";
+      writeFileSync(join(tmp, "studio_config.json"), JSON.stringify(cfg, null, 2), "utf8");
+
+      const report = runStudioDoctor({ workspaceRoot: tmp });
+      assert.equal(report.ok, false);
+      const lic = report.checks.find((c) => c.id === "config.license_safety");
+      assert.equal(lic?.status, "FAIL");
+      assert.match(lic?.summary ?? "", /Kokoro-82M/i);
+      assert.match(lic?.summary ?? "", /XTTS-v2/i);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("FAILs when a Remotion package version mismatches 4.0.551", () => {
+    const tmp = createDoctorFixtureWorkspace();
+    try {
+      const pkgPath = join(tmp, "packages", "audio", "package.json");
+      const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as {
+        dependencies: Record<string, string>;
+      };
+      pkg.dependencies["@remotion/captions"] = "4.0.550";
+      writeFileSync(pkgPath, JSON.stringify(pkg, null, 2), "utf8");
+
+      const report = runStudioDoctor({ workspaceRoot: tmp });
+      assert.equal(report.ok, false);
+      const rem = report.checks.find((c) => c.id === "remotion.versions");
+      assert.equal(rem?.status, "FAIL");
+      assert.match(rem?.summary ?? "", /4\.0\.550/);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("FAILs on bloated/frontmattered GEMINI.md and nested .agents/rules subfolders", () => {
+    const tmp = createDoctorFixtureWorkspace();
+    try {
+      writeFileSync(
+        join(tmp, "GEMINI.md"),
+        "---\ntitle: invalid\n---\n" + "line\n".repeat(105),
+        "utf8",
+      );
+      mkdirSync(join(tmp, ".agents", "rules", "nested"), { recursive: true });
+
+      const report = runStudioDoctor({ workspaceRoot: tmp });
+      assert.equal(report.ok, false);
+      assert.equal(report.checks.find((c) => c.id === "antigravity.gemini_md")?.status, "FAIL");
+      assert.equal(report.checks.find((c) => c.id === "antigravity.rules")?.status, "FAIL");
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("WARNs (not FAILs) on >= 80% real-format kaggle_quota.json and FAILs on corrupt state", () => {
+    const tmp = createDoctorFixtureWorkspace();
+    try {
+      const quotaDir = join(tmp, ".cache", "cloud");
+      mkdirSync(quotaDir, { recursive: true });
+      const quotaPath = join(quotaDir, "kaggle_quota.json");
+      writeFileSync(
+        quotaPath,
+        JSON.stringify({
+          schema_version: "1.0.0",
+          week_start_iso: getCurrentUtcWeekStart(),
+          used_gpu_seconds: 24.5 * 3600,
+          synced_remaining_gpu_seconds: null,
+          last_synced_at: null,
+          history: [],
+        }),
+        "utf8",
+      );
+
+      const overReport = runStudioDoctor({ workspaceRoot: tmp });
+      const quotaCheck = overReport.checks.find((c) => c.id === "cloud.kaggle_quota");
+      assert.equal(quotaCheck?.status, "WARN");
+      assert.match(quotaCheck?.hint ?? "", /colab_fallback/);
+      assert.match(quotaCheck?.hint ?? "", /local/);
+
+      writeFileSync(quotaPath, "{not-valid-json", "utf8");
+      const corruptReport = runStudioDoctor({ workspaceRoot: tmp });
+      assert.equal(corruptReport.checks.find((c) => c.id === "cloud.kaggle_quota")?.status, "FAIL");
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});

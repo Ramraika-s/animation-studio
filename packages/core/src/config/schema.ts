@@ -18,9 +18,18 @@ export type ApprovedVoiceEngine = z.infer<typeof ApprovedVoiceEngineSchema>;
 export const QuotaExceededChoiceSchema = z.enum(["colab_fallback", "local"]);
 export type QuotaExceededChoice = z.infer<typeof QuotaExceededChoiceSchema>;
 
+const DISALLOWED_MODEL_PATTERN = /kokoro|xtts|mms.?tts|dia2|vibevoice|fish.*s2.?pro|klein.?9b|edge.?tts/i;
+const RESERVED_CATEGORY_IDS = new Set(["__proto__", "constructor", "prototype"]);
+
 export const VoiceModelRouteSchema = z.strictObject({
   engine: ApprovedVoiceEngineSchema,
-  model: z.string().min(1),
+  model: z
+    .string()
+    .min(1)
+    .refine(
+      (m) => !DISALLOWED_MODEL_PATTERN.test(m),
+      "Disallowed non-commercial or removed voice model is not allowed in voice_routing",
+    ),
   license: z.enum(["Apache-2.0", "MIT"]),
   default_voice_id: z.string().min(1),
   supports_emotion_tags: z.boolean(),
@@ -61,7 +70,11 @@ export type StylePack = z.infer<typeof StylePackSchema>;
 
 export const CategoryIdSchema = z
   .string()
-  .regex(/^[a-z][a-z0-9_]*$/, "Category ID must start with a letter and use lowercase snake_case");
+  .regex(/^[a-z][a-z0-9_]*$/, "Category ID must start with a letter and use lowercase snake_case")
+  .refine(
+    (s) => !RESERVED_CATEGORY_IDS.has(s),
+    "Reserved property name is not allowed as a category ID",
+  );
 export type CategoryId = z.infer<typeof CategoryIdSchema>;
 
 export const LipSyncModeSchema = z.enum(["rhubarb_mouth_flaps", "configurable_per_show"]);

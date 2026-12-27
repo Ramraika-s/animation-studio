@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0.0",
+  "updated_at": "2026-12-27T03:39:20.327Z",
+  "shared_assets": [],
+  "audio_summary": {
+    "library_path": "assets/audio/audio_library.json",
+    "exists": true,
+    "total_active_tracks": 0,
+    "bgm_count": 0,
+    "sfx_count": 0,
+    "bgm_moods": [],
+    "sfx_tags": []
+  },
+  "approved_characters": [],
+  "approved_locations": []
+}

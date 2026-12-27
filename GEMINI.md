@@ -31,3 +31,9 @@ Load the relevant rule(s) when working on matching tasks:
 - `.agents/rules/dark-romance-quality-bar.md` — 2.5D webtoon/manhwa atmosphere, Character/Location Bibles, Contact Sheet gate, continuity, and cliffhangers.
 - `.agents/rules/audio-and-captions-bar.md` — `-14 LUFS` mastering, BGM ducking, config-driven caption/SRT rules, and commercial-safe TTS stack.
 - `.agents/rules/monetization-and-licenses.md` — YouTube monetization safety, mandatory `licenses.json`, allowlisted licenses, and banned model list.
+
+## Studio Skills Index (`.agents/skills/`) & Health Check
+- `produce-episode` — Idea → Checkpoint 1 script → quota-guarded audio → `verify:scene` → Checkpoint 3 preview → render & `story_bible.json` update.
+- `forge-character` / `forge-location` — Dark Romance 2.5D Character & Location Bibles, Contact Sheet PNG Checkpoint 2, and surgical slot regen.
+- `sync-audio-library` — Non-destructive `npm run sync:audio`, optional CC0 Freesound fetch, and `npm run sync:assets`.
+- `add-category` — Scaffold new genres via `npm run add:category`. Run `npm run doctor` anytime for pre-flight health checks.
