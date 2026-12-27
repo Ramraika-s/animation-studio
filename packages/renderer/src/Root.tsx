@@ -1,0 +1,148 @@
+import type { ReactNode } from "react";
+import { Composition, Still } from "remotion";
+import {
+  EpisodeComposition,
+  type EpisodeCompositionProps,
+} from "./compositions/EpisodeComposition.js";
+import { CANVAS_16X9, CANVAS_9X16 } from "./engine/layout.js";
+import {
+  THUMBNAIL_HEIGHT,
+  THUMBNAIL_WIDTH,
+  ThumbnailComposition,
+  type ThumbnailProps,
+} from "./overlays/ThumbnailComposition.js";
+import { getEpisodeDurationMs, type EpisodeScene } from "./scene/schema.js";
+
+const DEFAULT_BRAND = {
+  channel_name: "ANIMATION STUDIO",
+  watermark_position: "bottom_right" as const,
+  watermark_opacity: 0.75,
+  primary: "#1E1E24",
+  secondary: "#FFD166",
+  accent: "#EF476F",
+  background: "#FFF8E7",
+  text: "#1A1A1A",
+  font_family: "Noto Sans",
+};
+
+const DEFAULT_SCENE: EpisodeScene = {
+  schema_version: "1.0.0",
+  episode_id: "studio_preview_placeholder",
+  category: "comedy",
+  title: "Studio Preview",
+  language: "en",
+  style_pack: "rg_bucket_comic",
+  lip_sync_mode: "rhubarb_mouth_flaps",
+  fps: 24,
+  anim_fps: 12,
+  timeline: [
+    {
+      shot_id: "shot_01",
+      start_ms: 0,
+      end_ms: 4000,
+      camera: {
+        shot_type: "wide",
+        zoom: 1,
+        pan_x: 0,
+        pan_y: 0,
+        shake: 0,
+        transition: "cut",
+        transition_duration_ms: 0,
+      },
+      location_id: "stage",
+      location_variant: "default",
+      characters: [
+        {
+          character_id: "host",
+          slot: "center",
+          facing: "right",
+          pose: "idle",
+          expression: "neutral",
+          is_speaking: true,
+          props: [],
+        },
+      ],
+      props: [],
+      sfx_cues: [],
+    },
+  ],
+  shorts_clips: [],
+  chapters: [{ title: "Opening", start_ms: 0 }],
+  srt_paths: [],
+  character_bibles: {},
+  location_bibles: {},
+};
+
+const DEFAULT_EPISODE_PROPS: EpisodeCompositionProps = {
+  scene: DEFAULT_SCENE,
+  aspect: "16:9",
+  brand: DEFAULT_BRAND,
+  captionFlags: { burn_16x9: true, burn_9x16: true },
+  captionPages: [],
+};
+
+const DEFAULT_THUMBNAIL_PROPS: ThumbnailProps = {
+  variant: "dramatic_closeup",
+  title: "Studio Preview",
+  hookText: "WAIT FOR IT...",
+  brand: DEFAULT_BRAND,
+};
+
+export function RemotionRoot(): ReactNode {
+  return (
+    <>
+      <Composition
+        id="Episode16x9"
+        component={EpisodeComposition as unknown as React.ComponentType<Record<string, unknown>>}
+        durationInFrames={96}
+        fps={24}
+        width={CANVAS_16X9.width}
+        height={CANVAS_16X9.height}
+        defaultProps={DEFAULT_EPISODE_PROPS as unknown as Record<string, unknown>}
+        calculateMetadata={({ props }) => {
+          const p = props as unknown as EpisodeCompositionProps;
+          const fps = p.scene?.fps ?? 24;
+          const durMs = p.scene ? getEpisodeDurationMs(p.scene) : 4000;
+          return {
+            fps,
+            durationInFrames: Math.max(1, Math.ceil((durMs / 1000) * fps)),
+            width: CANVAS_16X9.width,
+            height: CANVAS_16X9.height,
+          };
+        }}
+      />
+
+      <Composition
+        id="Short9x16"
+        component={EpisodeComposition as unknown as React.ComponentType<Record<string, unknown>>}
+        durationInFrames={96}
+        fps={24}
+        width={CANVAS_9X16.width}
+        height={CANVAS_9X16.height}
+        defaultProps={{ ...DEFAULT_EPISODE_PROPS, aspect: "9:16" } as unknown as Record<string, unknown>}
+        calculateMetadata={({ props }) => {
+          const p = props as unknown as EpisodeCompositionProps;
+          const fps = p.scene?.fps ?? 24;
+          const clip = p.shortId
+            ? p.scene?.shorts_clips.find((c) => c.short_id === p.shortId)
+            : p.scene?.shorts_clips[0];
+          const durMs = clip ? clip.end_ms - clip.start_ms : p.scene ? Math.min(60000, getEpisodeDurationMs(p.scene)) : 4000;
+          return {
+            fps,
+            durationInFrames: Math.max(1, Math.ceil((durMs / 1000) * fps)),
+            width: CANVAS_9X16.width,
+            height: CANVAS_9X16.height,
+          };
+        }}
+      />
+
+      <Still
+        id="ThumbnailStill"
+        component={ThumbnailComposition as unknown as React.ComponentType<Record<string, unknown>>}
+        width={THUMBNAIL_WIDTH}
+        height={THUMBNAIL_HEIGHT}
+        defaultProps={DEFAULT_THUMBNAIL_PROPS as unknown as Record<string, unknown>}
+      />
+    </>
+  );
+}

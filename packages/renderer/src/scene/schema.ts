@@ -1,0 +1,268 @@
+import { z } from "zod";
+
+export const AspectRatioSchema = z.enum(["16:9", "9:16"]);
+export type AspectRatio = z.infer<typeof AspectRatioSchema>;
+
+export const ShotTypeSchema = z.enum([
+  "wide",
+  "medium",
+  "closeup",
+  "extreme_closeup",
+  "two_shot",
+  "map_view",
+  "cutaway",
+]);
+export type ShotType = z.infer<typeof ShotTypeSchema>;
+
+export const TransitionTypeSchema = z.enum(["cut", "whip_pan", "crossfade", "fade_black"]);
+export type TransitionType = z.infer<typeof TransitionTypeSchema>;
+
+export const CharacterSlotSchema = z.enum([
+  "left",
+  "center",
+  "right",
+  "foreground",
+  "background",
+]);
+export type CharacterSlot = z.infer<typeof CharacterSlotSchema>;
+
+export const ReframeStrategySchema = z.enum([
+  "active_speaker",
+  "vertical_split_screen",
+  "dramatic_pan",
+]);
+export type ReframeStrategy = z.infer<typeof ReframeStrategySchema>;
+
+export const ThumbnailVariantSchema = z.enum([
+  "dramatic_closeup",
+  "versus_split",
+  "hook_reaction",
+]);
+export type ThumbnailVariant = z.infer<typeof ThumbnailVariantSchema>;
+
+export const EpisodeLipSyncModeSchema = z.enum([
+  "rhubarb_mouth_flaps",
+  "mouth_flaps",
+  "motion_comic_cuts",
+]);
+export type EpisodeLipSyncMode = z.infer<typeof EpisodeLipSyncModeSchema>;
+
+export const CameraSpecSchema = z.strictObject({
+  shot_type: ShotTypeSchema,
+  zoom: z.number().min(0.5).max(3.0).default(1.0),
+  pan_x: z.number().min(-1).max(1).default(0),
+  pan_y: z.number().min(-1).max(1).default(0),
+  shake: z.number().min(0).max(1).default(0),
+  transition: TransitionTypeSchema.default("cut"),
+  transition_duration_ms: z.number().int().nonnegative().default(0),
+});
+export type CameraSpec = z.infer<typeof CameraSpecSchema>;
+
+export const CharacterRigOverridesSchema = z.strictObject({
+  head_shape: z.enum(["round", "square", "oval"]).optional(),
+  hair_style: z.enum(["spiky", "bob", "swoop", "bald", "long"]).optional(),
+  hat: z.enum(["none", "bicorne", "crown", "helmet", "top_hat", "turban"]).optional(),
+  skin_color: z.string().optional(),
+  outfit_color: z.string().optional(),
+  ink_color: z.string().optional(),
+});
+export type CharacterRigOverrides = z.infer<typeof CharacterRigOverridesSchema>;
+
+export const ShotCharacterSchema = z.strictObject({
+  character_id: z.string().min(1),
+  slot: CharacterSlotSchema.default("center"),
+  facing: z.enum(["left", "right"]).default("right"),
+  pose: z.string().min(1).default("idle"),
+  expression: z.string().min(1).default("neutral"),
+  is_speaking: z.boolean().default(false),
+  lipsync_path: z.string().min(1).optional(),
+  image_src: z.string().min(1).optional(),
+  mouth_anchor: z
+    .strictObject({
+      x: z.number(),
+      y: z.number(),
+      scale: z.number().positive().default(1),
+      rotation: z.number().default(0),
+    })
+    .optional(),
+  props: z.array(z.string().min(1)).default([]),
+  rig_overrides: CharacterRigOverridesSchema.optional(),
+});
+export type ShotCharacter = z.infer<typeof ShotCharacterSchema>;
+
+export const MapTerritorySchema = z.strictObject({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  color: z.string().min(1),
+  path: z.string().min(1),
+  highlight_at_progress: z.number().min(0).max(1).default(0),
+});
+
+export const MapArrowSchema = z.strictObject({
+  from: z.tuple([z.number(), z.number()]),
+  to: z.tuple([z.number(), z.number()]),
+  color: z.string().min(1).default("#E76F51"),
+  label: z.string().optional(),
+});
+
+export const MapPinSchema = z.strictObject({
+  x: z.number(),
+  y: z.number(),
+  label: z.string().min(1),
+  color: z.string().min(1).default("#E9C46A"),
+});
+
+export const MapOverlaySchema = z.strictObject({
+  era_label: z.string().min(1).optional(),
+  year_label: z.string().min(1).optional(),
+  stat_callout: z.string().min(1).optional(),
+  territories: z.array(MapTerritorySchema).default([]),
+  arrows: z.array(MapArrowSchema).default([]),
+  pins: z.array(MapPinSchema).default([]),
+});
+export type MapOverlay = z.infer<typeof MapOverlaySchema>;
+
+export const AtmosphereSchema = z.strictObject({
+  rain: z.boolean().default(false),
+  dust: z.boolean().default(false),
+  vignette: z.number().min(0).max(1).default(0),
+  rim_light: z.string().optional(),
+});
+export type Atmosphere = z.infer<typeof AtmosphereSchema>;
+
+export const ShotSfxCueSchema = z.strictObject({
+  sfx_tag: z.string().min(1),
+  offset_ms: z.number().int().nonnegative().default(0),
+  gain_db: z.number().min(-36).max(12).default(-3),
+});
+export type ShotSfxCue = z.infer<typeof ShotSfxCueSchema>;
+
+export const SceneShotSchema = z
+  .strictObject({
+    shot_id: z.string().min(1),
+    start_ms: z.number().int().nonnegative(),
+    end_ms: z.number().int().positive(),
+    camera: CameraSpecSchema,
+    location_id: z.string().min(1),
+    location_variant: z.string().min(1).default("default"),
+    location_image_src: z.string().min(1).optional(),
+    characters: z.array(ShotCharacterSchema).default([]),
+    props: z.array(z.string().min(1)).default([]),
+    map_overlay: MapOverlaySchema.optional(),
+    atmosphere: AtmosphereSchema.optional(),
+    bgm_mood: z.string().min(1).optional(),
+    sfx_cues: z.array(ShotSfxCueSchema).default([]),
+    cutaway_text: z.string().optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.end_ms <= val.start_ms) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["end_ms"],
+        message: "Shot end_ms must be strictly greater than start_ms",
+      });
+    }
+  });
+export type SceneShot = z.infer<typeof SceneShotSchema>;
+
+export const ShortsClipSchema = z
+  .strictObject({
+    short_id: z.string().min(1),
+    title: z.string().min(1),
+    hook_line: z.string().min(1),
+    start_ms: z.number().int().nonnegative(),
+    end_ms: z.number().int().positive(),
+    reframe_strategy: ReframeStrategySchema.default("active_speaker"),
+  })
+  .superRefine((val, ctx) => {
+    if (val.end_ms <= val.start_ms) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["end_ms"],
+        message: "Short clip end_ms must be strictly greater than start_ms",
+      });
+    }
+  });
+export type ShortsClip = z.infer<typeof ShortsClipSchema>;
+
+export const ChapterMarkerSchema = z.strictObject({
+  title: z.string().min(1),
+  start_ms: z.number().int().nonnegative(),
+});
+export type ChapterMarker = z.infer<typeof ChapterMarkerSchema>;
+
+export const PreviouslyOnSchema = z.strictObject({
+  heading: z.string().min(1).default("Previously on..."),
+  summary: z.string().min(1),
+  duration_ms: z.number().int().positive().default(6000),
+});
+export type PreviouslyOn = z.infer<typeof PreviouslyOnSchema>;
+
+export const EpisodeSceneSchema = z.strictObject({
+  schema_version: z.literal("1.0.0"),
+  episode_id: z.string().min(1),
+  category: z.string().regex(/^[a-z][a-z0-9_]*$/),
+  series_id: z.string().min(1).optional(),
+  season: z.number().int().positive().optional(),
+  episode_number: z.number().int().positive().optional(),
+  title: z.string().min(1),
+  language: z.enum(["en", "hi", "hinglish"]),
+  style_pack: z.string().regex(/^[a-z0-9]+(?:_[a-z0-9]+)*$/),
+  lip_sync_mode: EpisodeLipSyncModeSchema,
+  fps: z.number().int().positive().default(24),
+  anim_fps: z.number().int().positive().default(12),
+  previously_on: PreviouslyOnSchema.optional(),
+  timeline: z.array(SceneShotSchema).min(1),
+  shorts_clips: z.array(ShortsClipSchema).default([]),
+  chapters: z.array(ChapterMarkerSchema).default([]),
+  audio_master_path: z.string().min(1).optional(),
+  captions_pages_path: z.string().min(1).optional(),
+  srt_paths: z.array(z.string().min(1)).default([]),
+  licenses_path: z.string().min(1).optional(),
+  character_bibles: z.record(z.string().min(1), z.string().min(1)).default({}),
+  location_bibles: z.record(z.string().min(1), z.string().min(1)).default({}),
+});
+export type EpisodeScene = z.infer<typeof EpisodeSceneSchema>;
+export type EpisodeSceneInput = z.input<typeof EpisodeSceneSchema>;
+
+export function getEpisodeDurationMs(scene: Pick<EpisodeScene, "timeline">): number {
+  const last = scene.timeline[scene.timeline.length - 1];
+  return last ? last.end_ms : 0;
+}
+
+/**
+ * Counts purposeful camera/framing shifts between consecutive shots.
+ * Counts as a shift when shot_type changes, zoom changes meaningfully (>= 0.12),
+ * pan changes meaningfully (>= 0.15), or location/variant changes.
+ */
+export function computeFramingShifts(timeline: ReadonlyArray<SceneShot>): number {
+  let shifts = 0;
+  for (let i = 1; i < timeline.length; i += 1) {
+    const prev = timeline[i - 1]!;
+    const curr = timeline[i]!;
+    const shotTypeChanged = curr.camera.shot_type !== prev.camera.shot_type;
+    const zoomChanged = Math.abs(curr.camera.zoom - prev.camera.zoom) >= 0.12;
+    const panChanged =
+      Math.abs(curr.camera.pan_x - prev.camera.pan_x) >= 0.15 ||
+      Math.abs(curr.camera.pan_y - prev.camera.pan_y) >= 0.15;
+    const locationChanged =
+      curr.location_id !== prev.location_id || curr.location_variant !== prev.location_variant;
+
+    if (shotTypeChanged || zoomChanged || panChanged || locationChanged) {
+      shifts += 1;
+    }
+  }
+  return shifts;
+}
+
+export function getShotAtMs(
+  timeline: ReadonlyArray<SceneShot>,
+  timeMs: number,
+): SceneShot | undefined {
+  for (const shot of timeline) {
+    if (timeMs >= shot.start_ms && timeMs < shot.end_ms) {
+      return shot;
+    }
+  }
+  return timeline[timeline.length - 1];
+}

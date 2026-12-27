@@ -3,7 +3,8 @@
     "target": "ES2023",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "lib": ["ES2023"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
@@ -21,6 +22,10 @@
     "packages/audio/src/**/*.ts",
     "packages/audio/test/**/*.ts",
     "packages/cloud/src/**/*.ts",
-    "packages/cloud/test/**/*.ts"
+    "packages/cloud/test/**/*.ts",
+    "packages/renderer/src/**/*.ts",
+    "packages/renderer/src/**/*.tsx",
+    "packages/renderer/test/**/*.ts",
+    "packages/renderer/test/**/*.tsx"
   ]
 }

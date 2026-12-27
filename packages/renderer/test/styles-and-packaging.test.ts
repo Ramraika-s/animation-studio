@@ -1,0 +1,317 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createCharacterBible, createLocationBible } from "@animation-studio/cloud";
+import { loadStudioConfig } from "@animation-studio/core";
+import {
+  AnimatedCaptions,
+  ThumbnailComposition,
+  computeResponsiveLayout,
+  getStylePack,
+  hasStylePack,
+  registerStylePack,
+  type EpisodeScene,
+} from "../src/index.js";
+import { formatYouTubeTimestamp, generateYouTubeMetadata } from "../src/packaging/metadata.js";
+import { buildVaapiFfmpegArgs, reencodeWithVaapi, renderEpisodePipeline } from "../src/render/pipeline.js";
+import { stageEpisodePublicAssets } from "../src/render/staging.js";
+
+const BRAND = {
+  primary: "#1A1025",
+  secondary: "#7B2D5F",
+  accent: "#D4AF37",
+  background: "#0E0814",
+  text: "#F2E9E4",
+  font_family: "Cinzel",
+};
+
+function makeTwoShotScene(stylePack: string, lipSyncMode: EpisodeScene["lip_sync_mode"]): EpisodeScene {
+  return {
+    schema_version: "1.0.0",
+    episode_id: "test_ep_01",
+    category: stylePack === "webtoon_2_5d_drama" ? "dark_romance" : stylePack === "oversimplified_vector" ? "history" : "comedy",
+    series_id: "crimson_vows",
+    season: 1,
+    episode_number: 1,
+    title: "The Midnight Contract",
+    language: "en",
+    style_pack: stylePack,
+    lip_sync_mode: lipSyncMode,
+    fps: 24,
+    anim_fps: 12,
+    previously_on: { heading: "Previously on...", summary: "A vow was broken.", duration_ms: 5000 },
+    timeline: [
+      {
+        shot_id: "two_shot_01",
+        start_ms: 0,
+        end_ms: 102000,
+        camera: { shot_type: "two_shot", zoom: 1.0, pan_x: 0, pan_y: 0, shake: 0, transition: "whip_pan", transition_duration_ms: 200 },
+        location_id: "penthouse",
+        location_variant: "rain",
+        characters: [
+          {
+            character_id: "aria",
+            slot: "left",
+            facing: "right",
+            pose: "talk",
+            expression: "shocked",
+            is_speaking: true,
+            mouth_anchor: { x: 240, y: 310, scale: 1, rotation: 0 },
+            props: [],
+          },
+          {
+            character_id: "kael",
+            slot: "right",
+            facing: "left",
+            pose: "idle",
+            expression: "deadpan",
+            is_speaking: false,
+            mouth_anchor: { x: 220, y: 300, scale: 1, rotation: 0 },
+            props: [],
+          },
+        ],
+        map_overlay:
+          stylePack === "oversimplified_vector"
+            ? {
+                year_label: "1789",
+                stat_callout: "2x Taxes",
+                territories: [{ id: "t1", label: "Empire", color: "#E9C46A", path: "M 100 100 L 400 100 L 400 300 Z", highlight_at_progress: 0 }],
+                arrows: [{ from: [150, 150], to: [350, 220], color: "#E76F51", label: "March" }],
+                pins: [{ x: 350, y: 220, label: "Capital", color: "#E9C46A" }],
+              }
+            : undefined,
+        atmosphere: { rain: true, dust: true, vignette: 0.6 },
+        props: [],
+        sfx_cues: [],
+        cutaway_text: stylePack === "rg_bucket_comic" ? "WAIT A SECOND!" : undefined,
+      },
+    ],
+    shorts_clips: [
+      { short_id: "sh1", title: "The Contract", hook_line: "READ IT.", start_ms: 0, end_ms: 40000, reframe_strategy: "vertical_split_screen" },
+    ],
+    chapters: [
+      { title: "Cold Open", start_ms: 0 },
+      { title: "The Signature", start_ms: 102000 },
+    ],
+    srt_paths: ["subtitles/en.srt"],
+    licenses_path: "licenses.json",
+    character_bibles: {},
+    location_bibles: {},
+  };
+}
+
+describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packaging", () => {
+  it("renders all 3 style packs across 16:9 and 9:16 with unique SVG IDs (zero collisions)", () => {
+    assert.equal(hasStylePack("rg_bucket_comic"), true);
+    assert.equal(hasStylePack("oversimplified_vector"), true);
+    assert.equal(hasStylePack("webtoon_2_5d_drama"), true);
+
+    registerStylePack({ id: "test_custom_noir", displayName: "Custom Noir", renderShot: () => null });
+    assert.equal(getStylePack("test_custom_noir").displayName, "Custom Noir");
+
+    for (const styleId of ["rg_bucket_comic", "oversimplified_vector", "webtoon_2_5d_drama"] as const) {
+      const mode = styleId === "webtoon_2_5d_drama" ? "motion_comic_cuts" : "rhubarb_mouth_flaps";
+      const scene = makeTwoShotScene(styleId, mode);
+      const pack = getStylePack(styleId);
+
+      for (const aspect of ["16:9", "9:16"] as const) {
+        const strategies =
+          aspect === "16:9"
+            ? (["active_speaker"] as const)
+            : (["active_speaker", "vertical_split_screen", "dramatic_pan"] as const);
+
+        for (const reframeStrategy of strategies) {
+          const layout = computeResponsiveLayout({
+            aspect,
+            characters: scene.timeline[0]!.characters,
+            reframeStrategy,
+            camera: scene.timeline[0]!.camera,
+            shotProgress: 0.4,
+          });
+          const html = renderToStaticMarkup(
+            pack.renderShot({
+              scene,
+              shot: scene.timeline[0]!,
+              frame: 12,
+              localFrame: 12,
+              timeMs: 500,
+              shotProgress: 0.4,
+              layout,
+              brand: BRAND,
+              lipsyncByCharacter: { aria: [{ start: 0, end: 1, value: "D" }] },
+            }) as ReactElement,
+          );
+
+          // Assert ZERO duplicate SVG/DOM IDs when 2 characters render in the same frame!
+          const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]!);
+          assert.equal(
+            new Set(ids).size,
+            ids.length,
+            `duplicate SVG/DOM IDs in ${styleId} (${aspect}/${reframeStrategy}): ${ids.join(", ")}`,
+          );
+
+          if (styleId === "webtoon_2_5d_drama") {
+            assert.doesNotMatch(html, /data-overlay="anime-mouth-flap"/);
+          }
+          if (styleId === "oversimplified_vector") {
+            assert.match(html, /data-component="animated-svg-map"/);
+          }
+        }
+      }
+    }
+
+    // Verify Dark Romance mouth_flaps renders anchored 3-state mouth overlay
+    const mfScene = makeTwoShotScene("webtoon_2_5d_drama", "mouth_flaps");
+    const mfLayout = computeResponsiveLayout({
+      aspect: "16:9",
+      characters: mfScene.timeline[0]!.characters,
+      camera: mfScene.timeline[0]!.camera,
+    });
+    const mfHtml = renderToStaticMarkup(
+      getStylePack("webtoon_2_5d_drama").renderShot({
+        scene: mfScene,
+        shot: mfScene.timeline[0]!,
+        frame: 12,
+        localFrame: 12,
+        timeMs: 500,
+        shotProgress: 0.2,
+        layout: mfLayout,
+        brand: BRAND,
+        lipsyncByCharacter: { aria: [{ start: 0, end: 1, value: "D" }] },
+      }) as ReactElement,
+    );
+    assert.match(mfHtml, /data-overlay="anime-mouth-flap"/);
+    assert.match(mfHtml, /data-mouth-state="open"/);
+  });
+
+  it("stages local assets into publicDir without leaking absolute paths", () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-stage-"));
+    try {
+      const charDir = join(dir, "char_aria");
+      const locDir = join(dir, "loc_penthouse");
+      const pubDir = join(dir, "public");
+      mkdirSync(join(charDir, "expressions"), { recursive: true });
+      mkdirSync(join(locDir, "variants"), { recursive: true });
+      writeFileSync(join(charDir, "expressions", "shocked.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+      writeFileSync(join(locDir, "variants", "rain.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+      writeFileSync(join(dir, "master.wav"), Buffer.from("RIFF0000WAVE"));
+      writeFileSync(join(dir, "aria_lip.json"), JSON.stringify({ mouth_cues: [{ start: 0, end: 0.5, value: "D" }] }));
+
+      const cb = createCharacterBible({
+        characterId: "aria",
+        seriesId: "s1",
+        name: "Aria",
+        stylePrompt: "Webtoon",
+        masterSeed: 1,
+        mouthAnchor: { x: 250, y: 310, scale: 1, rotation: 0 },
+      });
+      cb.expressions.shocked!.image_path = "expressions/shocked.png";
+      cb.expressions.shocked!.status = "approved";
+      writeFileSync(join(charDir, "character.json"), JSON.stringify(cb));
+
+      const lb = createLocationBible({ locationId: "penthouse", seriesId: "s1", name: "Penthouse", stylePrompt: "Penthouse", masterSeed: 2 });
+      lb.variants.rain!.image_path = "variants/rain.png";
+      lb.variants.rain!.status = "approved";
+      writeFileSync(join(locDir, "location.json"), JSON.stringify(lb));
+
+      const scene = makeTwoShotScene("webtoon_2_5d_drama", "mouth_flaps");
+      scene.audio_master_path = "master.wav";
+      scene.character_bibles = { aria: "char_aria/character.json" };
+      scene.location_bibles = { penthouse: "loc_penthouse/location.json" };
+      scene.timeline[0]!.characters[0]!.lipsync_path = "aria_lip.json";
+      delete scene.timeline[0]!.characters[0]!.mouth_anchor;
+
+      const config = loadStudioConfig();
+      const staged = stageEpisodePublicAssets({
+        scene,
+        sceneDir: dir,
+        brandProfile: config.categories.dark_romance!.brand_profile,
+        publicDir: pubDir,
+      });
+
+      assert.equal(staged.audioSrc, "audio/master.wav");
+      assert.equal(staged.scene.timeline[0]!.location_image_src, "locations/penthouse/rain.png");
+      assert.equal(staged.scene.timeline[0]!.characters[0]!.image_src, "characters/aria/shocked.png");
+      assert.deepEqual(staged.scene.timeline[0]!.characters[0]!.mouth_anchor, { x: 250, y: 310, scale: 1, rotation: 0 });
+      assert.equal(staged.lipsyncByCharacter.aria?.length, 1);
+      assert.equal(existsSync(join(pubDir, "audio/master.wav")), true);
+      assert.equal(existsSync(join(pubDir, "characters/aria/shocked.png")), true);
+      assert.doesNotMatch(JSON.stringify(staged.scene.timeline[0]!.location_image_src), /^\/tmp|^\/home/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("enforces captions, thumbnails, YouTube chapter rules, render gate & VA-API safety", async () => {
+    // Captions: en true, hi/hinglish false
+    const pages = [{ text: "Hi", startMs: 0, durationMs: 1000, tokens: [{ text: "Hi", fromMs: 0, toMs: 500 }] }];
+    const region = { x: 100, y: 800, width: 800, height: 150 };
+    assert.match(
+      renderToStaticMarkup(AnimatedCaptions({ aspect: "16:9", flags: { burn_16x9: true, burn_9x16: true }, pages, timeMs: 100, region, fontFamily: "Montserrat", accentColor: "#FFD166" }) as ReactElement),
+      /data-overlay="animated-captions"/,
+    );
+    assert.equal(
+      AnimatedCaptions({ aspect: "16:9", flags: { burn_16x9: false, burn_9x16: false }, pages, timeMs: 100, region, fontFamily: "Montserrat", accentColor: "#FFD166" }),
+      null,
+    );
+
+    // All 3 Thumbnail variants
+    for (const variant of ["dramatic_closeup", "versus_split", "hook_reaction"] as const) {
+      assert.match(
+        renderToStaticMarkup(ThumbnailComposition({ variant, title: "Contract", hookText: "RUN", brand: BRAND }) as ReactElement),
+        new RegExp(`data-variant="${variant}"`),
+      );
+    }
+
+    // Chapter formatting (< 1h MM:SS, >= 1h HH:MM:SS) & strict validation
+    assert.equal(formatYouTubeTimestamp(0), "00:00");
+    assert.equal(formatYouTubeTimestamp(102_000), "01:42");
+    assert.equal(formatYouTubeTimestamp(3_725_000), "01:02:05");
+
+    const config = loadStudioConfig();
+    const drBrand = config.categories.dark_romance!.brand_profile;
+    const validScene = makeTwoShotScene("webtoon_2_5d_drama", "motion_comic_cuts");
+    const meta = generateYouTubeMetadata({ scene: validScene, brandProfile: drBrand });
+    assert.equal(meta.chapters[0]?.timestamp, "00:00");
+    assert.equal(meta.chapters[1]?.timestamp, "01:42");
+
+    // Reject missing 00:00 start chapter & non-monotonic chapters
+    assert.throws(
+      () => generateYouTubeMetadata({ scene: { ...validScene, chapters: [{ title: "Late", start_ms: 5000 }] }, brandProfile: drBrand }),
+      /00:00/,
+    );
+    assert.throws(
+      () =>
+        generateYouTubeMetadata({
+          scene: {
+            ...validScene,
+            chapters: [
+              { title: "Start", start_ms: 0 },
+              { title: "B", start_ms: 30000 },
+              { title: "A", start_ms: 20000 },
+            ],
+          },
+          brandProfile: drBrand,
+        }),
+      /monotonic/i,
+    );
+
+    // VA-API args preserve audio losslessly (-c:a copy) and fail cleanly on missing device
+    const vaapiArgs = buildVaapiFfmpegArgs("/in.mp4", "/out.mp4");
+    assert.ok(vaapiArgs.includes("-c:a") && vaapiArgs.includes("copy"));
+    await assert.rejects(
+      () => reencodeWithVaapi("/in.mp4", "/out.mp4", "/dev/dri/nonexistent_vaapi_device"),
+      /without --vaapi/i,
+    );
+
+    // Render pipeline aborts BEFORE bundling on invalid scene
+    await assert.rejects(
+      () => renderEpisodePipeline({ scenePath: "/nonexistent/scene.json", outputDir: "/tmp/out" }),
+      /verify:scene failed/i,
+    );
+  });
+});

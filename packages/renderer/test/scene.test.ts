@@ -1,0 +1,375 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import { createCharacterBible, createLocationBible } from "@animation-studio/cloud";
+import { createEpisodeLicenseManifest } from "@animation-studio/core";
+import { verifyScene } from "../src/scene/verify.js";
+
+function makeValidDarkRomanceScene(dir: string) {
+  const charDir = join(dir, "char_aria");
+  const locDir = join(dir, "loc_penthouse");
+  mkdirSync(join(charDir, "expressions"), { recursive: true });
+  mkdirSync(join(locDir, "variants"), { recursive: true });
+
+  writeFileSync(join(charDir, "expressions", "neutral.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  writeFileSync(join(locDir, "variants", "rain.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+
+  const charBible = createCharacterBible({
+    characterId: "aria",
+    seriesId: "crimson",
+    name: "Aria",
+    stylePrompt: "2.5D webtoon portrait",
+    masterSeed: 1,
+  });
+  charBible.expressions.neutral!.image_path = "expressions/neutral.png";
+  charBible.expressions.neutral!.status = "approved";
+  writeFileSync(join(charDir, "character.json"), JSON.stringify(charBible));
+
+  const locBible = createLocationBible({
+    locationId: "penthouse",
+    seriesId: "crimson",
+    name: "Penthouse",
+    stylePrompt: "Moody penthouse",
+    masterSeed: 2,
+  });
+  locBible.variants.rain!.image_path = "variants/rain.png";
+  locBible.variants.rain!.status = "approved";
+  writeFileSync(join(locDir, "location.json"), JSON.stringify(locBible));
+
+  const audioLibPath = join(dir, "audio_library.json");
+  writeFileSync(
+    audioLibPath,
+    JSON.stringify({
+      schema_version: "1.0.0",
+      updated_at: "2026-12-27T00:00:00.000Z",
+      tracks: [
+        {
+          id: "bgm_tense_1",
+          relative_path: "bgm/tense/noir.wav",
+          kind: "bgm",
+          bucket: "tense",
+          sha256: "a".repeat(64),
+          status: "active",
+          duration_sec: 30,
+          sample_rate_hz: 48000,
+          channels: 2,
+          integrated_lufs: -16,
+          license: "CC0-1.0",
+          tags: ["bgm", "tense"],
+          first_seen_at: "2026-12-27T00:00:00.000Z",
+          last_synced_at: "2026-12-27T00:00:00.000Z",
+        },
+        {
+          id: "sfx_thunder",
+          relative_path: "sfx/weather/thunder.wav",
+          kind: "sfx",
+          bucket: "weather",
+          sha256: "b".repeat(64),
+          status: "active",
+          duration_sec: 2,
+          sample_rate_hz: 48000,
+          channels: 2,
+          integrated_lufs: -18,
+          license: "CC0-1.0",
+          tags: ["sfx", "thunder"],
+          first_seen_at: "2026-12-27T00:00:00.000Z",
+          last_synced_at: "2026-12-27T00:00:00.000Z",
+        },
+      ],
+    }),
+  );
+
+  const captionsPath = join(dir, "captions.pages.json");
+  writeFileSync(
+    captionsPath,
+    JSON.stringify({
+      schema_version: "1.0.0",
+      burn_16x9: true,
+      burn_9x16: true,
+      export_srt: true,
+      combine_tokens_within_ms: 1200,
+      break_on_silence_after_ms: 500,
+      pages: [],
+    }),
+  );
+
+  const licensesPath = join(dir, "licenses.json");
+  writeFileSync(
+    licensesPath,
+    JSON.stringify(
+      createEpisodeLicenseManifest({
+        episode_id: "ep_01",
+        category: "dark_romance",
+        entries: [
+          {
+            asset_id: "flux4b",
+            kind: "image_model",
+            name: "FLUX.2 Klein 4B",
+            provider_or_author: "Black Forest Labs",
+            license: "Apache-2.0",
+            verified_at: "2026-12-27T00:00:00.000Z",
+          },
+        ],
+      }),
+    ),
+  );
+
+  const scene = {
+    schema_version: "1.0.0",
+    episode_id: "ep_01",
+    category: "dark_romance",
+    series_id: "crimson",
+    season: 1,
+    episode_number: 1,
+    title: "Rain on Glass",
+    language: "en",
+    style_pack: "webtoon_2_5d_drama",
+    lip_sync_mode: "motion_comic_cuts",
+    fps: 24,
+    anim_fps: 12,
+    timeline: [
+      {
+        shot_id: "s1",
+        start_ms: 0,
+        end_ms: 15000,
+        camera: { shot_type: "wide", zoom: 1.0, pan_x: 0, pan_y: 0, shake: 0, transition: "cut", transition_duration_ms: 0 },
+        location_id: "penthouse",
+        location_variant: "rain",
+        characters: [{ character_id: "aria", slot: "center", facing: "right", pose: "idle", expression: "neutral", is_speaking: true, props: [] }],
+        props: [],
+        bgm_mood: "tense",
+        sfx_cues: [{ sfx_tag: "thunder", offset_ms: 500, gain_db: -4 }],
+      },
+      {
+        shot_id: "s2",
+        start_ms: 15000,
+        end_ms: 30000,
+        camera: { shot_type: "medium", zoom: 1.15, pan_x: 0, pan_y: 0, shake: 0, transition: "crossfade", transition_duration_ms: 300 },
+        location_id: "penthouse",
+        location_variant: "rain",
+        characters: [{ character_id: "aria", slot: "center", facing: "right", pose: "idle", expression: "neutral", is_speaking: true, props: [] }],
+        props: [],
+        bgm_mood: "tense",
+        sfx_cues: [],
+      },
+      {
+        shot_id: "s3",
+        start_ms: 30000,
+        end_ms: 45000,
+        camera: { shot_type: "closeup", zoom: 1.35, pan_x: 0, pan_y: -0.1, shake: 0, transition: "cut", transition_duration_ms: 0 },
+        location_id: "penthouse",
+        location_variant: "rain",
+        characters: [{ character_id: "aria", slot: "center", facing: "right", pose: "idle", expression: "neutral", is_speaking: true, props: [] }],
+        props: [],
+        sfx_cues: [],
+      },
+      {
+        shot_id: "s4",
+        start_ms: 45000,
+        end_ms: 60000,
+        camera: { shot_type: "extreme_closeup", zoom: 1.5, pan_x: 0, pan_y: -0.2, shake: 0, transition: "cut", transition_duration_ms: 0 },
+        location_id: "penthouse",
+        location_variant: "rain",
+        characters: [{ character_id: "aria", slot: "center", facing: "right", pose: "idle", expression: "neutral", is_speaking: true, props: [] }],
+        props: [],
+        sfx_cues: [],
+      },
+    ],
+    shorts_clips: [
+      {
+        short_id: "short_01",
+        title: "The Glare",
+        hook_line: "She knew.",
+        start_ms: 15000,
+        end_ms: 50000,
+        reframe_strategy: "active_speaker",
+      },
+    ],
+    chapters: [{ title: "Cold Open", start_ms: 0 }, { title: "The Reveal", start_ms: 30000 }],
+    captions_pages_path: "captions.pages.json",
+    srt_paths: [],
+    licenses_path: "licenses.json",
+    character_bibles: { aria: "char_aria/character.json" },
+    location_bibles: { penthouse: "loc_penthouse/location.json" },
+  };
+
+  return { scene, audioLibPath, captionsPath, licensesPath, charDir, locDir };
+}
+
+describe("EpisodeSceneSchema & verify:scene anti-template + Checkpoint 2 gate", () => {
+  it("approves a valid scene with approved assets, >= 3 framing shifts/min, valid Shorts, captions, and licenses", () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-scene-ok-"));
+    try {
+      const { scene, audioLibPath } = makeValidDarkRomanceScene(dir);
+      const res = verifyScene(scene, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.equal(res.valid, true, res.errors.join("\n"));
+      assert.equal(res.framingShifts, 3);
+      assert.equal(res.framingShiftsPerMinute, 3);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("enforces Checkpoint 2 approved status and mouth_anchor when lip_sync_mode is mouth_flaps", () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-scene-cp2-"));
+    try {
+      const { scene, audioLibPath, charDir, locDir } = makeValidDarkRomanceScene(dir);
+
+      // 1. mouth_flaps without mouth_anchor must fail
+      const noAnchor = { ...scene, lip_sync_mode: "mouth_flaps" as const };
+      const noAnchorRes = verifyScene(noAnchor, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.equal(noAnchorRes.valid, false);
+      assert.ok(noAnchorRes.errors.some((e) => /mouth_anchor/.test(e)));
+
+      // Adding mouth_anchor to Character Bible satisfies the check
+      const charBible = JSON.parse(readFileSync(join(charDir, "character.json"), "utf8")) as Record<string, unknown>;
+      charBible.mouth_anchor = { x: 200, y: 300, scale: 1, rotation: 0 };
+      writeFileSync(join(charDir, "character.json"), JSON.stringify(charBible));
+      const withAnchorRes = verifyScene(noAnchor, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.equal(withAnchorRes.valid, true, withAnchorRes.errors.join("\n"));
+
+      // 2. Unapproved expression ("pending") & location variant ("needs_regen") must fail Checkpoint 2
+      const pendingChar = JSON.parse(readFileSync(join(charDir, "character.json"), "utf8")) as {
+        expressions: { neutral: { status: string } };
+      };
+      pendingChar.expressions.neutral.status = "pending";
+      writeFileSync(join(charDir, "character.json"), JSON.stringify(pendingChar));
+
+      const regenLoc = JSON.parse(readFileSync(join(locDir, "location.json"), "utf8")) as {
+        variants: { rain: { status: string } };
+      };
+      regenLoc.variants.rain.status = "needs_regen";
+      writeFileSync(join(locDir, "location.json"), JSON.stringify(regenLoc));
+
+      const cp2Res = verifyScene(scene, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.equal(cp2Res.valid, false);
+      assert.ok(cp2Res.errors.some((e) => /Checkpoint 2.*character.*pending/i.test(e)));
+      assert.ok(cp2Res.errors.some((e) => /Checkpoint 2.*location.*needs_regen/i.test(e)));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects overlaps, gaps, missing audio/captions/lipsync, low variety, bad Shorts, caption drift & banned licenses", () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-scene-bad-"));
+    try {
+      const { scene, audioLibPath, captionsPath, licensesPath } = makeValidDarkRomanceScene(dir);
+
+      // Overlapping shots + gap
+      const overlapScene = structuredClone(scene);
+      overlapScene.timeline[1]!.start_ms = 14000;
+      assert.equal(
+        verifyScene(overlapScene, { baseDir: dir, audioLibraryPath: audioLibPath }).errors.some((e) => /overlaps/i.test(e)),
+        true,
+      );
+      const gapScene = structuredClone(scene);
+      gapScene.timeline[1]!.start_ms = 16000;
+      assert.equal(
+        verifyScene(gapScene, { baseDir: dir, audioLibraryPath: audioLibPath }).errors.some((e) => /gap/i.test(e)),
+        true,
+      );
+
+      // Missing audio_master_path, captions_pages_path, lipsync_path
+      const missingFiles = structuredClone(scene);
+      (missingFiles as Record<string, unknown>).audio_master_path = "missing_master.wav";
+      missingFiles.captions_pages_path = "missing_captions.json";
+      (missingFiles.timeline[0]!.characters[0] as Record<string, unknown>).lipsync_path = "missing_lip.json";
+      const missingRes = verifyScene(missingFiles, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.ok(missingRes.errors.some((e) => /audio_master_path/.test(e)));
+      assert.ok(missingRes.errors.some((e) => /captions_pages_path/.test(e)));
+      assert.ok(missingRes.errors.some((e) => /lipsync_path/.test(e)));
+
+      // Low camera variety (0 shifts/min)
+      const staticScene = {
+        ...scene,
+        timeline: scene.timeline.map((s) => ({ ...s, camera: { ...s.camera, shot_type: "wide", zoom: 1.0, pan_x: 0, pan_y: 0 } })),
+      };
+      assert.ok(verifyScene(staticScene, { baseDir: dir, audioLibraryPath: audioLibPath }).errors.some((e) => /Anti-template/i.test(e)));
+
+      // Short < 60s proportional check: 30s with 1 shift = 2/min (fail); 2 shifts = 4/min (pass)
+      const short30Fail = {
+        ...scene,
+        shorts_clips: [],
+        timeline: [
+          { ...scene.timeline[0]!, start_ms: 0, end_ms: 15000 },
+          { ...scene.timeline[1]!, start_ms: 15000, end_ms: 30000 },
+        ],
+      };
+      assert.equal(verifyScene(short30Fail, { baseDir: dir, audioLibraryPath: audioLibPath }).valid, false);
+      const short30Pass = {
+        ...scene,
+        shorts_clips: [],
+        timeline: [
+          { ...scene.timeline[0]!, start_ms: 0, end_ms: 10000 },
+          { ...scene.timeline[1]!, start_ms: 10000, end_ms: 20000 },
+          { ...scene.timeline[2]!, start_ms: 20000, end_ms: 30000 },
+        ],
+      };
+      assert.equal(verifyScene(short30Pass, { baseDir: dir, audioLibraryPath: audioLibPath }).valid, true);
+
+      // Hallucinated expression, SFX tag, and BGM mood
+      const hallucinated = structuredClone(scene);
+      hallucinated.timeline[0]!.characters[0]!.expression = "nonexistent_smirk";
+      hallucinated.timeline[0]!.bgm_mood = "missing_mood";
+      hallucinated.timeline[0]!.sfx_cues = [{ sfx_tag: "missing_sfx", offset_ms: 0, gain_db: -3 }];
+      const hallRes = verifyScene(hallucinated, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.ok(hallRes.errors.some((e) => /nonexistent_smirk/.test(e)));
+      assert.ok(hallRes.errors.some((e) => /missing_mood/.test(e)));
+      assert.ok(hallRes.errors.some((e) => /missing_sfx/.test(e)));
+
+      // Invalid Short durations
+      const badShort = {
+        ...scene,
+        shorts_clips: [
+          { short_id: "too_short", title: "Too Short", hook_line: "Nope", start_ms: 0, end_ms: 10000, reframe_strategy: "active_speaker" },
+          { short_id: "past_end", title: "Past End", hook_line: "Nope", start_ms: 40000, end_ms: 75000, reframe_strategy: "active_speaker" },
+        ],
+      };
+      const shortRes = verifyScene(badShort, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.ok(shortRes.errors.some((e) => /too_short/.test(e)));
+      assert.ok(shortRes.errors.some((e) => /past_end/.test(e)));
+
+      // Caption burn-flag mismatch
+      writeFileSync(
+        captionsPath,
+        JSON.stringify({
+          schema_version: "1.0.0",
+          burn_16x9: false,
+          burn_9x16: false,
+          export_srt: true,
+          combine_tokens_within_ms: 1200,
+          break_on_silence_after_ms: 500,
+          pages: [],
+        }),
+      );
+      assert.ok(verifyScene(scene, { baseDir: dir, audioLibraryPath: audioLibPath }).errors.some((e) => /burn_16x9/.test(e)));
+
+      // Banned license inside licenses.json
+      writeFileSync(
+        licensesPath,
+        JSON.stringify({
+          schema_version: "1.0.0",
+          episode_id: "ep_01",
+          category: "dark_romance",
+          commercial_safe: true,
+          generated_at: "2026-12-27T00:00:00.000Z",
+          entries: [
+            {
+              asset_id: "bad",
+              kind: "voice_model",
+              name: "coqui/XTTS-v2",
+              provider_or_author: "Coqui",
+              license: "MIT",
+              verified_at: "2026-12-27T00:00:00.000Z",
+            },
+          ],
+        }),
+      );
+      assert.ok(verifyScene(scene, { baseDir: dir, audioLibraryPath: audioLibPath }).errors.some((e) => /licenses\.json/.test(e)));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
