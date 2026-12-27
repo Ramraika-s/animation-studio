@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
+import { accessSync, constants as fsConstants, existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { findWorkspaceRoot } from "./loader.js";
 
 const loadedEnvPaths = new Set<string>();
@@ -121,8 +121,10 @@ export function loadStudioEnv(
       }
     }
 
-    if (targetEnv.RHUBARB_PATH && isRelativeFilePath(targetEnv.RHUBARB_PATH)) {
-      targetEnv.RHUBARB_PATH = resolve(workspaceRoot, targetEnv.RHUBARB_PATH);
+    for (const key of ["RHUBARB_PATH", "LLAMA_SERVER_PATH", "ORPHEUS_GGUF_PATH", "LOCAL_TTS_PYTHON"] as const) {
+      if (targetEnv[key] && isRelativeFilePath(targetEnv[key])) {
+        targetEnv[key] = resolve(workspaceRoot, targetEnv[key]);
+      }
     }
   }
 
@@ -157,6 +159,136 @@ export function resolveRhubarbBinary(options: {
   }
 
   return { bin: candidate.value, source: candidate.source };
+}
+
+function isExecutableFile(filePath: string): boolean {
+  if (!existsSync(filePath)) {
+    return false;
+  }
+  try {
+    accessSync(filePath, fsConstants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function findExecutableOnPath(
+  binaryName: string,
+  pathEnv: string = process.env.PATH ?? "",
+): string | null {
+  for (const dir of pathEnv.split(delimiter)) {
+    const trimmed = dir.trim();
+    if (!trimmed) continue;
+    const candidate = join(trimmed, binaryName);
+    if (isExecutableFile(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+export interface ResolveLlamaServerBinaryResult {
+  bin: string;
+  source: "option" | "env" | "repo_build" | "repo_root" | "path";
+  exists: boolean;
+}
+
+export function resolveLlamaServerBinary(
+  repoRootOrOptions?:
+    | string
+    | {
+        llamaServerPath?: string;
+        workspaceRoot?: string;
+        env?: NodeJS.ProcessEnv;
+      },
+): ResolveLlamaServerBinaryResult {
+  const options =
+    typeof repoRootOrOptions === "string"
+      ? { workspaceRoot: repoRootOrOptions }
+      : (repoRootOrOptions ?? {});
+  const env = options.env ?? process.env;
+  const workspaceRoot = options.workspaceRoot
+    ? resolve(options.workspaceRoot)
+    : safeFindWorkspaceRoot();
+
+  const explicit = options.llamaServerPath?.trim();
+  if (explicit) {
+    const resolvedBin =
+      workspaceRoot && isRelativeFilePath(explicit) ? resolve(workspaceRoot, explicit) : explicit;
+    return { bin: resolvedBin, source: "option", exists: existsSync(resolvedBin) };
+  }
+
+  const fromEnv = env.LLAMA_SERVER_PATH?.trim();
+  if (fromEnv) {
+    const resolvedBin =
+      workspaceRoot && isRelativeFilePath(fromEnv) ? resolve(workspaceRoot, fromEnv) : fromEnv;
+    return { bin: resolvedBin, source: "env", exists: existsSync(resolvedBin) };
+  }
+
+  if (workspaceRoot) {
+    const repoBuild = join(workspaceRoot, "llama.cpp", "build", "bin", "llama-server");
+    if (existsSync(repoBuild)) {
+      return { bin: repoBuild, source: "repo_build", exists: true };
+    }
+    const repoRootBin = join(workspaceRoot, "llama.cpp", "llama-server");
+    if (existsSync(repoRootBin)) {
+      return { bin: repoRootBin, source: "repo_root", exists: true };
+    }
+  }
+
+  const onPath = findExecutableOnPath("llama-server", env.PATH);
+  return {
+    bin: onPath ?? "llama-server",
+    source: "path",
+    exists: Boolean(onPath),
+  };
+}
+
+export interface ResolveUvBinaryResult {
+  bin: string;
+  source: "option" | "env" | "path" | "home_local" | "home_cargo" | "system";
+  exists: boolean;
+}
+
+export function resolveUvBinary(
+  options: {
+    uvPath?: string;
+    env?: NodeJS.ProcessEnv;
+    homeDir?: string;
+  } = {},
+): ResolveUvBinaryResult {
+  const env = options.env ?? process.env;
+  const home = options.homeDir ?? homedir();
+
+  const explicit = options.uvPath?.trim();
+  if (explicit) {
+    return { bin: explicit, source: "option", exists: isExecutableFile(explicit) };
+  }
+
+  const fromEnv = (env.UV_PATH ?? env.UV_BIN ?? "").trim();
+  if (fromEnv) {
+    return { bin: fromEnv, source: "env", exists: isExecutableFile(fromEnv) };
+  }
+
+  const onPath = findExecutableOnPath("uv", env.PATH);
+  if (onPath) {
+    return { bin: onPath, source: "path", exists: true };
+  }
+
+  const fallbacks: Array<{ path: string; source: ResolveUvBinaryResult["source"] }> = [
+    { path: join(home, ".local", "bin", "uv"), source: "home_local" },
+    { path: join(home, ".cargo", "bin", "uv"), source: "home_cargo" },
+    { path: "/usr/local/bin/uv", source: "system" },
+    { path: "/usr/bin/uv", source: "system" },
+  ];
+  for (const fb of fallbacks) {
+    if (isExecutableFile(fb.path)) {
+      return { bin: fb.path, source: fb.source, exists: true };
+    }
+  }
+
+  return { bin: "uv", source: "path", exists: false };
 }
 
 export interface HfTokenStatus {

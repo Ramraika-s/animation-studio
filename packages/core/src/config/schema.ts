@@ -10,10 +10,12 @@ export const ApprovedVoiceEngineSchema = z.enum([
   "maya2_native",
   "orpheus_3b",
   "chatterbox_multilingual",
-  "indic_f5",
-  "indic_parler_tts",
+  "indic_speak",
 ]);
 export type ApprovedVoiceEngine = z.infer<typeof ApprovedVoiceEngineSchema>;
+
+export const VoiceModelLicenseSchema = z.enum(["Apache-2.0", "MIT", "Indic-Open-Model-1.0"]);
+export type VoiceModelLicense = z.infer<typeof VoiceModelLicenseSchema>;
 
 export const QuotaExceededChoiceSchema = z.enum(["colab_fallback", "local"]);
 export type QuotaExceededChoice = z.infer<typeof QuotaExceededChoiceSchema>;
@@ -55,9 +57,10 @@ export const VoiceModelRouteSchema = z.strictObject({
       (v) => !DISALLOWED_MODEL_PATTERN.test(v),
       "Disallowed non-commercial or removed voice model repo_url",
     ),
-  license: z.enum(["Apache-2.0", "MIT"]),
+  license: VoiceModelLicenseSchema,
   default_voice_id: z.string().min(1),
   supports_emotion_tags: z.boolean(),
+  required_attribution: z.string().min(1).optional(),
   fallback_engines: z.array(ApprovedVoiceEngineSchema).default([]),
 });
 export type VoiceModelRoute = z.infer<typeof VoiceModelRouteSchema>;
@@ -200,17 +203,40 @@ export const GlobalSettingsSchema = z
   });
 export type GlobalSettings = z.infer<typeof GlobalSettingsSchema>;
 
+export const CategoryTypographySchema = z.strictObject({
+  display_font: z.string().min(1),
+  body_font: z.string().min(1),
+  devanagari_display_font: z.string().min(1),
+  devanagari_body_font: z.string().min(1),
+});
+export type CategoryTypography = z.infer<typeof CategoryTypographySchema>;
+
 export const BrandProfileSchema = z
   .strictObject({
-    channel_name: z.string().min(1).describe("Shared channel brand name across languages for this category."),
+    channel_name: z
+      .string()
+      .default("")
+      .describe("Shared channel brand name across languages for this category (empty until finalized)."),
+    logo_path: z.string().default("").describe("Optional channel logo path relative to repo root."),
     watermark: z.strictObject({
-      path: z.string().min(1),
+      path: z.string().default(""),
       position: z.enum(["top_left", "top_right", "bottom_left", "bottom_right"]),
       opacity: z.number().min(0).max(1),
     }),
-    intro_sting_path: z.string().min(1),
-    outro_sting_path: z.string().min(1),
+    burn_watermark_16x9: z.boolean().default(false),
+    burn_watermark_9x16: z.boolean().default(false),
+    intro_style: z.enum(["none", "cold_open_then_sting"]).default("cold_open_then_sting"),
+    intro_sting_duration_sec: z.number().min(0).max(4).default(2),
+    cold_open_default_sec: z.number().min(0).max(30).default(8),
+    mid_video_cta: z.enum(["none", "subtle_lower_third"]).default("none"),
+    outro_end_screen_sec: z.number().min(0).max(20).default(10),
+    intro_sting_path: z.string().default(""),
+    outro_sting_path: z.string().default(""),
+    intro_video_path: z.string().optional(),
+    intro_sting_audio_path: z.string().optional(),
+    outro_bgm_path: z.string().optional(),
     font_family: z.string().min(1),
+    typography: CategoryTypographySchema.optional(),
     color_palette: z.strictObject({
       primary: HexColorSchema,
       secondary: HexColorSchema,
@@ -344,8 +370,14 @@ export const VoiceModelRegistryEntrySchema = z.strictObject({
       (v) => !DISALLOWED_MODEL_PATTERN.test(v),
       "Disallowed non-commercial or removed voice model repo_url",
     ),
-  license: z.enum(["Apache-2.0", "MIT"]),
+  license: VoiceModelLicenseSchema,
   gated: z.boolean(),
+  supports_emotion_tags: z.boolean().optional(),
+  supports_cloning: z.boolean().optional(),
+  required_attribution: z.string().min(1).optional(),
+  gguf_repo_id: z.string().min(1).optional(),
+  gguf_filename: z.string().min(1).optional(),
+  gguf_quant: z.string().min(1).optional(),
 });
 export type VoiceModelRegistryEntry = z.infer<typeof VoiceModelRegistryEntrySchema>;
 
@@ -384,6 +416,12 @@ export const ForgeModelRegistryEntrySchema = z.strictObject({
     ),
   license: z.enum(["Apache-2.0", "MIT"]),
   gated: z.boolean(),
+  gguf_filename: z.string().min(1).optional(),
+  base_pipeline_repo_id: z.string().min(1).optional(),
+  lightning_repo_id: z.string().min(1).optional(),
+  lightning_repo_url: z.url().optional(),
+  lightning_4step_filename: z.string().min(1).optional(),
+  lightning_8step_filename: z.string().min(1).optional(),
 });
 export type ForgeModelRegistryEntry = z.infer<typeof ForgeModelRegistryEntrySchema>;
 
@@ -462,8 +500,7 @@ export const ModelRegistrySchema = z
       maya2_native: VoiceModelRegistryEntrySchema,
       orpheus_3b: VoiceModelRegistryEntrySchema,
       chatterbox_multilingual: VoiceModelRegistryEntrySchema,
-      indic_f5: VoiceModelRegistryEntrySchema,
-      indic_parler_tts: VoiceModelRegistryEntrySchema,
+      indic_speak: VoiceModelRegistryEntrySchema,
     }),
     alignment: z.strictObject({
       maya_transcribe: AlignmentModelRegistryEntrySchema,

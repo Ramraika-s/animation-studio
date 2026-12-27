@@ -2,8 +2,11 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { CharacterVoiceLock } from "@animation-studio/audio";
 import {
+  APPROVED_FORGE_EDIT_BASE_PIPELINE_REPO_ID,
+  APPROVED_FORGE_EDIT_GGUF_FILENAME,
   APPROVED_FORGE_EDIT_MODEL,
   APPROVED_FORGE_EDIT_REPO_ID,
+  APPROVED_FORGE_LIGHTNING_REPO_ID,
   APPROVED_FORGE_MASTER_MODEL,
   APPROVED_FORGE_MASTER_REPO_ID,
   CharacterBibleSchema,
@@ -12,13 +15,16 @@ import {
   DEFAULT_REMBG_MODEL,
   ForgeJobSchema,
   LocationBibleSchema,
+  ULTRA_DETAIL_DEFAULT_STEPS,
   type ApprovedRembgModel,
   type CharacterBible,
   type ForgeBible,
   type ForgeJob,
+  type ForgeQualityTier,
   type ForgeSlot,
   type LocationBible,
   type MouthAnchor,
+  type UltraDetailTrigger,
 } from "./schema.js";
 
 const DEFAULT_EXPRESSION_HINTS: Record<string, string> = {
@@ -38,6 +44,26 @@ const DEFAULT_VARIANT_HINTS: Record<string, string> = {
   rain: "heavy night rain, wet reflective surfaces, falling rain streaks, dramatic mist",
 };
 
+export const DEFAULT_CHARACTER_PRESERVE_INVARIANTS =
+  "preserve exact facial bone structure, hairstyle, eye color, skin tone, clothing folds, accessories, posture, framing, camera angle, and 2.5D webtoon art style";
+
+export const DEFAULT_LOCATION_PRESERVE_INVARIANTS =
+  "preserve exact architectural layout, furniture placement, camera framing, perspective lines, props, textures, and 2.5D painted webtoon art style";
+
+export function defaultQualityTierForSlot(
+  entityKind: "character" | "location",
+  slotName: string,
+): ForgeQualityTier {
+  const key = slotName.toLowerCase();
+  if (entityKind === "character" && (key === "vulnerable" || key.includes("tear") || key.includes("blush"))) {
+    return "high";
+  }
+  if (entityKind === "location" && (key === "rain" || key.includes("storm") || key.includes("fog"))) {
+    return "high";
+  }
+  return "standard";
+}
+
 export function createCharacterBible(options: {
   characterId: string;
   seriesId: string;
@@ -56,6 +82,8 @@ export function createCharacterBible(options: {
       slot_number: idx + 1,
       status: "pending",
       prompt_hint: DEFAULT_EXPRESSION_HINTS[slotName] ?? `${slotName} expression`,
+      preserve_invariants: DEFAULT_CHARACTER_PRESERVE_INVARIANTS,
+      quality_tier: defaultQualityTierForSlot("character", slotName),
       image_path: null,
       seed: null,
       revision: 0,
@@ -101,6 +129,8 @@ export function createLocationBible(options: {
       slot_number: idx + 1,
       status: "pending",
       prompt_hint: DEFAULT_VARIANT_HINTS[variantName] ?? `${variantName} lighting and atmosphere`,
+      preserve_invariants: DEFAULT_LOCATION_PRESERVE_INVARIANTS,
+      quality_tier: defaultQualityTierForSlot("location", variantName),
       image_path: null,
       seed: null,
       revision: 0,
@@ -192,24 +222,73 @@ export function approveBibleSlots(
   return bible;
 }
 
+export interface ForgeSlotJobOverride {
+  promptAdjustment?: string;
+  preserveInvariants?: string;
+  qualityTier?: ForgeQualityTier;
+  detailTrigger?: UltraDetailTrigger;
+  detailReason?: string;
+  numInferenceSteps?: number;
+}
+
+function resolveEditModelPair(editEngine?: "qwen_gguf" | "flux2_klein_4b") {
+  if (editEngine === "flux2_klein_4b") {
+    return {
+      edit_model: APPROVED_FORGE_MASTER_MODEL,
+      edit_repo_id: APPROVED_FORGE_MASTER_REPO_ID,
+    };
+  }
+  return {
+    edit_model: APPROVED_FORGE_EDIT_MODEL,
+    edit_repo_id: APPROVED_FORGE_EDIT_REPO_ID,
+  };
+}
+
 export function createInitialForgeJob(
   biblePath: string,
-  options?: { jobId?: string; outputPath?: string; rembgModel?: ApprovedRembgModel },
+  options?: {
+    jobId?: string;
+    outputPath?: string;
+    rembgModel?: ApprovedRembgModel;
+    editEngine?: "qwen_gguf" | "flux2_klein_4b";
+    allowUltraDetailCapOverride?: boolean;
+    slotOverrides?: Record<string, ForgeSlotJobOverride>;
+  },
 ): ForgeJob {
   const bible = loadForgeBible(biblePath);
   const slotMap = bible.entity_kind === "character" ? bible.expressions : bible.variants;
   const entityId = bible.entity_kind === "character" ? bible.character_id : bible.location_id;
+  const defaultInvariants =
+    bible.entity_kind === "character"
+      ? DEFAULT_CHARACTER_PRESERVE_INVARIANTS
+      : DEFAULT_LOCATION_PRESERVE_INVARIANTS;
 
   const targetSlots = Object.entries(slotMap)
     .filter(([, s]) => s.status !== "approved")
     .sort(([, a], [, b]) => a.slot_number - b.slot_number)
-    .map(([slotName, slot]) => ({
-      slot_number: slot.slot_number,
-      slot_name: slotName,
-      prompt_hint: slot.prompt_hint,
-      ...(slot.prompt_adjustment ? { prompt_adjustment: slot.prompt_adjustment } : {}),
-      ...(slot.seed !== null ? { seed: slot.seed } : {}),
-    }));
+    .map(([slotName, slot]) => {
+      const ov = options?.slotOverrides?.[slotName] ?? options?.slotOverrides?.[`#${slot.slot_number}`];
+      const tier = ov?.qualityTier ?? slot.quality_tier ?? defaultQualityTierForSlot(bible.entity_kind, slotName);
+      const preserveInvariants = ov?.preserveInvariants ?? slot.preserve_invariants ?? defaultInvariants;
+      const promptAdjustment = ov?.promptAdjustment ?? slot.prompt_adjustment;
+      const detailTrigger = ov?.detailTrigger ?? slot.detail_trigger;
+      const detailReason = ov?.detailReason ?? slot.detail_reason;
+      const numSteps = ov?.numInferenceSteps ?? (tier === "ultra_detail" ? ULTRA_DETAIL_DEFAULT_STEPS : undefined);
+      return {
+        slot_number: slot.slot_number,
+        slot_name: slotName,
+        prompt_hint: slot.prompt_hint,
+        ...(promptAdjustment ? { prompt_adjustment: promptAdjustment } : {}),
+        preserve_invariants: preserveInvariants,
+        quality_tier: tier,
+        ...(detailTrigger ? { detail_trigger: detailTrigger } : {}),
+        ...(detailReason ? { detail_reason: detailReason } : {}),
+        ...(numSteps !== undefined ? { num_inference_steps: numSteps } : {}),
+        ...(slot.seed !== null ? { seed: slot.seed } : {}),
+      };
+    });
+
+  const editPair = resolveEditModelPair(options?.editEngine);
 
   const job = ForgeJobSchema.parse({
     schema_version: "1.0.0",
@@ -220,14 +299,17 @@ export function createInitialForgeJob(
     style_prompt: bible.style_prompt,
     master_model: APPROVED_FORGE_MASTER_MODEL,
     master_repo_id: APPROVED_FORGE_MASTER_REPO_ID,
-    edit_model: APPROVED_FORGE_EDIT_MODEL,
-    edit_repo_id: APPROVED_FORGE_EDIT_REPO_ID,
+    ...editPair,
+    edit_gguf_filename: APPROVED_FORGE_EDIT_GGUF_FILENAME,
+    edit_base_pipeline_repo_id: APPROVED_FORGE_EDIT_BASE_PIPELINE_REPO_ID,
+    lightning_repo_id: APPROVED_FORGE_LIGHTNING_REPO_ID,
     rembg_model: options?.rembgModel ?? DEFAULT_REMBG_MODEL,
     master_seed: bible.master_seed,
     master_image_path: bible.master_image_path,
     canvas_width: bible.canvas_width,
     canvas_height: bible.canvas_height,
     is_surgical_regen: false,
+    allow_ultra_detail_cap_override: options?.allowUltraDetailCapOverride === true,
     created_at: new Date().toISOString(),
     target_slots: targetSlots,
   });
@@ -242,13 +324,21 @@ export function createInitialForgeJob(
 
 /**
  * Surgical regeneration helper: marks ONLY the specified slots (`#4` or `"vulnerable"`)
- * as `"needs_regen"`, leaves `"approved"` slots untouched, and emits a targeted
- * `forge_job.json` containing only those `target_slots`.
+ * as `"needs_regen"`, leaves `"approved"` slots untouched, auto-escalates rejected
+ * Checkpoint 2 slots to `quality_tier: "ultra_detail"` (`checkpoint2_regen_escalation`)
+ * by default (overridable if user explicitly requests `"standard"` or `"high"`), and
+ * emits a targeted `forge_job.json`.
  */
 export function createSurgicalRegenJob(
   biblePath: string,
-  slotOverrides: Record<string, string>,
-  options?: { jobId?: string; outputPath?: string; rembgModel?: ApprovedRembgModel },
+  slotOverrides: Record<string, string | ForgeSlotJobOverride>,
+  options?: {
+    jobId?: string;
+    outputPath?: string;
+    rembgModel?: ApprovedRembgModel;
+    editEngine?: "qwen_gguf" | "flux2_klein_4b";
+    defaultQualityTier?: ForgeQualityTier;
+  },
 ): { job: ForgeJob; updatedBible: ForgeBible } {
   const entries = Object.entries(slotOverrides);
   if (entries.length === 0) {
@@ -258,22 +348,57 @@ export function createSurgicalRegenJob(
   const bible = loadForgeBible(biblePath);
   const slotMap = bible.entity_kind === "character" ? bible.expressions : bible.variants;
   const entityId = bible.entity_kind === "character" ? bible.character_id : bible.location_id;
+  const defaultInvariants =
+    bible.entity_kind === "character"
+      ? DEFAULT_CHARACTER_PRESERVE_INVARIANTS
+      : DEFAULT_LOCATION_PRESERVE_INVARIANTS;
 
-  const targetSlots = entries.map(([selector, adjustment]) => {
+  const targetSlots = entries.map(([selector, rawOverride]) => {
     const slotName = resolveSlotName(slotMap, selector);
     const slot = slotMap[slotName]!;
+    const ov: ForgeSlotJobOverride =
+      typeof rawOverride === "string" ? { promptAdjustment: rawOverride } : rawOverride;
+    const adjustment = ov.promptAdjustment ?? slot.prompt_adjustment ?? "refine detail";
+    const preserveInvariants =
+      ov.preserveInvariants ?? slot.preserve_invariants ?? defaultInvariants;
+    const qualityTier: ForgeQualityTier =
+      ov.qualityTier ?? options?.defaultQualityTier ?? "ultra_detail";
+    const isUltra = qualityTier === "ultra_detail";
+    const detailTrigger: UltraDetailTrigger | undefined = isUltra
+      ? (ov.detailTrigger ?? "checkpoint2_regen_escalation")
+      : undefined;
+    const detailReason: string | undefined = isUltra
+      ? (ov.detailReason ?? `Checkpoint 2 surgical regen escalation for slot "${slotName}": ${adjustment}`)
+      : undefined;
+    const numSteps =
+      ov.numInferenceSteps ?? (isUltra ? ULTRA_DETAIL_DEFAULT_STEPS : undefined);
+
     slot.status = "needs_regen";
     slot.prompt_adjustment = adjustment;
+    slot.preserve_invariants = preserveInvariants;
+    slot.quality_tier = qualityTier;
+    if (detailTrigger) slot.detail_trigger = detailTrigger;
+    else delete slot.detail_trigger;
+    if (detailReason) slot.detail_reason = detailReason;
+    else delete slot.detail_reason;
+
     return {
       slot_number: slot.slot_number,
       slot_name: slotName,
       prompt_hint: slot.prompt_hint,
       prompt_adjustment: adjustment,
+      preserve_invariants: preserveInvariants,
+      quality_tier: qualityTier,
+      ...(detailTrigger ? { detail_trigger: detailTrigger } : {}),
+      ...(detailReason ? { detail_reason: detailReason } : {}),
+      ...(numSteps !== undefined ? { num_inference_steps: numSteps } : {}),
     };
   });
 
   targetSlots.sort((a, b) => a.slot_number - b.slot_number);
   saveForgeBible(biblePath, bible);
+
+  const editPair = resolveEditModelPair(options?.editEngine);
 
   const job = ForgeJobSchema.parse({
     schema_version: "1.0.0",
@@ -284,8 +409,10 @@ export function createSurgicalRegenJob(
     style_prompt: bible.style_prompt,
     master_model: APPROVED_FORGE_MASTER_MODEL,
     master_repo_id: APPROVED_FORGE_MASTER_REPO_ID,
-    edit_model: APPROVED_FORGE_EDIT_MODEL,
-    edit_repo_id: APPROVED_FORGE_EDIT_REPO_ID,
+    ...editPair,
+    edit_gguf_filename: APPROVED_FORGE_EDIT_GGUF_FILENAME,
+    edit_base_pipeline_repo_id: APPROVED_FORGE_EDIT_BASE_PIPELINE_REPO_ID,
+    lightning_repo_id: APPROVED_FORGE_LIGHTNING_REPO_ID,
     rembg_model: options?.rembgModel ?? DEFAULT_REMBG_MODEL,
     master_seed: bible.master_seed,
     master_image_path: bible.master_image_path,

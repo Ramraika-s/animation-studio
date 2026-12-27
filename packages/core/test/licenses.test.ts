@@ -24,9 +24,11 @@ function baseEntry(overrides: Record<string, unknown> = {}) {
 }
 
 describe("license ledger security", () => {
-  it("accepts all 7 commercial-safe licenses (incl. Royalty-Free-Commercial) and valid attribution", () => {
-    assert.equal(ALLOWED_COMMERCIAL_LICENSES.length, 7);
+  it("accepts all 9 commercial-safe licenses (incl. Royalty-Free-Commercial, Indic-Open-Model-1.0, SIL-OFL-1.1) and valid attribution", () => {
+    assert.equal(ALLOWED_COMMERCIAL_LICENSES.length, 9);
     assert.equal(isCommercialSafeLicense("Royalty-Free-Commercial"), true);
+    assert.equal(isCommercialSafeLicense("Indic-Open-Model-1.0"), true);
+    assert.equal(isCommercialSafeLicense("SIL-OFL-1.1"), true);
     const entries = ALLOWED_COMMERCIAL_LICENSES.map((license, idx) => {
       assert.equal(isCommercialSafeLicense(license), true);
       return {
@@ -141,13 +143,12 @@ describe("license ledger security", () => {
     assert.equal(briaUrlResult.success, false, "bria-rmbg in source_url must be rejected");
   });
 
-  it("validates all 5 approved commercial-safe voice models", () => {
+  it("validates all 4 approved commercial-safe voice models", () => {
     const approvedModels = [
       { name: "Maya 2 Native (Maya3)", provider_or_author: "Maya Research", license: "Apache-2.0" as const, language: "hi" as const },
       { name: "Orpheus 3B", provider_or_author: "Canopy Labs", license: "Apache-2.0" as const, language: "en" as const },
       { name: "Chatterbox Multilingual", provider_or_author: "Resemble AI", license: "MIT" as const, language: "hinglish" as const },
-      { name: "IndicF5", provider_or_author: "AI4Bharat", license: "MIT" as const, language: "hi" as const },
-      { name: "Indic Parler-TTS", provider_or_author: "AI4Bharat", license: "Apache-2.0" as const, language: "hinglish" as const },
+      { name: "Indic-Speak", provider_or_author: "Bodhan AI / AI4Bharat", license: "Indic-Open-Model-1.0" as const, language: "hi" as const },
     ];
 
     const manifest = createEpisodeLicenseManifest({
@@ -160,11 +161,17 @@ describe("license ledger security", () => {
           provider_or_author: model.provider_or_author,
           license: model.license,
           language: model.language,
+          ...(model.name === "Indic-Speak"
+            ? {
+                attribution_required: true,
+                attribution_text: "Built with Indic-Speak from Bodhan AI / AI4Bharat.",
+              }
+            : {}),
         }),
       ),
     });
 
     assert.equal(manifest.commercial_safe, true);
-    assert.equal(manifest.entries.length, 5);
+    assert.equal(manifest.entries.length, 4);
   });
 });

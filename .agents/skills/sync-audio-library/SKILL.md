@@ -15,7 +15,7 @@ Keep `assets/audio/audio_library.json` and `assets/assets_index.json` accurately
    - **Never** import non-commercial/RemArc libraries such as BBC Sound Effects RemArc.
 2. **On-demand Cloud Audio Forge (for missing niche SFX or custom series themes):**
    - SFX (`<= 30s`, 48 kHz WAV): `OpenMOSS-Team/MOSS-SoundEffect-v2.0` (`Apache-2.0`).
-   - BGM / recurring themes / intro stings: `ACE-Music/Ace-Step1.5` (`MIT`).
+   - BGM / recurring themes / intro stings: `ACE-Step/acestep-v15-xl-turbo-diffusers` (`MIT`).
    - Always check the **80% Kaggle weekly GPU quota guard** via `createAudioForgeJob(...)` (prompting user for `colab_fallback` or `local` if `>= 80%`).
    - Ingest generated outputs via `ingestAudioForgeOutput(...)` into `assets/audio/` with sidecar metadata so they become permanent reusable studio assets, then re-run `sync:audio` and `sync:assets`.
 

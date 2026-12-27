@@ -14,15 +14,22 @@ import {
 import { getEpisodeDurationMs, type EpisodeScene } from "./scene/schema.js";
 
 const DEFAULT_BRAND = {
-  channel_name: "ANIMATION STUDIO",
-  watermark_position: "bottom_right" as const,
+  channel_name: "",
+  watermark_position: "top_left" as const,
   watermark_opacity: 0.75,
+  burn_watermark_16x9: false,
+  burn_watermark_9x16: false,
+  intro_style: "cold_open_then_sting" as const,
+  intro_sting_duration_sec: 2,
+  cold_open_default_sec: 8,
+  mid_video_cta: "none" as const,
+  outro_end_screen_sec: 10,
   primary: "#1E1E24",
   secondary: "#FFD166",
   accent: "#EF476F",
   background: "#FFF8E7",
   text: "#1A1A1A",
-  font_family: "Noto Sans",
+  font_family: "Bangers",
 };
 
 const DEFAULT_SCENE: EpisodeScene = {
@@ -102,10 +109,11 @@ export function RemotionRoot(): ReactNode {
         calculateMetadata={({ props }) => {
           const p = props as unknown as EpisodeCompositionProps;
           const fps = p.scene?.fps ?? 24;
-          const durMs = p.scene ? getEpisodeDurationMs(p.scene) : 4000;
+          const episodeMs = p.scene ? getEpisodeDurationMs(p.scene) : 4000;
+          const outroMs = Math.max(0, Math.round((p.brand?.outro_end_screen_sec ?? 10) * 1000));
           return {
             fps,
-            durationInFrames: Math.max(1, Math.ceil((durMs / 1000) * fps)),
+            durationInFrames: Math.max(1, Math.ceil(((episodeMs + outroMs) / 1000) * fps)),
             width: CANVAS_16X9.width,
             height: CANVAS_16X9.height,
           };

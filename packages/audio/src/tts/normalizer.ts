@@ -19,11 +19,12 @@ export interface VoiceEngineMetadata {
   engine: ApprovedVoiceEngine;
   model: string;
   provider: string;
-  license: "Apache-2.0" | "MIT";
+  license: "Apache-2.0" | "MIT" | "Indic-Open-Model-1.0";
   supportsEmotionTags: boolean;
   repoId: string;
   repoUrl: string;
   gated: boolean;
+  requiredAttribution?: string;
 }
 
 export const VOICE_ENGINE_METADATA: Record<ApprovedVoiceEngine, VoiceEngineMetadata> = {
@@ -57,25 +58,16 @@ export const VOICE_ENGINE_METADATA: Record<ApprovedVoiceEngine, VoiceEngineMetad
     repoUrl: "https://huggingface.co/ResembleAI/chatterbox",
     gated: false,
   },
-  indic_f5: {
-    engine: "indic_f5",
-    model: "IndicF5",
-    provider: "AI4Bharat",
-    license: "MIT",
+  indic_speak: {
+    engine: "indic_speak",
+    model: "Indic-Speak",
+    provider: "Bodhan AI / AI4Bharat",
+    license: "Indic-Open-Model-1.0",
     supportsEmotionTags: false,
-    repoId: "ai4bharat/IndicF5",
-    repoUrl: "https://huggingface.co/ai4bharat/IndicF5",
+    repoId: "bodhan-ai/indic-speak",
+    repoUrl: "https://huggingface.co/bodhan-ai/indic-speak",
     gated: true,
-  },
-  indic_parler_tts: {
-    engine: "indic_parler_tts",
-    model: "Indic Parler-TTS",
-    provider: "AI4Bharat",
-    license: "Apache-2.0",
-    supportsEmotionTags: false,
-    repoId: "ai4bharat/indic-parler-tts",
-    repoUrl: "https://huggingface.co/ai4bharat/indic-parler-tts",
-    gated: true,
+    requiredAttribution: "Built with Indic-Speak from Bodhan AI / AI4Bharat.",
   },
 };
 

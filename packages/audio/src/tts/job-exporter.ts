@@ -13,7 +13,7 @@ export const DialogueJobLineSchema = z.strictObject({
   model: z.string().min(1),
   repo_id: z.string().min(1).optional(),
   repo_url: z.url().optional(),
-  license: z.enum(["Apache-2.0", "MIT", "Original-Work"]),
+  license: z.enum(["Apache-2.0", "MIT", "Original-Work", "Indic-Open-Model-1.0"]),
   voice_id: z.string().min(1),
   language: LanguageCodeSchema,
   emotion_tag: z.string().nullable(),

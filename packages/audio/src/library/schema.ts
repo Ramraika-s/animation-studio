@@ -8,6 +8,8 @@ export const AudioLibraryLicenseSchema = z.enum([
   "Royalty-Free-Commercial",
   "Apache-2.0",
   "MIT",
+  "Indic-Open-Model-1.0",
+  "SIL-OFL-1.1",
 ]);
 export type AudioLibraryLicense = z.infer<typeof AudioLibraryLicenseSchema>;
 

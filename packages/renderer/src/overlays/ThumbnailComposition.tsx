@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Img } from "remotion";
 import { resolveAssetUrl } from "../engine/assets.js";
+import { getGenreTypography, useGenreFonts } from "./fonts.js";
 import type { ThumbnailVariant } from "../scene/schema.js";
 import type { StylePackBrandColors } from "../styles/registry.js";
 
@@ -9,6 +10,8 @@ export interface ThumbnailProps {
   title: string;
   hookText: string;
   brand: StylePackBrandColors;
+  stylePack?: string;
+  language?: string;
   primaryCharacterSrc?: string;
   secondaryCharacterSrc?: string;
   primaryCharacterLabel?: string;
@@ -21,6 +24,9 @@ export const THUMBNAIL_HEIGHT = 720;
 
 export function ThumbnailComposition(props: ThumbnailProps): ReactNode {
   const { variant, title, hookText, brand } = props;
+  const activePack = props.stylePack ?? "oversimplified_vector";
+  useGenreFonts(activePack);
+  const typo = getGenreTypography(activePack, props.language);
 
   return (
     <div
@@ -32,7 +38,7 @@ export function ThumbnailComposition(props: ThumbnailProps): ReactNode {
         height: THUMBNAIL_HEIGHT,
         backgroundColor: brand.background,
         overflow: "hidden",
-        fontFamily: brand.font_family,
+        fontFamily: typo.displayStack,
       }}
     >
       {/* Background layer */}

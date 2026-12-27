@@ -147,11 +147,34 @@
                   "type": "string",
                   "enum": [
                     "Apache-2.0",
-                    "MIT"
+                    "MIT",
+                    "Indic-Open-Model-1.0"
                   ]
                 },
                 "gated": {
                   "type": "boolean"
+                },
+                "supports_emotion_tags": {
+                  "type": "boolean"
+                },
+                "supports_cloning": {
+                  "type": "boolean"
+                },
+                "required_attribution": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "gguf_repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "gguf_filename": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "gguf_quant": {
+                  "type": "string",
+                  "minLength": 1
                 }
               },
               "required": [
@@ -177,11 +200,34 @@
                   "type": "string",
                   "enum": [
                     "Apache-2.0",
-                    "MIT"
+                    "MIT",
+                    "Indic-Open-Model-1.0"
                   ]
                 },
                 "gated": {
                   "type": "boolean"
+                },
+                "supports_emotion_tags": {
+                  "type": "boolean"
+                },
+                "supports_cloning": {
+                  "type": "boolean"
+                },
+                "required_attribution": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "gguf_repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "gguf_filename": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "gguf_quant": {
+                  "type": "string",
+                  "minLength": 1
                 }
               },
               "required": [
@@ -207,11 +253,34 @@
                   "type": "string",
                   "enum": [
                     "Apache-2.0",
-                    "MIT"
+                    "MIT",
+                    "Indic-Open-Model-1.0"
                   ]
                 },
                 "gated": {
                   "type": "boolean"
+                },
+                "supports_emotion_tags": {
+                  "type": "boolean"
+                },
+                "supports_cloning": {
+                  "type": "boolean"
+                },
+                "required_attribution": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "gguf_repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "gguf_filename": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "gguf_quant": {
+                  "type": "string",
+                  "minLength": 1
                 }
               },
               "required": [
@@ -222,7 +291,7 @@
               ],
               "additionalProperties": false
             },
-            "indic_f5": {
+            "indic_speak": {
               "type": "object",
               "properties": {
                 "repo_id": {
@@ -237,41 +306,34 @@
                   "type": "string",
                   "enum": [
                     "Apache-2.0",
-                    "MIT"
+                    "MIT",
+                    "Indic-Open-Model-1.0"
                   ]
                 },
                 "gated": {
                   "type": "boolean"
-                }
-              },
-              "required": [
-                "repo_id",
-                "repo_url",
-                "license",
-                "gated"
-              ],
-              "additionalProperties": false
-            },
-            "indic_parler_tts": {
-              "type": "object",
-              "properties": {
-                "repo_id": {
+                },
+                "supports_emotion_tags": {
+                  "type": "boolean"
+                },
+                "supports_cloning": {
+                  "type": "boolean"
+                },
+                "required_attribution": {
                   "type": "string",
                   "minLength": 1
                 },
-                "repo_url": {
+                "gguf_repo_id": {
                   "type": "string",
-                  "format": "uri"
+                  "minLength": 1
                 },
-                "license": {
+                "gguf_filename": {
                   "type": "string",
-                  "enum": [
-                    "Apache-2.0",
-                    "MIT"
-                  ]
+                  "minLength": 1
                 },
-                "gated": {
-                  "type": "boolean"
+                "gguf_quant": {
+                  "type": "string",
+                  "minLength": 1
                 }
               },
               "required": [
@@ -287,8 +349,7 @@
             "maya2_native",
             "orpheus_3b",
             "chatterbox_multilingual",
-            "indic_f5",
-            "indic_parler_tts"
+            "indic_speak"
           ],
           "additionalProperties": false
         },
@@ -385,6 +446,30 @@
                 },
                 "gated": {
                   "type": "boolean"
+                },
+                "gguf_filename": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "base_pipeline_repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "lightning_repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "lightning_repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "lightning_4step_filename": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "lightning_8step_filename": {
+                  "type": "string",
+                  "minLength": 1
                 }
               },
               "required": [
@@ -415,6 +500,30 @@
                 },
                 "gated": {
                   "type": "boolean"
+                },
+                "gguf_filename": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "base_pipeline_repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "lightning_repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "lightning_repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "lightning_4step_filename": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "lightning_8step_filename": {
+                  "type": "string",
+                  "minLength": 1
                 }
               },
               "required": [
@@ -579,8 +688,7 @@
                     "maya2_native",
                     "orpheus_3b",
                     "chatterbox_multilingual",
-                    "indic_f5",
-                    "indic_parler_tts"
+                    "indic_speak"
                   ]
                 },
                 "model": {
@@ -599,7 +707,8 @@
                   "type": "string",
                   "enum": [
                     "Apache-2.0",
-                    "MIT"
+                    "MIT",
+                    "Indic-Open-Model-1.0"
                   ]
                 },
                 "default_voice_id": {
@@ -608,6 +717,10 @@
                 },
                 "supports_emotion_tags": {
                   "type": "boolean"
+                },
+                "required_attribution": {
+                  "type": "string",
+                  "minLength": 1
                 },
                 "fallback_engines": {
                   "default": [],
@@ -618,8 +731,7 @@
                       "maya2_native",
                       "orpheus_3b",
                       "chatterbox_multilingual",
-                      "indic_f5",
-                      "indic_parler_tts"
+                      "indic_speak"
                     ]
                   }
                 }
@@ -645,8 +757,7 @@
                     "maya2_native",
                     "orpheus_3b",
                     "chatterbox_multilingual",
-                    "indic_f5",
-                    "indic_parler_tts"
+                    "indic_speak"
                   ]
                 },
                 "model": {
@@ -665,7 +776,8 @@
                   "type": "string",
                   "enum": [
                     "Apache-2.0",
-                    "MIT"
+                    "MIT",
+                    "Indic-Open-Model-1.0"
                   ]
                 },
                 "default_voice_id": {
@@ -674,6 +786,10 @@
                 },
                 "supports_emotion_tags": {
                   "type": "boolean"
+                },
+                "required_attribution": {
+                  "type": "string",
+                  "minLength": 1
                 },
                 "fallback_engines": {
                   "default": [],
@@ -684,8 +800,7 @@
                       "maya2_native",
                       "orpheus_3b",
                       "chatterbox_multilingual",
-                      "indic_f5",
-                      "indic_parler_tts"
+                      "indic_speak"
                     ]
                   }
                 }
@@ -711,8 +826,7 @@
                     "maya2_native",
                     "orpheus_3b",
                     "chatterbox_multilingual",
-                    "indic_f5",
-                    "indic_parler_tts"
+                    "indic_speak"
                   ]
                 },
                 "model": {
@@ -731,7 +845,8 @@
                   "type": "string",
                   "enum": [
                     "Apache-2.0",
-                    "MIT"
+                    "MIT",
+                    "Indic-Open-Model-1.0"
                   ]
                 },
                 "default_voice_id": {
@@ -740,6 +855,10 @@
                 },
                 "supports_emotion_tags": {
                   "type": "boolean"
+                },
+                "required_attribution": {
+                  "type": "string",
+                  "minLength": 1
                 },
                 "fallback_engines": {
                   "default": [],
@@ -750,8 +869,7 @@
                       "maya2_native",
                       "orpheus_3b",
                       "chatterbox_multilingual",
-                      "indic_f5",
-                      "indic_parler_tts"
+                      "indic_speak"
                     ]
                   }
                 }
@@ -788,8 +906,7 @@
                     "maya2_native",
                     "orpheus_3b",
                     "chatterbox_multilingual",
-                    "indic_f5",
-                    "indic_parler_tts"
+                    "indic_speak"
                   ]
                 },
                 "model": {
@@ -808,7 +925,8 @@
                   "type": "string",
                   "enum": [
                     "Apache-2.0",
-                    "MIT"
+                    "MIT",
+                    "Indic-Open-Model-1.0"
                   ]
                 },
                 "default_voice_id": {
@@ -817,6 +935,10 @@
                 },
                 "supports_emotion_tags": {
                   "type": "boolean"
+                },
+                "required_attribution": {
+                  "type": "string",
+                  "minLength": 1
                 },
                 "fallback_engines": {
                   "default": [],
@@ -827,8 +949,7 @@
                       "maya2_native",
                       "orpheus_3b",
                       "chatterbox_multilingual",
-                      "indic_f5",
-                      "indic_parler_tts"
+                      "indic_speak"
                     ]
                   }
                 }
@@ -854,8 +975,7 @@
                     "maya2_native",
                     "orpheus_3b",
                     "chatterbox_multilingual",
-                    "indic_f5",
-                    "indic_parler_tts"
+                    "indic_speak"
                   ]
                 },
                 "model": {
@@ -874,7 +994,8 @@
                   "type": "string",
                   "enum": [
                     "Apache-2.0",
-                    "MIT"
+                    "MIT",
+                    "Indic-Open-Model-1.0"
                   ]
                 },
                 "default_voice_id": {
@@ -883,6 +1004,10 @@
                 },
                 "supports_emotion_tags": {
                   "type": "boolean"
+                },
+                "required_attribution": {
+                  "type": "string",
+                  "minLength": 1
                 },
                 "fallback_engines": {
                   "default": [],
@@ -893,8 +1018,7 @@
                       "maya2_native",
                       "orpheus_3b",
                       "chatterbox_multilingual",
-                      "indic_f5",
-                      "indic_parler_tts"
+                      "indic_speak"
                     ]
                   }
                 }
@@ -920,8 +1044,7 @@
                     "maya2_native",
                     "orpheus_3b",
                     "chatterbox_multilingual",
-                    "indic_f5",
-                    "indic_parler_tts"
+                    "indic_speak"
                   ]
                 },
                 "model": {
@@ -940,7 +1063,8 @@
                   "type": "string",
                   "enum": [
                     "Apache-2.0",
-                    "MIT"
+                    "MIT",
+                    "Indic-Open-Model-1.0"
                   ]
                 },
                 "default_voice_id": {
@@ -949,6 +1073,10 @@
                 },
                 "supports_emotion_tags": {
                   "type": "boolean"
+                },
+                "required_attribution": {
+                  "type": "string",
+                  "minLength": 1
                 },
                 "fallback_engines": {
                   "default": [],
@@ -959,8 +1087,7 @@
                       "maya2_native",
                       "orpheus_3b",
                       "chatterbox_multilingual",
-                      "indic_f5",
-                      "indic_parler_tts"
+                      "indic_speak"
                     ]
                   }
                 }
@@ -1010,16 +1137,21 @@
             "type": "object",
             "properties": {
               "channel_name": {
-                "type": "string",
-                "minLength": 1,
-                "description": "Shared channel brand name across languages for this category."
+                "default": "",
+                "description": "Shared channel brand name across languages for this category (empty until finalized).",
+                "type": "string"
+              },
+              "logo_path": {
+                "default": "",
+                "description": "Optional channel logo path relative to repo root.",
+                "type": "string"
               },
               "watermark": {
                 "type": "object",
                 "properties": {
                   "path": {
-                    "type": "string",
-                    "minLength": 1
+                    "default": "",
+                    "type": "string"
                   },
                   "position": {
                     "type": "string",
@@ -1043,17 +1175,96 @@
                 ],
                 "additionalProperties": false
               },
-              "intro_sting_path": {
+              "burn_watermark_16x9": {
+                "default": false,
+                "type": "boolean"
+              },
+              "burn_watermark_9x16": {
+                "default": false,
+                "type": "boolean"
+              },
+              "intro_style": {
+                "default": "cold_open_then_sting",
                 "type": "string",
-                "minLength": 1
+                "enum": [
+                  "none",
+                  "cold_open_then_sting"
+                ]
+              },
+              "intro_sting_duration_sec": {
+                "default": 2,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 4
+              },
+              "cold_open_default_sec": {
+                "default": 8,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 30
+              },
+              "mid_video_cta": {
+                "default": "none",
+                "type": "string",
+                "enum": [
+                  "none",
+                  "subtle_lower_third"
+                ]
+              },
+              "outro_end_screen_sec": {
+                "default": 10,
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20
+              },
+              "intro_sting_path": {
+                "default": "",
+                "type": "string"
               },
               "outro_sting_path": {
-                "type": "string",
-                "minLength": 1
+                "default": "",
+                "type": "string"
+              },
+              "intro_video_path": {
+                "type": "string"
+              },
+              "intro_sting_audio_path": {
+                "type": "string"
+              },
+              "outro_bgm_path": {
+                "type": "string"
               },
               "font_family": {
                 "type": "string",
                 "minLength": 1
+              },
+              "typography": {
+                "type": "object",
+                "properties": {
+                  "display_font": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "body_font": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "devanagari_display_font": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "devanagari_body_font": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "display_font",
+                  "body_font",
+                  "devanagari_display_font",
+                  "devanagari_body_font"
+                ],
+                "additionalProperties": false
               },
               "color_palette": {
                 "type": "object",
@@ -1091,7 +1302,15 @@
             },
             "required": [
               "channel_name",
+              "logo_path",
               "watermark",
+              "burn_watermark_16x9",
+              "burn_watermark_9x16",
+              "intro_style",
+              "intro_sting_duration_sec",
+              "cold_open_default_sec",
+              "mid_video_cta",
+              "outro_end_screen_sec",
               "intro_sting_path",
               "outro_sting_path",
               "font_family",

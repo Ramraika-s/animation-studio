@@ -7,6 +7,8 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
+  APPROVED_FORGE_EDIT_MODEL,
+  APPROVED_FORGE_EDIT_REPO_ID,
   CharacterBibleSchema,
   ForgeJobSchema,
   approveBibleSlots,
@@ -16,6 +18,8 @@ import {
   createInitialForgeJob,
   createLocationBible,
   createSurgicalRegenJob,
+  formatContactSheetSlotLabel,
+  formatTierBadge,
   ingestForgeOutput,
   loadCharacterBible,
 } from "../src/index.js";
@@ -114,17 +118,24 @@ describe("Dark Romance Character/Location Forge, Contact Sheet PNG, surgical reg
         series_id: "midnight_heir",
         style_prompt: "Gothic portrait",
         master_model: "FLUX.2 Klein 9B",
-        edit_model: "Qwen-Image-Edit",
+        edit_model: APPROVED_FORGE_EDIT_MODEL,
         master_seed: 1,
         canvas_width: 768,
         canvas_height: 1024,
         created_at: "2026-12-27T00:00:00.000Z",
-        target_slots: [{ slot_number: 1, slot_name: "neutral", prompt_hint: "neutral" }],
+        target_slots: [
+          {
+            slot_number: 1,
+            slot_name: "neutral",
+            prompt_hint: "neutral",
+            preserve_invariants: "keep face, hair, outfit, framing",
+          },
+        ],
       }).success,
       false,
     );
 
-    // rembg_model strictly defaults to birefnet-general and rejects bria-rmbg / unlisted weights
+    // rembg_model strictly defaults to birefnet-general, Qwen-Image-Edit-2511-GGUF is default edit engine
     const okForgeDefault = ForgeJobSchema.parse({
       schema_version: "1.0.0",
       job_id: "ok_forge",
@@ -133,16 +144,86 @@ describe("Dark Romance Character/Location Forge, Contact Sheet PNG, surgical reg
       series_id: "midnight_heir",
       style_prompt: "Gothic portrait",
       master_model: "FLUX.2 Klein 4B",
-      edit_model: "Qwen-Image-Edit",
       master_seed: 1,
       canvas_width: 768,
       canvas_height: 1024,
       created_at: "2026-12-27T00:00:00.000Z",
-      target_slots: [{ slot_number: 1, slot_name: "neutral", prompt_hint: "neutral" }],
+      target_slots: [
+        {
+          slot_number: 1,
+          slot_name: "neutral",
+          prompt_hint: "neutral",
+          preserve_invariants: "keep bone structure, hair, outfit, framing",
+        },
+      ],
     });
     assert.equal(okForgeDefault.rembg_model, "birefnet-general");
     assert.equal(okForgeDefault.master_repo_id, "black-forest-labs/FLUX.2-klein-4B");
-    assert.equal(okForgeDefault.edit_repo_id, "Qwen/Qwen-Image-Edit");
+    assert.equal(okForgeDefault.edit_model, APPROVED_FORGE_EDIT_MODEL);
+    assert.equal(okForgeDefault.edit_repo_id, APPROVED_FORGE_EDIT_REPO_ID);
+
+    // Missing preserve_invariants MUST be rejected
+    assert.equal(
+      ForgeJobSchema.safeParse({
+        ...okForgeDefault,
+        target_slots: [{ slot_number: 1, slot_name: "neutral", prompt_hint: "neutral" }],
+      }).success,
+      false,
+    );
+
+    // ultra_detail requires BOTH detail_trigger and detail_reason
+    assert.equal(
+      ForgeJobSchema.safeParse({
+        ...okForgeDefault,
+        target_slots: [
+          {
+            slot_number: 1,
+            slot_name: "hero",
+            prompt_hint: "close up",
+            preserve_invariants: "keep face",
+            quality_tier: "ultra_detail",
+          },
+        ],
+      }).success,
+      false,
+    );
+
+    // >25% ultra_detail batch cap rejected on initial batch unless allow_ultra_detail_cap_override is true
+    const fourSlotCapJob = {
+      ...okForgeDefault,
+      target_slots: [1, 2, 3, 4].map((n) => ({
+        slot_number: n,
+        slot_name: `s${n}`,
+        prompt_hint: "expr",
+        preserve_invariants: "keep face, hair, outfit",
+        quality_tier: n <= 2 ? "ultra_detail" : "standard",
+        ...(n <= 2
+          ? {
+              detail_trigger: "hero_closeup_or_thumbnail",
+              detail_reason: "Testing batch cap",
+            }
+          : {}),
+      })),
+    };
+    assert.equal(ForgeJobSchema.safeParse(fourSlotCapJob).success, false);
+    assert.equal(
+      ForgeJobSchema.safeParse({ ...fourSlotCapJob, allow_ultra_detail_cap_override: true }).success,
+      true,
+    );
+
+    // Contact Sheet tier badge formatting
+    assert.equal(formatTierBadge("standard"), "4-step");
+    assert.equal(formatTierBadge("high"), "8-step");
+    assert.equal(formatTierBadge("ultra_detail"), "HD");
+    assert.equal(
+      formatContactSheetSlotLabel({
+        slotNumber: 4,
+        slotName: "vulnerable",
+        status: "pending",
+        qualityTier: "high",
+      }),
+      "[4: vulnerable] 8-step · PENDING",
+    );
 
     for (const goodWeight of ["birefnet-general", "u2net", "isnet-general-use"] as const) {
       assert.equal(
@@ -292,7 +373,7 @@ describe("Dark Romance Character/Location Forge, Contact Sheet PNG, surgical reg
       approveBibleSlots(charBiblePath, [1, 2, 3, 5, 6, 7, 8]);
       const originalNeutralBytes = readFileSync(join(charDir, "expressions", "neutral.png"));
 
-      // Surgical regen ONLY #4 using locked master_image_path
+      // Surgical regen ONLY #4 using locked master_image_path -> auto-escalates to ultra_detail!
       const regenJobPath = join(dir, "forge_regen.json");
       const regenOut = join(dir, "regen_out");
       const { job: regenJob } = createSurgicalRegenJob(
@@ -302,6 +383,37 @@ describe("Dark Romance Character/Location Forge, Contact Sheet PNG, surgical reg
       );
       assert.equal(regenJob.is_surgical_regen, true);
       assert.equal(regenJob.target_slots.length, 1);
+      assert.equal(regenJob.target_slots[0]?.quality_tier, "ultra_detail");
+      assert.equal(regenJob.target_slots[0]?.detail_trigger, "checkpoint2_regen_escalation");
+      assert.equal(regenJob.target_slots[0]?.num_inference_steps, 32);
+
+      // Zero-stub static audit & Kaggle 30 GB Host RAM single-process guard
+      const forgeWorkerSrc = readFileSync(FORGE_WORKER_PY, "utf8");
+      assert.match(forgeWorkerSrc, /Flux2KleinPipeline/);
+      assert.match(forgeWorkerSrc, /QwenImageTransformer2DModel/);
+      assert.match(forgeWorkerSrc, /GGUFQuantizationConfig/);
+      assert.match(forgeWorkerSrc, /QwenImageEditPlusPipeline/);
+      assert.match(forgeWorkerSrc, /select_torch_dtype/);
+      assert.match(forgeWorkerSrc, /enable_slicing/);
+
+      const { stdout: ramDryOut } = await execFileAsync("python3", [
+        FORGE_WORKER_PY,
+        "--job",
+        initJobPath,
+        "--output-dir",
+        initOut,
+        "--devices",
+        "2",
+        "--dry-run",
+      ]);
+      const ramDry = JSON.parse(ramDryOut) as {
+        ram_guard_single_process: boolean;
+        effective_devices: string[];
+        multiprocessing_context: string;
+      };
+      assert.equal(ramDry.ram_guard_single_process, true);
+      assert.deepEqual(ramDry.effective_devices, ["cuda:0"]);
+      assert.equal(ramDry.multiprocessing_context, "single_process");
 
       await execFileAsync("python3", [
         FORGE_WORKER_PY,

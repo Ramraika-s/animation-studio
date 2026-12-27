@@ -9,6 +9,8 @@ export const ALLOWED_COMMERCIAL_LICENSES = [
   "YouTube-Audio-Library",
   "Original-Work",
   "Royalty-Free-Commercial",
+  "Indic-Open-Model-1.0",
+  "SIL-OFL-1.1",
 ] as const;
 
 export const AllowedCommercialLicenseSchema = z.enum(ALLOWED_COMMERCIAL_LICENSES);

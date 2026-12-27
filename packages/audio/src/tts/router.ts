@@ -263,6 +263,9 @@ export function buildVoiceLicenseEntries(
         verified_at: verifiedAt,
       });
     } else {
+      const meta =
+        line.engine !== "human_voice" ? VOICE_ENGINE_METADATA[line.engine] : undefined;
+      const requiredAttribution = meta?.requiredAttribution;
       seen.set(dedupeKey, {
         asset_id: `voice_model_${line.engine}_${line.language}`,
         kind: "voice_model",
@@ -272,7 +275,8 @@ export function buildVoiceLicenseEntries(
         language: line.language,
         usage_stage: "final",
         ...(line.repoUrl ? { source_url: line.repoUrl } : {}),
-        attribution_required: false,
+        attribution_required: Boolean(requiredAttribution),
+        ...(requiredAttribution ? { attribution_text: requiredAttribution } : {}),
         verified_at: verifiedAt,
       });
     }

@@ -410,6 +410,21 @@ with zipfile.ZipFile(zp, "w") as zf:
       await assert.rejects(() =>
         execFileAsync("python3", [TTS_WORKER_PY, "--job", badRepoPath, "--output-dir", outDir, "--dry-run"]),
       );
+
+      // 7. Zero-stub static audit on kaggle_tts_worker.py & kaggle_audio_forge_worker.py
+      const ttsSrc = readFileSync(TTS_WORKER_PY, "utf8");
+      assert.doesNotMatch(ttsSrc, /import maya_tts|import orpheus_tts|import maya_transcribe/);
+      assert.match(ttsSrc, /from maya3 import Maya3TTS/);
+      assert.match(ttsSrc, /normalize=True/);
+      assert.match(ttsSrc, /select_torch_dtype/);
+      assert.match(ttsSrc, /WhisperModel/);
+
+      const afSrc = readFileSync(resolve(THIS_DIR, "..", "python", "kaggle_audio_forge_worker.py"), "utf8");
+      assert.doesNotMatch(afSrc, /import moss_soundeffect|import acestep/);
+      assert.match(afSrc, /AceStepPipeline/);
+      assert.match(afSrc, /ACE-Step\/acestep-v15-xl-turbo-diffusers/);
+      assert.match(afSrc, /DiffusionPipeline/);
+      assert.match(afSrc, /select_torch_dtype/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -34,8 +34,8 @@ assert.equal(config.voice_routing.kaggle.en.engine, "orpheus_3b");
 assert.equal(config.voice_routing.kaggle.hi.engine, "maya2_native");
 assert.equal(config.voice_routing.kaggle.hinglish.engine, "maya2_native");
 assert.equal(config.voice_routing.local.en.engine, "orpheus_3b");
-assert.equal(config.voice_routing.local.hi.engine, "indic_f5");
-assert.equal(config.voice_routing.local.hinglish.engine, "indic_parler_tts");
+assert.equal(config.voice_routing.local.hi.engine, "indic_speak");
+assert.equal(config.voice_routing.local.hinglish.engine, "indic_speak");
 assert.equal(config.global.kaggle.secrets_dataset_slug, "animation-studio-secrets");
 assert.equal(
   config.global.kaggle.secrets_dataset_ref,
@@ -47,16 +47,35 @@ assert.equal(
 );
 assert.equal(config.model_registry.audio_forge.moss_soundeffect_v2.max_duration_sec, 30);
 assert.equal(config.model_registry.audio_forge.moss_soundeffect_v2.sample_rate, 48000);
-assert.equal(config.model_registry.audio_forge.ace_step_1_5.repo_id, "ACE-Music/Ace-Step1.5");
+assert.equal(
+  config.model_registry.audio_forge.ace_step_1_5.repo_id,
+  "ACE-Step/acestep-v15-xl-turbo-diffusers",
+);
 assert.equal(config.model_registry.voice.maya2_native.repo_id, "maya-research/maya2-native");
 assert.equal(config.model_registry.voice.orpheus_3b.repo_id, "canopylabs/orpheus-3b-0.1-ft");
+assert.equal(config.model_registry.voice.orpheus_3b.gguf_repo_id, "unsloth/orpheus-3b-0.1-ft-GGUF");
+assert.equal(config.model_registry.voice.orpheus_3b.gguf_filename, "orpheus-3b-0.1-ft-Q8_0.gguf");
+assert.equal(config.model_registry.voice.orpheus_3b.gguf_quant, "Q8_0");
 assert.equal(config.model_registry.voice.chatterbox_multilingual.repo_id, "ResembleAI/chatterbox");
-assert.equal(config.model_registry.voice.indic_f5.repo_id, "ai4bharat/IndicF5");
-assert.equal(config.model_registry.voice.indic_parler_tts.repo_id, "ai4bharat/indic-parler-tts");
+assert.equal(config.model_registry.voice.indic_speak.repo_id, "bodhan-ai/indic-speak");
+assert.equal(config.model_registry.voice.indic_speak.license, "Indic-Open-Model-1.0");
+assert.equal(config.model_registry.voice.indic_speak.supports_emotion_tags, false);
+assert.equal(config.model_registry.voice.indic_speak.supports_cloning, false);
 assert.equal(config.model_registry.alignment.maya_transcribe.repo_id, "maya-research/maya-transcribe");
 assert.equal(config.model_registry.alignment.faster_whisper.repo_id, "SYSTRAN/faster-whisper");
 assert.equal(config.model_registry.forge.flux2_klein_4b.repo_id, "black-forest-labs/FLUX.2-klein-4B");
-assert.equal(config.model_registry.forge.qwen_image_edit.repo_id, "Qwen/Qwen-Image-Edit");
+assert.equal(
+  config.model_registry.forge.qwen_image_edit.repo_id,
+  "unsloth/Qwen-Image-Edit-2511-GGUF",
+);
+assert.equal(
+  config.model_registry.forge.qwen_image_edit.gguf_filename,
+  "qwen-image-edit-2511-Q4_K_M.gguf",
+);
+assert.equal(
+  config.model_registry.forge.qwen_image_edit.lightning_repo_id,
+  "lightx2v/Qwen-Image-Edit-2511-Lightning",
+);
 assert.equal(config.model_registry.forge.rembg.default_model, "birefnet-general");
 assert.deepEqual(config.model_registry.forge.rembg.allowed_models, [
   "birefnet-general",

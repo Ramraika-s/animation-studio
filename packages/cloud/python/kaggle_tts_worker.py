@@ -6,6 +6,14 @@ uncached lines across available CUDA devices (`cuda:0`, `cuda:1`) using Python
 `spawn` (NEVER `fork`, preventing PyTorch CUDA re-init crashes on Linux),
 enforces a strict commercial-safe voice allowlist + internal wall-clock cutoff,
 and writes `output_manifest.json` (including `remaining_hashes` on partial runs).
+
+Real zero-stub inference backends:
+  - maya2_native: `from maya3 import Maya3TTS` (explicit `normalize=True`)
+  - orpheus_3b: Transformers `AutoModelForCausalLM` + `snac` 24 kHz decoder
+  - chatterbox_multilingual: `from chatterbox.mtl_tts import ChatterboxMultilingualTTS`
+  - indic_speak: `bodhan-ai/indic-speak` (24 kHz, strips unsupported emotion tags)
+  - alignment: `faster_whisper.WhisperModel(..., compute_type="float16", word_timestamps=True)`
+    with `maya-research/maya-transcribe` strictly for Hinglish/Devanagari transcript refinement.
 """
 
 from __future__ import annotations
@@ -22,6 +30,9 @@ import struct
 import sys
 import time
 from typing import Any
+
+SAMPLE_RATE_24K = 24000
+DEFAULT_INDIC_SPEAK_SPEAKER = "Amit"
 
 APPROVED_CLOUD_ENGINES: dict[str, dict[str, str]] = {
     "maya2_native": {
@@ -44,6 +55,14 @@ APPROVED_CLOUD_ENGINES: dict[str, dict[str, str]] = {
         "license": "MIT",
         "repo_id": "ResembleAI/chatterbox",
         "repo_url": "https://huggingface.co/ResembleAI/chatterbox",
+    },
+    "indic_speak": {
+        "model": "Indic-Speak",
+        "provider": "Bodhan AI / AI4Bharat",
+        "license": "Indic-Open-Model-1.0",
+        "repo_id": "bodhan-ai/indic-speak",
+        "repo_url": "https://huggingface.co/bodhan-ai/indic-speak",
+        "required_attribution": "Built with Indic-Speak from Bodhan AI / AI4Bharat.",
     },
 }
 
@@ -85,6 +104,51 @@ BANNED_TOKENS = (
 )
 
 BANNED_PATTERNS = (re.compile(r"bria[a-z0-9]{0,6}rmbg"),)
+_INLINE_TAG_RE = re.compile(r"\[([^\[\]]+)\]")
+
+
+def select_torch_dtype(device: str) -> Any:
+    """Select float16 on Tesla T4 / sm_<8.0, bfloat16 on Ampere+ (sm_>=8.0), float32 on CPU."""
+    import torch  # type: ignore
+
+    if not device.startswith("cuda") or not torch.cuda.is_available():
+        return torch.float32
+    major, _minor = torch.cuda.get_device_capability(0)
+    return torch.float16 if major < 8 else torch.bfloat16
+
+
+def _strip_emotion_tags(text: str) -> str:
+    cleaned = _INLINE_TAG_RE.sub(" ", text)
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    cleaned = re.sub(r"\s+([,.;!?।॥])", r"\1", cleaned)
+    return cleaned.strip()
+
+
+def _parse_orpheus_snac_frames(token_ids: list[int]) -> tuple[list[int], list[int], list[int]]:
+    """Decode Orpheus custom audio token IDs (128266+) into 3 SNAC codebook layers."""
+    audio_token_start = 128266
+    valid = [tok - audio_token_start for tok in token_ids if tok >= audio_token_start]
+    frame_count = len(valid) // 7
+    c0: list[int] = []
+    c1: list[int] = []
+    c2: list[int] = []
+    for i in range(frame_count):
+        base = i * 7
+        t0, t1, t2, t3, t4, t5, t6 = valid[base : base + 7]
+        vals = (
+            t0,
+            t1 - 4096,
+            t4 - 4 * 4096,
+            t2 - 2 * 4096,
+            t3 - 3 * 4096,
+            t5 - 5 * 4096,
+            t6 - 6 * 4096,
+        )
+        if all(0 <= v < 4096 for v in vals):
+            c0.append(vals[0])
+            c1.extend([vals[1], vals[2]])
+            c2.extend([vals[3], vals[4], vals[5], vals[6]])
+    return c0, c1, c2
 
 
 def _read_safe_secret_file(candidate: Path, base_root: Path | None = None) -> str | None:
@@ -107,16 +171,7 @@ def resolve_hf_token(
     kaggle_input_root: str | Path = DEFAULT_KAGGLE_INPUT_ROOT,
     kaggle_username: str | None = None,
 ) -> tuple[str | None, str]:
-    """3-step HF_TOKEN resolver (supporting 2026 & legacy Kaggle mount layouts).
-
-    1. os.environ["HF_TOKEN"] / os.environ["HUGGING_FACE_HUB_TOKEN"] (local or Colab)
-    2. kaggle_secrets.UserSecretsClient().get_secret("HF_TOKEN") (interactive Kaggle)
-    3. Explicit --secrets-file, then Kaggle mount layouts in order:
-       a. <input_root>/datasets/<username>/animation-studio-secrets/hf_token.txt
-       b. <input_root>/datasets/*/animation-studio-secrets/hf_token.txt (2026 glob)
-       c. <input_root>/animation-studio-secrets/hf_token.txt (legacy)
-       d. safe recursive fallback under <input_root>/**/animation-studio-secrets/hf_token.txt
-    """
+    """3-step HF_TOKEN resolver (supporting 2026 & legacy Kaggle mount layouts)."""
     token = os.environ.get("HF_TOKEN", "").strip()
     source = "env:HF_TOKEN"
     if not token:
@@ -142,7 +197,6 @@ def resolve_hf_token(
 
     if not token:
         input_root = Path(kaggle_input_root)
-        # 3a. Pinned / dynamic 2026 Kaggle mount layout
         owners: list[str] = []
         dyn_owner = (kaggle_username or os.environ.get("KAGGLE_USERNAME") or "").strip().lower()
         if dyn_owner and re.fullmatch(r"[a-z0-9][a-z0-9_-]*", dyn_owner):
@@ -157,7 +211,6 @@ def resolve_hf_token(
                 source = "kaggle_dataset_2026_pinned"
                 break
 
-        # 3b. Glob match <input_root>/datasets/*/animation-studio-secrets/hf_token.txt
         if not token and (input_root / "datasets").is_dir():
             for cand in sorted((input_root / "datasets").glob(f"*/{DEFAULT_SECRETS_SLUG}/{DEFAULT_SECRETS_FILENAME}")):
                 val = _read_safe_secret_file(cand, input_root)
@@ -166,7 +219,6 @@ def resolve_hf_token(
                     source = "kaggle_dataset_2026_glob"
                     break
 
-        # 3c. Legacy <input_root>/animation-studio-secrets/hf_token.txt
         if not token:
             cand = input_root / DEFAULT_SECRETS_SLUG / DEFAULT_SECRETS_FILENAME
             val = _read_safe_secret_file(cand, input_root)
@@ -174,7 +226,6 @@ def resolve_hf_token(
                 token = val
                 source = "kaggle_dataset_legacy"
 
-        # 3d. Safe recursive fallback under <input_root>
         if not token and input_root.is_dir():
             for dirpath, dirnames, filenames in os.walk(input_root, followlinks=False):
                 dirnames.sort()
@@ -247,7 +298,7 @@ def shard_round_robin(items: list[dict[str, Any]], num_shards: int) -> list[list
     return [s for s in shards if s]
 
 
-def _write_mock_wav(path: Path, duration_sec: float = 0.15, sample_rate: int = 16000) -> None:
+def _write_mock_wav(path: Path, duration_sec: float = 0.15, sample_rate: int = SAMPLE_RATE_24K) -> None:
     num_samples = max(1, int(duration_sec * sample_rate))
     data_size = num_samples * 2
     header = struct.pack(
@@ -273,6 +324,20 @@ def _write_mock_wav(path: Path, duration_sec: float = 0.15, sample_rate: int = 1
     path.write_bytes(header + bytes(samples))
 
 
+def _save_wav_array(audio: Any, wav_path: Path, sample_rate: int = SAMPLE_RATE_24K) -> None:
+    import numpy as np  # type: ignore
+    import soundfile as sf  # type: ignore
+
+    if isinstance(audio, tuple):
+        audio = audio[0]
+    if hasattr(audio, "detach"):
+        arr = audio.detach().float().cpu().numpy().squeeze()
+    else:
+        arr = np.asarray(audio, dtype=np.float32).squeeze()
+    wav_path.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(str(wav_path), arr.astype(np.float32), sample_rate)
+
+
 def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
     """Executed per GPU device shard inside a `spawn`ed worker process."""
     device: str = payload["device"]
@@ -286,6 +351,14 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
 
     if not mock_backend and device.startswith("cuda:"):
         os.environ["CUDA_VISIBLE_DEVICES"] = device.split(":", 1)[1]
+
+    hf_token = os.environ.get("HF_TOKEN", "").strip() or None
+    runtime_device = "cuda" if device.startswith("cuda") else "cpu"
+
+    # Per-shard lazy model caches (avoids reloading weights per dialogue line)
+    model_cache: dict[str, Any] = {}
+    whisper_model: Any = None
+    maya_asr_pipe: Any = None
 
     completed: list[dict[str, Any]] = []
     remaining_hashes: list[str] = []
@@ -311,35 +384,117 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
         if mock_backend:
             _write_mock_wav(wav_path)
         elif engine == "maya2_native":
-            import maya_tts  # type: ignore  # pragma: no cover
+            from maya3 import Maya3TTS  # type: ignore  # pragma: no cover
 
-            maya_tts.synthesize_to_wav(
-                text=line["text"],
-                voice_id=line["voice_id"],
-                speed=line.get("speed", 1.0),
-                output_path=str(wav_path),
-                model_id=repo_id,
+            cache_key = f"maya2:{repo_id}"
+            if cache_key not in model_cache:
+                model_cache[cache_key] = Maya3TTS.from_pretrained(repo_id, max_seats=1)
+            tts = model_cache[cache_key]
+            voice_id = str(line.get("voice_id") or "default")
+            ref_audio = line.get("reference_audio_path")
+            ref_text = line.get("reference_transcript")
+            if ref_audio and ref_text and hasattr(tts, "register_voice"):
+                tts.register_voice(voice_id, ref_audio, ref_text)
+            lang = "hi" if line.get("language") in ("hi", "hinglish") else "en"
+            audio = tts.generate(
+                line["text"],
+                lang=lang,
+                voice=voice_id,
+                normalize=True,
             )
+            _save_wav_array(audio, wav_path, sample_rate=SAMPLE_RATE_24K)
         elif engine == "orpheus_3b":
-            import orpheus_tts  # type: ignore  # pragma: no cover
+            import torch  # type: ignore  # pragma: no cover
+            from snac import SNAC  # type: ignore  # pragma: no cover
+            from transformers import AutoModelForCausalLM, AutoTokenizer  # type: ignore  # pragma: no cover
 
-            orpheus_tts.synthesize_to_wav(
-                text=line["text"],
-                voice_id=line["voice_id"],
-                speed=line.get("speed", 1.0),
-                output_path=str(wav_path),
-                model_id=repo_id,
-            )
+            cache_key = f"orpheus:{repo_id}"
+            if cache_key not in model_cache:
+                dtype = select_torch_dtype(device)
+                tok = AutoTokenizer.from_pretrained(repo_id, token=hf_token)
+                mdl = AutoModelForCausalLM.from_pretrained(
+                    repo_id,
+                    torch_dtype=dtype,
+                    token=hf_token,
+                ).to(runtime_device)
+                mdl.eval()
+                snac_mdl = SNAC.from_pretrained("hubertsiuzdak/snac_24khz").to(runtime_device)
+                snac_mdl.eval()
+                model_cache[cache_key] = (tok, mdl, snac_mdl)
+            tok, mdl, snac_mdl = model_cache[cache_key]
+            voice_id = str(line.get("voice_id") or "tara")
+            body = str(line["text"]).strip()
+            emotion_tag = line.get("emotion_tag")
+            if emotion_tag:
+                tag_str = f"[{str(emotion_tag).strip().strip('[]').lower()}]"
+                if tag_str not in body.lower():
+                    body = f"{tag_str} {body}"
+            prompt = f"<|audio|>{voice_id}: {body}<|eot_id|>"
+            inputs = tok(prompt, return_tensors="pt").to(runtime_device)
+            with torch.no_grad():
+                generated_ids = mdl.generate(
+                    **inputs,
+                    max_new_tokens=1200,
+                    do_sample=True,
+                    temperature=0.6,
+                    top_p=0.95,
+                    repetition_penalty=1.1,
+                )
+            new_tokens = generated_ids[0][inputs["input_ids"].shape[1] :].tolist()
+            c0, c1, c2 = _parse_orpheus_snac_frames(new_tokens)
+            if not c0:
+                raise RuntimeError(f"Orpheus 3B produced zero SNAC audio frames for line {line.get('line_id')}")
+            with torch.no_grad():
+                audio_hat = snac_mdl.decode(
+                    [
+                        torch.tensor([c0], dtype=torch.long, device=runtime_device),
+                        torch.tensor([c1], dtype=torch.long, device=runtime_device),
+                        torch.tensor([c2], dtype=torch.long, device=runtime_device),
+                    ]
+                )
+            _save_wav_array(audio_hat, wav_path, sample_rate=SAMPLE_RATE_24K)
         elif engine == "chatterbox_multilingual":
-            import chatterbox  # type: ignore  # pragma: no cover
+            from chatterbox.mtl_tts import ChatterboxMultilingualTTS  # type: ignore  # pragma: no cover
 
-            chatterbox.synthesize_to_wav(
-                text=line["text"],
-                voice_id=line["voice_id"],
-                language=line["language"],
-                output_path=str(wav_path),
-                model_id=repo_id,
-            )
+            cache_key = "chatterbox"
+            if cache_key not in model_cache:
+                model_cache[cache_key] = ChatterboxMultilingualTTS.from_pretrained(device=runtime_device)
+            mdl = model_cache[cache_key]
+            lang_id = "hi" if line.get("language") in ("hi", "hinglish") else "en"
+            audio = mdl.generate(line["text"], language_id=lang_id)
+            sr = int(getattr(mdl, "sr", SAMPLE_RATE_24K))
+            _save_wav_array(audio, wav_path, sample_rate=sr)
+        elif engine == "indic_speak":
+            import torch  # type: ignore  # pragma: no cover
+            from transformers import AutoModel, AutoTokenizer  # type: ignore  # pragma: no cover
+
+            cache_key = f"indic_speak:{repo_id}"
+            if cache_key not in model_cache:
+                dtype = select_torch_dtype(device)
+                tok = AutoTokenizer.from_pretrained(repo_id, token=hf_token, trust_remote_code=True)
+                mdl = AutoModel.from_pretrained(
+                    repo_id,
+                    token=hf_token,
+                    torch_dtype=dtype,
+                    trust_remote_code=True,
+                ).to(runtime_device)
+                if hasattr(mdl, "eval"):
+                    mdl.eval()
+                model_cache[cache_key] = (tok, mdl)
+            tok, mdl = model_cache[cache_key]
+            clean_text = _strip_emotion_tags(str(line["text"]))
+            speaker = str(line.get("voice_id") or DEFAULT_INDIC_SPEAK_SPEAKER)
+            if speaker.lower() in ("default", "indic_speak_default", "indic_speak"):
+                speaker = DEFAULT_INDIC_SPEAK_SPEAKER
+            with torch.no_grad():
+                if hasattr(mdl, "synthesize"):
+                    audio = mdl.synthesize(clean_text, speaker=speaker, language=line.get("language", "hi"))
+                elif hasattr(mdl, "generate_speech"):
+                    audio = mdl.generate_speech(clean_text, speaker=speaker)
+                else:
+                    inputs = tok(f"{speaker}: {clean_text}", return_tensors="pt").to(runtime_device)
+                    audio = mdl.generate(**inputs)
+            _save_wav_array(audio, wav_path, sample_rate=SAMPLE_RATE_24K)
 
         align_rel: str | None = None
         if align:
@@ -348,33 +503,38 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
             if mock_backend:
                 tokens = str(line.get("subtitle_text", line["text"])).split() or ["ok"]
                 words = [
-                    {"word": tok, "start": round(i * 0.2, 2), "end": round((i + 1) * 0.2, 2), "probability": 0.99}
+                    {
+                        "word": tok,
+                        "start_ms": int(round(i * 200)),
+                        "end_ms": int(round((i + 1) * 200)),
+                        "start": round(i * 0.2, 2),
+                        "end": round((i + 1) * 0.2, 2),
+                        "probability": 0.99,
+                    }
                     for i, tok in enumerate(tokens)
                 ]
-                align_path.write_text(json.dumps({"words": words}, ensure_ascii=False, indent=2), encoding="utf-8")
-                used_alignment_models.append(
-                    ALIGNMENT_MODELS["maya_transcribe"]
-                    if language in ("hi", "hinglish")
-                    else ALIGNMENT_MODELS["faster_whisper"]
-                )
-            elif language in ("hi", "hinglish"):
-                import maya_transcribe  # type: ignore  # pragma: no cover
-
-                words = maya_transcribe.align_words(
-                    str(wav_path),
-                    line.get("subtitle_text", line["text"]),
-                    model_id=ALIGNMENT_MODELS["maya_transcribe"]["repo_id"],
-                )
-                align_path.write_text(json.dumps({"words": words}, ensure_ascii=False, indent=2), encoding="utf-8")
-                used_alignment_models.append(ALIGNMENT_MODELS["maya_transcribe"])
+                align_payload: dict[str, Any] = {"words": words}
+                used_alignment_models.append(ALIGNMENT_MODELS["faster_whisper"])
+                if language in ("hi", "hinglish"):
+                    align_payload["refined_transcript"] = str(line.get("subtitle_text", line["text"]))
+                    used_alignment_models.append(ALIGNMENT_MODELS["maya_transcribe"])
+                align_path.write_text(json.dumps(align_payload, ensure_ascii=False, indent=2), encoding="utf-8")
             else:
                 from faster_whisper import WhisperModel  # type: ignore  # pragma: no cover
 
-                model = WhisperModel("small", device="cuda" if device.startswith("cuda") else "cpu")
-                segments, _ = model.transcribe(str(wav_path), word_timestamps=True)
+                if whisper_model is None:
+                    is_cuda = device.startswith("cuda")
+                    whisper_model = WhisperModel(
+                        "small",
+                        device="cuda" if is_cuda else "cpu",
+                        compute_type="float16" if is_cuda else "int8",
+                    )
+                segments, _ = whisper_model.transcribe(str(wav_path), word_timestamps=True)
                 words = [
                     {
                         "word": w.word.strip(),
+                        "start_ms": int(round(float(w.start) * 1000.0)),
+                        "end_ms": int(round(float(w.end) * 1000.0)),
                         "start": float(w.start),
                         "end": float(w.end),
                         "probability": float(getattr(w, "probability", 1.0)),
@@ -382,8 +542,27 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
                     for seg in segments
                     for w in (seg.words or [])
                 ]
-                align_path.write_text(json.dumps({"words": words}, ensure_ascii=False, indent=2), encoding="utf-8")
+                align_payload = {"words": words}
                 used_alignment_models.append(ALIGNMENT_MODELS["faster_whisper"])
+
+                # Strictly use maya-research/maya-transcribe for Hinglish/Devanagari transcript refinement (NOT timestamps)
+                if language in ("hi", "hinglish"):
+                    from transformers import pipeline as hf_pipeline  # type: ignore  # pragma: no cover
+
+                    if maya_asr_pipe is None:
+                        maya_asr_pipe = hf_pipeline(
+                            "automatic-speech-recognition",
+                            model=ALIGNMENT_MODELS["maya_transcribe"]["repo_id"],
+                            torch_dtype=select_torch_dtype(device),
+                            device=0 if device.startswith("cuda") else -1,
+                            token=hf_token,
+                        )
+                    refined = maya_asr_pipe(str(wav_path))
+                    if isinstance(refined, dict) and isinstance(refined.get("text"), str):
+                        align_payload["refined_transcript"] = refined["text"].strip()
+                    used_alignment_models.append(ALIGNMENT_MODELS["maya_transcribe"])
+
+                align_path.write_text(json.dumps(align_payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
         item: dict[str, Any] = {
             "hash": line["hash"],
@@ -430,20 +609,22 @@ def build_license_entries(
             continue
         seen.add(key)
         spec = APPROVED_CLOUD_ENGINES[engine]
-        entries.append(
-            {
-                "asset_id": f"voice_{engine}_{lang}",
-                "kind": "voice_model",
-                "name": spec["model"],
-                "provider_or_author": spec["provider"],
-                "license": spec["license"],
-                "language": lang,
-                "usage_stage": "final",
-                "source_url": spec["repo_url"],
-                "attribution_required": False,
-                "verified_at": verified_at,
-            }
-        )
+        req_attr = spec.get("required_attribution")
+        entry: dict[str, Any] = {
+            "asset_id": f"voice_{engine}_{lang}",
+            "kind": "voice_model",
+            "name": spec["model"],
+            "provider_or_author": spec["provider"],
+            "license": spec["license"],
+            "language": lang,
+            "usage_stage": "final",
+            "source_url": spec["repo_url"],
+            "attribution_required": bool(req_attr),
+            "verified_at": verified_at,
+        }
+        if req_attr:
+            entry["attribution_text"] = req_attr
+        entries.append(entry)
 
     for align_spec in alignment_models:
         key = f"align:{align_spec['name']}"
@@ -478,22 +659,14 @@ def main(argv: list[str] | None = None) -> int:
         default="kaggle",
         choices=["kaggle", "colab_fallback", "local"],
     )
-    parser.add_argument("--align", action="store_true", help="Run word-level alignment (Maya Transcribe / faster-whisper).")
+    parser.add_argument("--align", action="store_true", help="Run word-level alignment (faster-whisper + Maya Transcribe text refinement).")
     parser.add_argument("--max-wall-clock-sec", type=int, default=1800, help="Internal wall-clock cutoff protecting GPU quota.")
     parser.add_argument("--dry-run", action="store_true", help="Validate job and print GPU shards without synthesizing.")
     parser.add_argument("--devices", type=int, default=None, help="Override detected device count (testing/sharding).")
     parser.add_argument("--mock-backend", action="store_true", help="Write minimal valid WAV fixtures instead of invoking CUDA models.")
     parser.add_argument("--simulate-cutoff-after", type=int, default=None, help="Simulate soft timeout after N items total.")
-    parser.add_argument(
-        "--secrets-file",
-        default=None,
-        help="Optional explicit path to hf_token.txt (checked before Kaggle mount layouts).",
-    )
-    parser.add_argument(
-        "--kaggle-input-root",
-        default=DEFAULT_KAGGLE_INPUT_ROOT,
-        help="Root directory for Kaggle dataset mounts (default: /kaggle/input).",
-    )
+    parser.add_argument("--secrets-file", default=None, help="Optional explicit path to hf_token.txt.")
+    parser.add_argument("--kaggle-input-root", default=DEFAULT_KAGGLE_INPUT_ROOT, help="Root directory for Kaggle dataset mounts.")
     args = parser.parse_args(argv)
 
     start_mono = time.monotonic()
@@ -534,7 +707,6 @@ def main(argv: list[str] | None = None) -> int:
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Distribute optional cutoff budget evenly across shards for deterministic testing.
     per_shard_limits: list[int | None] = [None] * len(shards)
     if args.simulate_cutoff_after is not None:
         budget = max(0, args.simulate_cutoff_after)

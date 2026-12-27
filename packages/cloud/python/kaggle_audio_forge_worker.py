@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Split-GPU On-Demand Audio Forge worker for Kaggle T4 x 2 / Colab.
 
-Generates permanent reusable commercial-safe audio assets:
-  - SFX (<= 30s, 48 kHz WAV): OpenMOSS-Team/MOSS-SoundEffect-v2.0 (Apache-2.0)
-  - BGM / Series Themes / Stings: ACE-Music/Ace-Step1.5 (MIT, < 4 GB VRAM)
+Generates permanent reusable commercial-safe audio assets (48 kHz WAV):
+  - SFX (<= 30s): OpenMOSS-Team/MOSS-SoundEffect-v2.0 (Apache-2.0) via Diffusers `DiffusionPipeline`
+  - BGM / Themes / Stings: ACE-Step/acestep-v15-xl-turbo-diffusers (MIT) via Diffusers `AceStepPipeline`
+    (num_inference_steps=8, shift=3.0, guidance_scale=1.0, enable_model_cpu_offload())
 
 Uses Python `spawn` multiprocessing (never `fork`), sets TORCHDYNAMO_DISABLE=1
-for T4 stability, resolves HF_TOKEN via the 3-step resolver (including 2026 &
-legacy Kaggle mount layouts) without ever printing secrets, enforces wall-clock
-cutoffs with partial `audio_forge_manifest.json` recovery, and validates all
-models against the commercial-safe allowlist.
+for T4 stability, resolves HF_TOKEN via the 3-step resolver without leaking secrets,
+enforces wall-clock cutoffs with partial `audio_forge_manifest.json` recovery, and
+auto-selects float16 on Tesla T4 (sm_<8.0) / bfloat16 on Ampere+.
 """
 
 from __future__ import annotations
@@ -40,11 +40,11 @@ APPROVED_AUDIO_FORGE_ENGINES: dict[str, dict[str, Any]] = {
     },
     "ace_step_1_5": {
         "kind": "bgm",
-        "model": "ACE-Step 1.5",
-        "provider": "ACE Music",
+        "model": "ACE-Step 1.5 XL Turbo",
+        "provider": "ACE-Step",
         "license": "MIT",
-        "repo_id": "ACE-Music/Ace-Step1.5",
-        "repo_url": "https://huggingface.co/ACE-Music/Ace-Step1.5",
+        "repo_id": "ACE-Step/acestep-v15-xl-turbo-diffusers",
+        "repo_url": "https://huggingface.co/ACE-Step/acestep-v15-xl-turbo-diffusers",
         "sample_rate": 48000,
         "max_duration_sec": 240.0,
     },
@@ -74,6 +74,16 @@ BANNED_TOKENS = (
 BANNED_PATTERNS = (re.compile(r"bria[a-z0-9]{0,6}rmbg"),)
 SAFE_SEGMENT_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 SAFE_WAV_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]*\.wav$")
+
+
+def select_torch_dtype(device: str) -> Any:
+    """Auto-select float16 on Tesla T4 (sm_<8.0), bfloat16 on Ampere+ (sm_>=8.0), float32 on CPU."""
+    import torch  # type: ignore
+
+    if not device.startswith("cuda") or not torch.cuda.is_available():
+        return torch.float32
+    major, _minor = torch.cuda.get_device_capability(0)
+    return torch.float16 if major < 8 else torch.bfloat16
 
 
 def _read_safe_secret_file(candidate: Path, base_root: Path | None = None) -> str | None:
@@ -266,6 +276,22 @@ def _write_mock_wav(path: Path, duration_sec: float = 0.2, sample_rate: int = 48
     path.write_bytes(header + bytes(samples))
 
 
+def _save_audio_output(audio: Any, wav_path: Path, sample_rate: int) -> None:
+    import numpy as np  # type: ignore
+    import soundfile as sf  # type: ignore
+
+    if hasattr(audio, "detach"):
+        arr = audio.detach().float().cpu().numpy()
+    else:
+        arr = np.asarray(audio, dtype=np.float32)
+    arr = np.squeeze(arr)
+    # Transpose (channels, samples) -> (samples, channels) for soundfile stereo WAV writing
+    if arr.ndim == 2 and arr.shape[0] <= 2 and arr.shape[1] > arr.shape[0]:
+        arr = arr.T
+    wav_path.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(str(wav_path), arr.astype(np.float32), sample_rate)
+
+
 def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
     device: str = payload["device"]
     tasks: list[dict[str, Any]] = payload["tasks"]
@@ -278,6 +304,8 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
     if not mock_backend and device.startswith("cuda:"):
         os.environ["CUDA_VISIBLE_DEVICES"] = device.split(":", 1)[1]
 
+    hf_token = os.environ.get("HF_TOKEN", "").strip() or None
+    pipe_cache: dict[str, Any] = {}
     completed: list[dict[str, Any]] = []
     remaining_task_ids: list[str] = []
     aborted_timeout = False
@@ -303,28 +331,62 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
             _write_mock_wav(wav_path, duration_sec=float(task["duration_sec"]), sample_rate=sample_rate, freq_hz=freq)
         elif engine == "moss_soundeffect_v2":
             os.environ["TORCHDYNAMO_DISABLE"] = "1"
-            import moss_soundeffect  # type: ignore  # pragma: no cover
+            import torch  # type: ignore  # pragma: no cover
+            from diffusers import DiffusionPipeline  # type: ignore  # pragma: no cover
 
-            moss_soundeffect.generate_to_wav(
+            cache_key = f"moss:{repo_id}"
+            if cache_key not in pipe_cache:
+                dtype = select_torch_dtype(device)
+                pipe = DiffusionPipeline.from_pretrained(
+                    repo_id,
+                    torch_dtype=dtype,
+                    trust_remote_code=True,
+                    token=hf_token,
+                )
+                if hasattr(pipe, "enable_model_cpu_offload") and device.startswith("cuda"):
+                    pipe.enable_model_cpu_offload()
+                elif device.startswith("cuda"):
+                    pipe = pipe.to("cuda")
+                pipe_cache[cache_key] = pipe
+            pipe = pipe_cache[cache_key]
+            seed = task.get("seed")
+            gen = torch.Generator(device="cpu").manual_seed(int(seed)) if seed is not None else None
+            out = pipe(
                 prompt=task["prompt"],
-                duration_sec=float(task["duration_sec"]),
-                sample_rate=sample_rate,
-                seed=task.get("seed"),
-                model_id=repo_id,
-                output_path=str(wav_path),
+                audio_length_in_s=float(task["duration_sec"]),
+                generator=gen,
             )
+            audio = out.audios[0] if hasattr(out, "audios") else out[0]
+            _save_audio_output(audio, wav_path, sample_rate=sample_rate)
         elif engine == "ace_step_1_5":
-            import acestep  # type: ignore  # pragma: no cover
+            import torch  # type: ignore  # pragma: no cover
+            from diffusers import AceStepPipeline  # type: ignore  # pragma: no cover
 
-            acestep.generate_to_wav(
+            cache_key = f"acestep:{repo_id}"
+            if cache_key not in pipe_cache:
+                dtype = select_torch_dtype(device)
+                pipe = AceStepPipeline.from_pretrained(
+                    repo_id,
+                    torch_dtype=dtype,
+                    token=hf_token,
+                )
+                if hasattr(pipe, "enable_model_cpu_offload") and device.startswith("cuda"):
+                    pipe.enable_model_cpu_offload()
+                pipe_cache[cache_key] = pipe
+            pipe = pipe_cache[cache_key]
+            seed = task.get("seed")
+            gen = torch.Generator(device="cpu").manual_seed(int(seed)) if seed is not None else None
+            out = pipe(
                 prompt=task["prompt"],
-                lyrics=task.get("lyrics"),
-                duration_sec=float(task["duration_sec"]),
-                sample_rate=sample_rate,
-                seed=task.get("seed"),
-                model_id=repo_id,
-                output_path=str(wav_path),
+                lyrics=task.get("lyrics") or "[inst]",
+                audio_duration=float(task["duration_sec"]),
+                num_inference_steps=8,
+                shift=3.0,
+                guidance_scale=1.0,
+                generator=gen,
             )
+            audio = out.audios[0] if hasattr(out, "audios") else out[0]
+            _save_audio_output(audio, wav_path, sample_rate=sample_rate)
 
         completed.append(
             {
@@ -382,7 +444,7 @@ def build_audio_forge_licenses(items: list[dict[str, Any]], tasks: list[dict[str
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Split-GPU Kaggle T4 x 2 / Colab Audio Forge worker (MOSS-SoundEffect-v2.0 + ACE-Step 1.5)."
+        description="Split-GPU Kaggle T4 x 2 / Colab Audio Forge worker (MOSS-SoundEffect-v2.0 + ACE-Step 1.5 XL Turbo)."
     )
     parser.add_argument("--job", required=True, help="Path to audio_forge_job.json")
     parser.add_argument("--output-dir", required=True, help="Directory for WAVs and audio_forge_manifest.json")
@@ -396,16 +458,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--devices", type=int, default=None)
     parser.add_argument("--mock-backend", action="store_true")
     parser.add_argument("--simulate-cutoff-after", type=int, default=None)
-    parser.add_argument(
-        "--secrets-file",
-        default=None,
-        help="Optional explicit path to hf_token.txt (checked before Kaggle mount layouts).",
-    )
-    parser.add_argument(
-        "--kaggle-input-root",
-        default=DEFAULT_KAGGLE_INPUT_ROOT,
-        help="Root directory for Kaggle dataset mounts (default: /kaggle/input).",
-    )
+    parser.add_argument("--secrets-file", default=None, help="Optional explicit path to hf_token.txt.")
+    parser.add_argument("--kaggle-input-root", default=DEFAULT_KAGGLE_INPUT_ROOT, help="Root directory for Kaggle dataset mounts.")
     args = parser.parse_args(argv)
 
     os.environ.setdefault("TORCHDYNAMO_DISABLE", "1")

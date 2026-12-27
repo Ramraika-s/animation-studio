@@ -30,9 +30,37 @@ export const DEFAULT_CHARACTER_EXPRESSION_SLOTS = [
 export const DEFAULT_LOCATION_VARIANT_SLOTS = ["day", "night", "rain"] as const;
 
 export const APPROVED_FORGE_MASTER_MODEL = "FLUX.2 Klein 4B" as const;
-export const APPROVED_FORGE_EDIT_MODEL = "Qwen-Image-Edit" as const;
 export const APPROVED_FORGE_MASTER_REPO_ID = "black-forest-labs/FLUX.2-klein-4B" as const;
-export const APPROVED_FORGE_EDIT_REPO_ID = "Qwen/Qwen-Image-Edit" as const;
+
+export const APPROVED_FORGE_EDIT_MODEL = "Qwen-Image-Edit-2511-GGUF" as const;
+export const APPROVED_FORGE_EDIT_REPO_ID = "unsloth/Qwen-Image-Edit-2511-GGUF" as const;
+export const APPROVED_FORGE_EDIT_GGUF_FILENAME = "qwen-image-edit-2511-Q4_K_M.gguf" as const;
+export const APPROVED_FORGE_EDIT_BASE_PIPELINE_REPO_ID = "Qwen/Qwen-Image-Edit-2511" as const;
+export const APPROVED_FORGE_LIGHTNING_REPO_ID = "lightx2v/Qwen-Image-Edit-2511-Lightning" as const;
+export const APPROVED_FORGE_LIGHTNING_4STEP_FILENAME =
+  "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors" as const;
+export const APPROVED_FORGE_LIGHTNING_8STEP_FILENAME =
+  "Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors" as const;
+
+export const ForgeQualityTierSchema = z.enum(["standard", "high", "ultra_detail"]);
+export type ForgeQualityTier = z.infer<typeof ForgeQualityTierSchema>;
+
+export const UltraDetailTriggerSchema = z.enum([
+  "micro_detail_refraction",
+  "hero_closeup_or_thumbnail",
+  "checkpoint2_regen_escalation",
+  "user_explicit_override",
+]);
+export type UltraDetailTrigger = z.infer<typeof UltraDetailTriggerSchema>;
+
+export const ULTRA_DETAIL_MIN_STEPS = 28;
+export const ULTRA_DETAIL_DEFAULT_STEPS = 32;
+export const ULTRA_DETAIL_MAX_STEPS = 40;
+export const ULTRA_DETAIL_BATCH_CAP_RATIO = 0.25;
+
+export function maxUltraDetailSlotsForBatch(slotCount: number): number {
+  return Math.max(1, Math.ceil(slotCount * ULTRA_DETAIL_BATCH_CAP_RATIO));
+}
 
 export const SlotStatusSchema = z.enum(["pending", "approved", "needs_regen"]);
 export type SlotStatus = z.infer<typeof SlotStatusSchema>;
@@ -50,6 +78,10 @@ export const ForgeSlotSchema = z.strictObject({
   status: SlotStatusSchema,
   prompt_hint: z.string().min(1),
   prompt_adjustment: z.string().optional(),
+  preserve_invariants: z.string().min(1).optional(),
+  quality_tier: ForgeQualityTierSchema.default("standard"),
+  detail_trigger: UltraDetailTriggerSchema.optional(),
+  detail_reason: z.string().min(1).optional(),
   image_path: z.string().min(1).nullable().default(null),
   seed: z.number().int().nonnegative().nullable().default(null),
   revision: z.number().int().nonnegative().default(0),
@@ -112,38 +144,114 @@ export type LocationBible = z.infer<typeof LocationBibleSchema>;
 
 export type ForgeBible = CharacterBible | LocationBible;
 
-export const ForgeTargetSlotSchema = z.strictObject({
-  slot_number: z.number().int().positive(),
-  slot_name: z.string().min(1),
-  prompt_hint: z.string().min(1),
-  prompt_adjustment: z.string().optional(),
-  seed: z.number().int().nonnegative().optional(),
-});
+export const ForgeTargetSlotSchema = z
+  .strictObject({
+    slot_number: z.number().int().positive(),
+    slot_name: z.string().min(1),
+    prompt_hint: z.string().min(1),
+    prompt_adjustment: z.string().optional(),
+    preserve_invariants: z
+      .string()
+      .trim()
+      .min(1, "preserve_invariants is mandatory for every edit slot to prevent drift"),
+    quality_tier: ForgeQualityTierSchema.default("standard"),
+    detail_trigger: UltraDetailTriggerSchema.optional(),
+    detail_reason: z.string().trim().min(1).optional(),
+    num_inference_steps: z.number().int().min(4).max(ULTRA_DETAIL_MAX_STEPS).optional(),
+    seed: z.number().int().nonnegative().optional(),
+  })
+  .superRefine((slot, ctx) => {
+    if (slot.quality_tier === "ultra_detail") {
+      if (!slot.detail_trigger) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["detail_trigger"],
+          message:
+            'ultra_detail requires an explicit detail_trigger ("micro_detail_refraction" | "hero_closeup_or_thumbnail" | "checkpoint2_regen_escalation" | "user_explicit_override")',
+        });
+      }
+      if (!slot.detail_reason) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["detail_reason"],
+          message: "ultra_detail requires a non-empty detail_reason",
+        });
+      }
+      if (
+        slot.num_inference_steps !== undefined &&
+        (slot.num_inference_steps < ULTRA_DETAIL_MIN_STEPS ||
+          slot.num_inference_steps > ULTRA_DETAIL_MAX_STEPS)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["num_inference_steps"],
+          message: `ultra_detail num_inference_steps must be between ${ULTRA_DETAIL_MIN_STEPS} and ${ULTRA_DETAIL_MAX_STEPS}`,
+        });
+      }
+    }
+  });
 export type ForgeTargetSlot = z.infer<typeof ForgeTargetSlotSchema>;
 
-export const ForgeJobSchema = z.strictObject({
-  schema_version: z.literal("1.0.0"),
-  job_id: z.string().min(1),
-  entity_kind: z.enum(["character", "location"]),
-  entity_id: z.string().min(1),
-  series_id: z.string().min(1),
-  style_prompt: z
-    .string()
-    .min(1)
-    .refine((s) => !isBannedModelName(s), "style_prompt references a banned model"),
-  master_model: z.literal(APPROVED_FORGE_MASTER_MODEL),
-  master_repo_id: z.literal(APPROVED_FORGE_MASTER_REPO_ID).default(APPROVED_FORGE_MASTER_REPO_ID),
-  edit_model: z.literal(APPROVED_FORGE_EDIT_MODEL),
-  edit_repo_id: z.literal(APPROVED_FORGE_EDIT_REPO_ID).default(APPROVED_FORGE_EDIT_REPO_ID),
-  rembg_model: ApprovedRembgModelSchema.default(DEFAULT_REMBG_MODEL),
-  master_seed: z.number().int().nonnegative(),
-  master_image_path: z.string().min(1).nullable().default(null),
-  canvas_width: z.number().int().positive(),
-  canvas_height: z.number().int().positive(),
-  is_surgical_regen: z.boolean().default(false),
-  created_at: z.iso.datetime(),
-  target_slots: z.array(ForgeTargetSlotSchema).min(1),
-});
+export const ForgeJobSchema = z
+  .strictObject({
+    schema_version: z.literal("1.0.0"),
+    job_id: z.string().min(1),
+    entity_kind: z.enum(["character", "location"]),
+    entity_id: z.string().min(1),
+    series_id: z.string().min(1),
+    style_prompt: z
+      .string()
+      .min(1)
+      .refine((s) => !isBannedModelName(s), "style_prompt references a banned model"),
+    master_model: z.literal(APPROVED_FORGE_MASTER_MODEL),
+    master_repo_id: z.literal(APPROVED_FORGE_MASTER_REPO_ID).default(APPROVED_FORGE_MASTER_REPO_ID),
+    edit_model: z
+      .enum([APPROVED_FORGE_EDIT_MODEL, APPROVED_FORGE_MASTER_MODEL])
+      .default(APPROVED_FORGE_EDIT_MODEL),
+    edit_repo_id: z
+      .enum([APPROVED_FORGE_EDIT_REPO_ID, APPROVED_FORGE_MASTER_REPO_ID])
+      .default(APPROVED_FORGE_EDIT_REPO_ID),
+    edit_gguf_filename: z.string().min(1).default(APPROVED_FORGE_EDIT_GGUF_FILENAME),
+    edit_base_pipeline_repo_id: z
+      .string()
+      .min(1)
+      .default(APPROVED_FORGE_EDIT_BASE_PIPELINE_REPO_ID),
+    lightning_repo_id: z.string().min(1).default(APPROVED_FORGE_LIGHTNING_REPO_ID),
+    rembg_model: ApprovedRembgModelSchema.default(DEFAULT_REMBG_MODEL),
+    master_seed: z.number().int().nonnegative(),
+    master_image_path: z.string().min(1).nullable().default(null),
+    canvas_width: z.number().int().positive(),
+    canvas_height: z.number().int().positive(),
+    is_surgical_regen: z.boolean().default(false),
+    allow_ultra_detail_cap_override: z.boolean().default(false),
+    created_at: z.iso.datetime(),
+    target_slots: z.array(ForgeTargetSlotSchema).min(1),
+  })
+  .superRefine((job, ctx) => {
+    const expectedEditRepo =
+      job.edit_model === APPROVED_FORGE_MASTER_MODEL
+        ? APPROVED_FORGE_MASTER_REPO_ID
+        : APPROVED_FORGE_EDIT_REPO_ID;
+    if (job.edit_repo_id !== expectedEditRepo) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["edit_repo_id"],
+        message: `edit_repo_id "${job.edit_repo_id}" does not match edit_model "${job.edit_model}" (expected "${expectedEditRepo}")`,
+      });
+    }
+
+    if (!job.is_surgical_regen && !job.allow_ultra_detail_cap_override) {
+      const ultraCount = job.target_slots.filter((s) => s.quality_tier === "ultra_detail").length;
+      const cap = maxUltraDetailSlotsForBatch(job.target_slots.length);
+      if (ultraCount > cap) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["target_slots"],
+          message: `Anti-hallucination ultra_detail cap exceeded: ${ultraCount}/${job.target_slots.length} slots marked ultra_detail (max ${cap} = 25% rounded up, min 1). Set allow_ultra_detail_cap_override: true only with explicit user approval.`,
+        });
+      }
+    }
+  });
 export type ForgeJob = z.infer<typeof ForgeJobSchema>;
 
 export const ForgeOutputItemSchema = z.strictObject({
@@ -152,6 +260,7 @@ export const ForgeOutputItemSchema = z.strictObject({
   image_relative_path: z.string().min(1),
   seed: z.number().int().nonnegative(),
   model_used: z.string().min(1).refine((m) => !isBannedModelName(m), "Banned model in forge output"),
+  quality_tier: ForgeQualityTierSchema.default("standard"),
   background_removed: z.boolean().default(false),
   gpu_device: z.string().optional(),
 });

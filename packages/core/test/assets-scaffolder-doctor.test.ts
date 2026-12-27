@@ -18,7 +18,9 @@ import {
   detectHfToken,
   loadStudioConfig,
   loadStudioEnv,
+  resolveLlamaServerBinary,
   resolveRhubarbBinary,
+  resolveUvBinary,
   runStudioDoctor,
   scaffoldNewCategory,
   syncAssetsIndex,
@@ -516,7 +518,7 @@ describe("loadStudioEnv, repo-local .tools/ Rhubarb & Kaggle KGAT token support"
     }
   });
 
-  it("gitignores .tools/ and .env while keeping .env.example tracked", () => {
+  it("gitignores .tools/, .env, llama.cpp/, and .models/ while keeping .env.example tracked", () => {
     const ignoredTools = execFileSync(
       "git",
       ["check-ignore", "-q", ".tools/rhubarb/rhubarb"],
@@ -524,6 +526,64 @@ describe("loadStudioEnv, repo-local .tools/ Rhubarb & Kaggle KGAT token support"
     );
     assert.ok(ignoredTools !== null);
     execFileSync("git", ["check-ignore", "-q", ".env"], { cwd: REPO_ROOT });
+    const llamaIgnored = execFileSync(
+      "git",
+      ["check-ignore", "-v", "llama.cpp/build/bin/llama-server"],
+      { cwd: REPO_ROOT, encoding: "utf8" },
+    );
+    assert.match(llamaIgnored, /llama\.cpp\//);
+    const modelsIgnored = execFileSync(
+      "git",
+      ["check-ignore", "-v", ".models/orpheus-3b-0.1-ft-Q8_0.gguf"],
+      { cwd: REPO_ROOT, encoding: "utf8" },
+    );
+    assert.match(modelsIgnored, /\.models\//);
     assert.throws(() => execFileSync("git", ["check-ignore", "-q", ".env.example"], { cwd: REPO_ROOT }));
+  });
+
+  it("resolves real compiled llama.cpp binary and checks resolveUvBinary precedence", () => {
+    const llama = resolveLlamaServerBinary(REPO_ROOT);
+    assert.equal(llama.exists, true, "expected repo-local llama.cpp/build/bin/llama-server");
+    assert.equal(llama.source, "repo_build");
+    assert.match(llama.bin, /llama\.cpp\/build\/bin\/llama-server$/);
+
+    const tmp = mkdtempSync(join(tmpdir(), "studio-uv-res-"));
+    try {
+      const fakeUv = join(tmp, "uv");
+      writeFileSync(fakeUv, "#!/usr/bin/env sh\necho 'uv 0.9.9'\n", "utf8");
+      chmodSync(fakeUv, 0o755);
+
+      const fromOpt = resolveUvBinary({ uvPath: fakeUv, env: {} });
+      assert.equal(fromOpt.source, "option");
+      assert.equal(fromOpt.exists, true);
+
+      const fromEnv = resolveUvBinary({ env: { UV_PATH: fakeUv } });
+      assert.equal(fromEnv.source, "env");
+      assert.equal(fromEnv.exists, true);
+
+      const fromPath = resolveUvBinary({ env: { PATH: tmp }, homeDir: join(tmp, "empty_home") });
+      assert.equal(fromPath.source, "path");
+      assert.equal(fromPath.exists, true);
+      assert.equal(fromPath.bin, fakeUv);
+
+      const missing = resolveUvBinary({ env: { PATH: "" }, homeDir: join(tmp, "empty_home") });
+      assert.equal(missing.exists, false);
+
+      // Doctor reports PASS for tools.llama_cpp on real repo and PASS/WARN for tools.uv
+      const realDoctor = runStudioDoctor({ workspaceRoot: REPO_ROOT });
+      assert.equal(realDoctor.checks.find((c) => c.id === "tools.llama_cpp")?.status, "PASS");
+      assert.ok(["PASS", "WARN"].includes(realDoctor.checks.find((c) => c.id === "tools.uv")?.status ?? ""));
+
+      // Doctor reports PASS for tools.uv when fakeUv is on PATH
+      const fx = createDoctorFixtureWorkspace();
+      try {
+        const uvDoctor = runStudioDoctor({ workspaceRoot: fx, env: { PATH: `${tmp}:${process.env.PATH ?? ""}` } });
+        assert.equal(uvDoctor.checks.find((c) => c.id === "tools.uv")?.status, "PASS");
+      } finally {
+        rmSync(fx, { recursive: true, force: true });
+      }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

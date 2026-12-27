@@ -8,6 +8,7 @@ import {
   seededRandom,
   type RhubarbMouthShape,
 } from "../engine/motion.js";
+import { getGenreTypography } from "../overlays/fonts.js";
 import type { ShotCharacter } from "../scene/schema.js";
 import type { StylePackDefinition, StylePackRendererProps } from "./registry.js";
 
@@ -186,6 +187,7 @@ export function ComicPuppetSvg(props: {
 
 function renderRgBucketShot(props: StylePackRendererProps): ReactNode {
   const { scene, shot, frame, localFrame, timeMs, layout, brand, lipsyncByCharacter } = props;
+  const typo = getGenreTypography("rg_bucket_comic", scene.language);
   const isWhipPan = shot.camera.transition === "whip_pan" && localFrame < 6;
   const whipOffset = isWhipPan ? (6 - localFrame) * 45 : 0;
 
@@ -281,8 +283,8 @@ function renderRgBucketShot(props: StylePackRendererProps): ReactNode {
             backgroundColor: brand.secondary,
             border: `4px solid ${brand.primary}`,
             color: brand.text,
-            fontFamily: brand.font_family,
-            fontWeight: 900,
+            fontFamily: typo.displayStack,
+            fontWeight: 400,
             fontSize: 38,
             zIndex: 10,
           }}

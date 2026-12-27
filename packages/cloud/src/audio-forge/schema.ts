@@ -9,8 +9,9 @@ export const APPROVED_SFX_MAX_DURATION_SEC = 30;
 export const APPROVED_SFX_SAMPLE_RATE = 48000;
 
 export const APPROVED_BGM_ENGINE = "ace_step_1_5" as const;
-export const APPROVED_BGM_REPO_ID = "ACE-Music/Ace-Step1.5" as const;
-export const APPROVED_BGM_REPO_URL = "https://huggingface.co/ACE-Music/Ace-Step1.5" as const;
+export const APPROVED_BGM_REPO_ID = "ACE-Step/acestep-v15-xl-turbo-diffusers" as const;
+export const APPROVED_BGM_REPO_URL =
+  "https://huggingface.co/ACE-Step/acestep-v15-xl-turbo-diffusers" as const;
 
 export const AudioForgeEngineSchema = z.enum([APPROVED_SFX_ENGINE, APPROVED_BGM_ENGINE]);
 export type AudioForgeEngine = z.infer<typeof AudioForgeEngineSchema>;

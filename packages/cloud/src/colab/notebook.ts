@@ -77,18 +77,24 @@ function makeHfTokenSetupCell() {
       `    os.environ["HUGGING_FACE_HUB_TOKEN"] = _hf_token\n` +
       `    print("HF_TOKEN configured in environment (redacted).")\n` +
       `else:\n` +
-      `    print("No HF_TOKEN set (OK for ungated models; required for Orpheus 3B / IndicF5 / Indic Parler-TTS).")\n` +
+      `    print("No HF_TOKEN set (OK for ungated models; required for Orpheus 3B / Indic-Speak).")\n` +
       `del _hf_token`,
   );
 }
 
 function serializeNotebookSafely(notebook: NbformatV4): string {
   const serialized = `${JSON.stringify(notebook, null, 2)}\n`;
-  const envToken = process.env.HF_TOKEN?.trim() || process.env.HUGGING_FACE_HUB_TOKEN?.trim() || "";
-  if (envToken && serialized.includes(envToken)) {
-    throw new Error(
-      "Refusing to write Colab notebook: detected raw HF_TOKEN inside generated .ipynb content.",
-    );
+  const candidateSecrets = [
+    process.env.HF_TOKEN?.trim() || "",
+    process.env.HUGGING_FACE_HUB_TOKEN?.trim() || "",
+    process.env.KAGGLE_API_TOKEN?.trim() || "",
+  ].filter(Boolean);
+  for (const secret of candidateSecrets) {
+    if (serialized.includes(secret)) {
+      throw new Error(
+        "Refusing to write Colab notebook: detected raw secret token inside generated .ipynb content.",
+      );
+    }
   }
   return serialized;
 }
@@ -147,7 +153,7 @@ export function generateColabTtsNotebook(
     ),
     makeCodeCell(
       `# 2. Install commercial-safe runtime dependencies\n` +
-        `!pip install -q torch torchaudio soundfile faster-whisper`,
+        `!pip install -q torch torchaudio transformers accelerate soundfile snac faster-whisper maya3 chatterbox-tts huggingface_hub`,
     ),
     makeHfTokenSetupCell(),
     makeCodeCell(
@@ -217,7 +223,7 @@ export function generateColabForgeNotebook(
     ),
     makeCodeCell(
       `# 2. Install commercial-safe Forge dependencies\n` +
-        `!pip install -q torch diffusers transformers accelerate pillow rembg`,
+        `!pip install -q torch diffusers transformers accelerate gguf peft pillow rembg huggingface_hub safetensors`,
     ),
     makeHfTokenSetupCell(),
     makeCodeCell(
@@ -268,7 +274,7 @@ export function generateColabAudioForgeNotebook(
       `# Animation Studio — Colab Audio Forge Fallback (\`${job.job_id}\`)\n\n` +
         `Generates **${job.tasks.length}** reusable commercial-safe audio asset(s) using ` +
         `\`OpenMOSS-Team/MOSS-SoundEffect-v2.0\` (Apache-2.0, SFX) and/or ` +
-        `\`ACE-Music/Ace-Step1.5\` (MIT, BGM).\n\n` +
+        `\`ACE-Step/acestep-v15-xl-turbo-diffusers\` (MIT, BGM).\n\n` +
         `Click **Runtime → Change runtime type → T4 GPU**, then **Runtime → Run all**.`,
     ),
     makeCodeCell(
@@ -276,7 +282,7 @@ export function generateColabAudioForgeNotebook(
     ),
     makeCodeCell(
       `# 2. Install commercial-safe Audio Forge dependencies\n` +
-        `!pip install -q torch torchaudio soundfile transformers accelerate`,
+        `!pip install -q torch torchaudio diffusers transformers accelerate soundfile huggingface_hub`,
     ),
     makeHfTokenSetupCell(),
     makeCodeCell(

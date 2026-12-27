@@ -1,15 +1,17 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import type { BrandProfile } from "@animation-studio/core";
+import type { BrandProfile, EpisodeLicenseManifest } from "@animation-studio/core";
 import { z } from "zod";
 import { getEpisodeDurationMs, type EpisodeScene } from "../scene/schema.js";
+
+export const INDIC_SPEAK_ATTRIBUTION = "Built with Indic-Speak from Bodhan AI / AI4Bharat." as const;
 
 export const YouTubeMetadataSchema = z.strictObject({
   schema_version: z.literal("1.0.0"),
   episode_id: z.string().min(1),
   category: z.string().min(1),
   language: z.enum(["en", "hi", "hinglish"]),
-  channel_name: z.string().min(1),
+  channel_name: z.string(),
   duration_ms: z.number().nonnegative(),
   title_candidates: z.array(z.string().min(1)).length(3),
   description: z.string().min(1),
@@ -51,9 +53,48 @@ export function formatYouTubeTimestamp(ms: number): string {
   return `${pad2(minutes)}:${pad2(seconds)}`;
 }
 
+export function licenseManifestUsesIndicSpeak(
+  manifest: Pick<EpisodeLicenseManifest, "entries"> | null | undefined,
+): boolean {
+  if (!manifest?.entries) return false;
+  return manifest.entries.some(
+    (entry) =>
+      entry.license === "Indic-Open-Model-1.0" ||
+      /indic[\s_-]?speak/i.test(entry.name) ||
+      /bodhan-ai\/indic-speak/i.test(entry.source_url ?? ""),
+  );
+}
+
+function loadLicensesIfAvailable(options: {
+  licenses?: Pick<EpisodeLicenseManifest, "entries"> | null;
+  licensesPath?: string;
+  sceneDir?: string;
+  sceneLicensesPath?: string;
+}): Pick<EpisodeLicenseManifest, "entries"> | null {
+  if (options.licenses !== undefined) {
+    return options.licenses;
+  }
+  const candidate =
+    options.licensesPath ??
+    (options.sceneDir && options.sceneLicensesPath
+      ? resolve(options.sceneDir, options.sceneLicensesPath)
+      : undefined);
+  if (!candidate || !existsSync(candidate)) {
+    return null;
+  }
+  try {
+    return JSON.parse(readFileSync(candidate, "utf8")) as Pick<EpisodeLicenseManifest, "entries">;
+  } catch {
+    return null;
+  }
+}
+
 export function generateYouTubeMetadata(options: {
   scene: EpisodeScene;
   brandProfile: BrandProfile;
+  licenses?: Pick<EpisodeLicenseManifest, "entries"> | null;
+  licensesPath?: string;
+  sceneDir?: string;
   outputPath?: string;
 }): YouTubeMetadata {
   const { scene, brandProfile } = options;
@@ -80,22 +121,41 @@ export function generateYouTubeMetadata(options: {
     title: ch.title,
   }));
 
+  const cleanChannel = brandProfile.channel_name.trim();
+  const isPlaceholderChannel = /^placeholder[_\s-]?/i.test(cleanChannel);
+  const displayChannel = cleanChannel && !isPlaceholderChannel ? cleanChannel : "";
+
   const chapterLines = chapters.map((c) => `${c.timestamp} ${c.title}`).join("\n");
   const titleCandidates = [
     scene.title,
-    `${scene.title} | ${brandProfile.channel_name}`,
+    displayChannel ? `${scene.title} | ${displayChannel}` : `${scene.title} (${scene.category})`,
     `You Won't Believe This: ${scene.title}`,
   ];
-  const description = [
+
+  const descriptionLines = [
     scene.title,
     "",
-    `Produced by ${brandProfile.channel_name} (${scene.category} / ${scene.language}).`,
+    displayChannel
+      ? `Produced by ${displayChannel} (${scene.category} / ${scene.language}).`
+      : `Original animated episode (${scene.category} / ${scene.language}).`,
     "",
     "Chapters:",
     chapterLines,
     "",
     "Commercial-safe original animation. See licenses.json for full asset attribution.",
-  ].join("\n");
+  ];
+
+  const licenses = loadLicensesIfAvailable({
+    ...(options.licenses !== undefined ? { licenses: options.licenses } : {}),
+    ...(options.licensesPath ? { licensesPath: options.licensesPath } : {}),
+    ...(options.sceneDir ? { sceneDir: options.sceneDir } : {}),
+    ...(scene.licenses_path ? { sceneLicensesPath: scene.licenses_path } : {}),
+  });
+  if (licenseManifestUsesIndicSpeak(licenses)) {
+    descriptionLines.push("", INDIC_SPEAK_ATTRIBUTION);
+  }
+
+  const description = descriptionLines.join("\n");
 
   const shorts = scene.shorts_clips.map((clip) => ({
     short_id: clip.short_id,
@@ -111,7 +171,7 @@ export function generateYouTubeMetadata(options: {
     episode_id: scene.episode_id,
     category: scene.category,
     language: scene.language,
-    channel_name: brandProfile.channel_name,
+    channel_name: displayChannel,
     duration_ms: durationMs,
     title_candidates: titleCandidates,
     description,

@@ -1,11 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { accessSync, constants as fsConstants, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import {
   detectHfToken,
   detectKaggleCredentials,
   loadStudioEnv,
+  resolveLlamaServerBinary,
   resolveRhubarbBinary,
+  resolveUvBinary,
 } from "../config/env.js";
 import { findWorkspaceRoot, formatZodIssues } from "../config/loader.js";
 import {
@@ -64,12 +66,13 @@ const EXPECTED_REMOTION_VERSION = "4.0.551";
 function runCmd(
   bin: string,
   args: string[],
-  options: { cwd?: string; timeoutMs?: number } = {},
+  options: { cwd?: string; timeoutMs?: number; env?: NodeJS.ProcessEnv } = {},
 ): { ok: boolean; stdout: string; stderr: string } {
   try {
     const stdout = execFileSync(bin, args, {
       cwd: options.cwd,
       timeout: options.timeoutMs ?? 8000,
+      env: options.env,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -379,6 +382,79 @@ function checkLipSyncAndCloud(
     });
   }
 
+  const resolvedLlama = resolveLlamaServerBinary({ workspaceRoot: root, env });
+  if (!resolvedLlama.exists) {
+    checks.push({
+      id: "tools.llama_cpp",
+      section: "Lip-Sync & Cloud",
+      status: "WARN",
+      summary: `llama-server binary not found (checked LLAMA_SERVER_PATH, llama.cpp/build/bin, llama.cpp/, PATH)`,
+      hint: "Build llama.cpp (e.g., cmake -B llama.cpp/build -S llama.cpp && cmake --build llama.cpp/build) or set LLAMA_SERVER_PATH in .env.",
+    });
+  } else {
+    let llamaExec = true;
+    try {
+      accessSync(resolvedLlama.bin, fsConstants.X_OK);
+    } catch {
+      llamaExec = false;
+    }
+    if (!llamaExec) {
+      checks.push({
+        id: "tools.llama_cpp",
+        section: "Lip-Sync & Cloud",
+        status: "WARN",
+        summary: `llama-server binary is not executable (${resolvedLlama.bin})`,
+        hint: `Make it executable: chmod +x ${resolvedLlama.bin}`,
+      });
+    } else {
+      const binDir = dirname(resolve(resolvedLlama.bin));
+      const existingLd = env.LD_LIBRARY_PATH ?? "";
+      const llamaEnv: NodeJS.ProcessEnv = {
+        ...env,
+        LD_LIBRARY_PATH: existingLd ? `${binDir}${delimiter}${existingLd}` : binDir,
+      };
+      const llamaRes = runCmd(resolvedLlama.bin, ["--version"], { env: llamaEnv });
+      const versionLine = (llamaRes.stdout || llamaRes.stderr).split("\n")[0]?.trim() ?? "";
+      checks.push({
+        id: "tools.llama_cpp",
+        section: "Lip-Sync & Cloud",
+        status: llamaRes.ok ? "PASS" : "WARN",
+        summary: llamaRes.ok
+          ? `llama.cpp llama-server available (${versionLine || "ok"} at ${resolvedLlama.bin})`
+          : `llama-server found (${resolvedLlama.bin}) but failed --version: ${versionLine || "unknown error"}`,
+        ...(!llamaRes.ok
+          ? {
+              hint: `Ensure shared libraries (libllama*.so, libggml*.so) exist next to ${resolvedLlama.bin} or rebuild llama.cpp.`,
+            }
+          : {}),
+      });
+    }
+  }
+
+  const resolvedUv = resolveUvBinary({ env, homeDir });
+  if (!resolvedUv.exists) {
+    checks.push({
+      id: "tools.uv",
+      section: "Lip-Sync & Cloud",
+      status: "WARN",
+      summary: "uv package manager not found (needed for lazy on-demand Python 3.12 local TTS .venv)",
+      hint: "Install uv: curl -LsSf https://astral.sh/uv/install.sh | sh",
+    });
+  } else {
+    const uvRes = runCmd(resolvedUv.bin, ["--version"], { env });
+    checks.push({
+      id: "tools.uv",
+      section: "Lip-Sync & Cloud",
+      status: uvRes.ok ? "PASS" : "WARN",
+      summary: uvRes.ok
+        ? `uv available (${uvRes.stdout.split("\n")[0]} at ${resolvedUv.bin})`
+        : `uv found (${resolvedUv.bin}) but failed --version`,
+      ...(!uvRes.ok
+        ? { hint: "Reinstall uv: curl -LsSf https://astral.sh/uv/install.sh | sh" }
+        : {}),
+    });
+  }
+
   const kaggleRes = runCmd("kaggle", ["--version"]);
   const creds = detectKaggleCredentials({ env, homeDir });
 
@@ -427,7 +503,7 @@ function checkLipSyncAndCloud(
       id: "env.hf_token",
       section: "Lip-Sync & Cloud",
       status: "PASS",
-      summary: "Hugging Face token configured (hf_***) for gated models (Orpheus 3B, IndicF5, Indic Parler-TTS)",
+      summary: "Hugging Face token configured (hf_***) for gated models (Orpheus 3B, Indic-Speak)",
     });
   } else if (hf.present) {
     checks.push({
@@ -442,7 +518,7 @@ function checkLipSyncAndCloud(
       id: "env.hf_token",
       section: "Lip-Sync & Cloud",
       status: "WARN",
-      summary: "HF_TOKEN not configured (optional for ungated models; required for gated Orpheus 3B / IndicF5 / Indic Parler-TTS)",
+      summary: "HF_TOKEN not configured (optional for ungated models; required for gated Orpheus 3B / Indic-Speak)",
       hint: "Create a free Read-only token at https://huggingface.co/settings/tokens, set HF_TOKEN=hf_... in root .env, and accept gated repo license on canopylabs/orpheus-3b-0.1-ft.",
     });
   }

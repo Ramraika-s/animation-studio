@@ -121,7 +121,7 @@ export const TtsOutputItemSchema = z.strictObject({
   language: LanguageCodeSchema,
   text: z.string(),
   speed: z.number().positive(),
-  license: z.enum(["Apache-2.0", "MIT", "Original-Work"]),
+  license: z.enum(["Apache-2.0", "MIT", "Original-Work", "Indic-Open-Model-1.0"]),
   wav_relative_path: z.string().min(1),
   alignment_relative_path: z.string().min(1).optional(),
   gpu_device: z.string().min(1).optional(),

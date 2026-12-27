@@ -2,13 +2,19 @@
 """Split-GPU Dark Romance Character & Location Forge worker for Kaggle T4 x 2 / Colab.
 
 Uses ONLY commercial-safe Apache-2.0 / MIT models:
-  - FLUX.2 Klein 4B (Apache-2.0) for master portrait / master location generation
-  - Qwen-Image-Edit (Apache-2.0) for consistent expression or day/night/rain edits
-  - rembg (MIT) for character background removal and canvas normalization
+  - Master generator: black-forest-labs/FLUX.2-klein-4B (`Flux2KleinPipeline`, 4 steps, guidance_scale=1.0)
+  - Default unified edit engine: unsloth/Qwen-Image-Edit-2511-GGUF (`qwen-image-edit-2511-Q4_K_M.gguf`)
+    loaded via `QwenImageTransformer2DModel.from_single_file` + `GGUFQuantizationConfig` +
+    `QwenImageEditPlusPipeline`, paired with `lightx2v/Qwen-Image-Edit-2511-Lightning`:
+      * standard (4-step Lightning LoRA, true_cfg_scale=1.0)
+      * high     (8-step Lightning LoRA, true_cfg_scale=1.0)
+      * ultra_detail (NO LoRA, 28-40 steps default 32, true_cfg_scale=4.0)
+  - Optional fast painterly edit override: FLUX.2 Klein 4B
+  - Cutouts: rembg (MIT) with commercial-safe ONNX weights
 
-Strictly uses Python `spawn` multiprocessing (never `fork`) for CUDA safety on Linux.
-Explicitly rejects FLUX.2 Klein 9B and all banned non-commercial models.
-Supports surgical `target_slots` regeneration leaving approved slots untouched.
+Kaggle 30 GB Host RAM OOM Guard:
+  When editing with Qwen-Image-Edit-2511-GGUF, forces single-process execution on
+  `cuda:0` to avoid duplicating the 12.8 GB transformer + text encoder in 30 GB RAM.
 """
 
 from __future__ import annotations
@@ -16,6 +22,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
+import math
 import multiprocessing as mp
 import os
 from pathlib import Path
@@ -29,13 +36,31 @@ import zlib
 APPROVED_MASTER_MODEL = "FLUX.2 Klein 4B"
 APPROVED_MASTER_REPO_ID = "black-forest-labs/FLUX.2-klein-4B"
 APPROVED_MASTER_REPO_URL = "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B"
-APPROVED_EDIT_MODEL = "Qwen-Image-Edit"
-APPROVED_EDIT_REPO_ID = "Qwen/Qwen-Image-Edit"
-APPROVED_EDIT_REPO_URL = "https://huggingface.co/Qwen/Qwen-Image-Edit"
+
+APPROVED_EDIT_MODEL = "Qwen-Image-Edit-2511-GGUF"
+APPROVED_EDIT_REPO_ID = "unsloth/Qwen-Image-Edit-2511-GGUF"
+APPROVED_EDIT_REPO_URL = "https://huggingface.co/unsloth/Qwen-Image-Edit-2511-GGUF"
+DEFAULT_EDIT_GGUF_FILENAME = "qwen-image-edit-2511-Q4_K_M.gguf"
+DEFAULT_EDIT_BASE_PIPELINE_REPO_ID = "Qwen/Qwen-Image-Edit-2511"
+
+APPROVED_LIGHTNING_REPO_ID = "lightx2v/Qwen-Image-Edit-2511-Lightning"
+APPROVED_LIGHTNING_REPO_URL = "https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning"
+LIGHTNING_4STEP_FILENAME = "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"
+LIGHTNING_8STEP_FILENAME = "Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors"
+
 APPROVED_REMBG_MODEL = "rembg"
 APPROVED_REMBG_REPO_URL = "https://github.com/danielgatis/rembg"
 DEFAULT_REMBG_WEIGHTS = "birefnet-general"
 ALLOWED_REMBG_WEIGHTS = ("birefnet-general", "u2net", "isnet-general-use")
+
+VALID_QUALITY_TIERS = ("standard", "high", "ultra_detail")
+VALID_ULTRA_DETAIL_TRIGGERS = (
+    "micro_detail_refraction",
+    "hero_closeup_or_thumbnail",
+    "checkpoint2_regen_escalation",
+    "user_explicit_override",
+)
+
 DEFAULT_KAGGLE_INPUT_ROOT = "/kaggle/input"
 DEFAULT_SECRETS_OWNER = "shivamramraika"
 DEFAULT_SECRETS_SLUG = "animation-studio-secrets"
@@ -59,6 +84,16 @@ BANNED_TOKENS = (
 BANNED_PATTERNS = (re.compile(r"bria[a-z0-9]{0,6}rmbg"),)
 
 
+def select_torch_dtype(device: str) -> Any:
+    """Auto-select float16 on Tesla T4 (sm_<8.0), bfloat16 on Ampere+ (sm_>=8.0), float32 on CPU."""
+    import torch  # type: ignore
+
+    if not device.startswith("cuda") or not torch.cuda.is_available():
+        return torch.float32
+    major, _minor = torch.cuda.get_device_capability(0)
+    return torch.float16 if major < 8 else torch.bfloat16
+
+
 def _read_safe_secret_file(candidate: Path, base_root: Path | None = None) -> str | None:
     try:
         if candidate.is_symlink() or not candidate.is_file():
@@ -79,16 +114,7 @@ def resolve_hf_token(
     kaggle_input_root: str | Path = DEFAULT_KAGGLE_INPUT_ROOT,
     kaggle_username: str | None = None,
 ) -> tuple[str | None, str]:
-    """3-step HF_TOKEN resolver (supporting 2026 & legacy Kaggle mount layouts).
-
-    1. os.environ["HF_TOKEN"] / os.environ["HUGGING_FACE_HUB_TOKEN"] (local or Colab)
-    2. kaggle_secrets.UserSecretsClient().get_secret("HF_TOKEN") (interactive Kaggle)
-    3. Explicit --secrets-file, then Kaggle mount layouts in order:
-       a. <input_root>/datasets/<username>/animation-studio-secrets/hf_token.txt
-       b. <input_root>/datasets/*/animation-studio-secrets/hf_token.txt (2026 glob)
-       c. <input_root>/animation-studio-secrets/hf_token.txt (legacy)
-       d. safe recursive fallback under <input_root>/**/animation-studio-secrets/hf_token.txt
-    """
+    """3-step HF_TOKEN resolver (supporting 2026 & legacy Kaggle mount layouts)."""
     token = os.environ.get("HF_TOKEN", "").strip()
     source = "env:HF_TOKEN"
     if not token:
@@ -114,7 +140,6 @@ def resolve_hf_token(
 
     if not token:
         input_root = Path(kaggle_input_root)
-        # 3a. Pinned / dynamic 2026 Kaggle mount layout
         owners: list[str] = []
         dyn_owner = (kaggle_username or os.environ.get("KAGGLE_USERNAME") or "").strip().lower()
         if dyn_owner and re.fullmatch(r"[a-z0-9][a-z0-9_-]*", dyn_owner):
@@ -129,7 +154,6 @@ def resolve_hf_token(
                 source = "kaggle_dataset_2026_pinned"
                 break
 
-        # 3b. Glob match <input_root>/datasets/*/animation-studio-secrets/hf_token.txt
         if not token and (input_root / "datasets").is_dir():
             for cand in sorted((input_root / "datasets").glob(f"*/{DEFAULT_SECRETS_SLUG}/{DEFAULT_SECRETS_FILENAME}")):
                 val = _read_safe_secret_file(cand, input_root)
@@ -138,7 +162,6 @@ def resolve_hf_token(
                     source = "kaggle_dataset_2026_glob"
                     break
 
-        # 3c. Legacy <input_root>/animation-studio-secrets/hf_token.txt
         if not token:
             cand = input_root / DEFAULT_SECRETS_SLUG / DEFAULT_SECRETS_FILENAME
             val = _read_safe_secret_file(cand, input_root)
@@ -146,7 +169,6 @@ def resolve_hf_token(
                 token = val
                 source = "kaggle_dataset_legacy"
 
-        # 3d. Safe recursive fallback under <input_root>
         if not token and input_root.is_dir():
             for dirpath, dirnames, filenames in os.walk(input_root, followlinks=False):
                 dirnames.sort()
@@ -171,11 +193,25 @@ def _norm(value: str) -> str:
     return re.sub(r"[\s._\-/:]+", "", value.lower())
 
 
+def build_edit_prompt(style_prompt: str, slot: dict[str, Any]) -> str:
+    """Stitch mandatory `preserve_invariants` lock into every edit prompt."""
+    parts = [style_prompt.strip(), str(slot.get("prompt_hint", "")).strip()]
+    if slot.get("prompt_adjustment"):
+        parts.append(f"Adjustment: {str(slot['prompt_adjustment']).strip()}")
+    invariants = str(slot.get("preserve_invariants", "")).strip()
+    if invariants:
+        parts.append(f"STRICTLY PRESERVE: {invariants}")
+    return ". ".join(p for p in parts if p)
+
+
 def validate_forge_job_safety(job: dict[str, Any]) -> tuple[str, str, str]:
     master_model = str(job.get("master_model", ""))
     edit_model = str(job.get("edit_model", ""))
     master_repo_id = str(job.get("master_repo_id") or APPROVED_MASTER_REPO_ID)
-    edit_repo_id = str(job.get("edit_repo_id") or APPROVED_EDIT_REPO_ID)
+    default_edit_repo = (
+        APPROVED_MASTER_REPO_ID if edit_model == APPROVED_MASTER_MODEL else APPROVED_EDIT_REPO_ID
+    )
+    edit_repo_id = str(job.get("edit_repo_id") or default_edit_repo)
     rembg_model = str(job.get("rembg_model") or DEFAULT_REMBG_WEIGHTS)
     combined = _norm(
         f"{master_model} {master_repo_id} {edit_model} {edit_repo_id} {rembg_model} {job.get('style_prompt', '')}"
@@ -194,19 +230,53 @@ def validate_forge_job_safety(job: dict[str, Any]) -> tuple[str, str, str]:
         raise ValueError(
             f"Unsupported master_repo_id '{master_repo_id}'. Only '{APPROVED_MASTER_REPO_ID}' is allowed."
         )
-    if edit_model != APPROVED_EDIT_MODEL:
+    if edit_model not in (APPROVED_EDIT_MODEL, APPROVED_MASTER_MODEL):
         raise ValueError(
-            f"Unsupported edit_model '{edit_model}'. Only '{APPROVED_EDIT_MODEL}' (Apache-2.0) is allowed."
+            f"Unsupported edit_model '{edit_model}'. Allowed: '{APPROVED_EDIT_MODEL}', '{APPROVED_MASTER_MODEL}'."
         )
-    if edit_repo_id != APPROVED_EDIT_REPO_ID:
+    if edit_repo_id != default_edit_repo:
         raise ValueError(
-            f"Unsupported edit_repo_id '{edit_repo_id}'. Only '{APPROVED_EDIT_REPO_ID}' is allowed."
+            f"Unsupported edit_repo_id '{edit_repo_id}' for edit_model '{edit_model}'. Expected '{default_edit_repo}'."
         )
     if rembg_model not in ALLOWED_REMBG_WEIGHTS:
         raise ValueError(
             f"Unsupported rembg_model '{rembg_model}'. Allowed commercial-safe ONNX weights: "
             f"{', '.join(ALLOWED_REMBG_WEIGHTS)}."
         )
+
+    target_slots = job.get("target_slots") or []
+    ultra_count = 0
+    for slot in target_slots:
+        slot_name = str(slot.get("slot_name", "<unnamed>"))
+        invariants = str(slot.get("preserve_invariants") or "").strip()
+        if not invariants:
+            raise ValueError(f"Slot '{slot_name}' missing mandatory non-empty preserve_invariants lock.")
+        tier = str(slot.get("quality_tier") or "standard")
+        if tier not in VALID_QUALITY_TIERS:
+            raise ValueError(f"Slot '{slot_name}' has invalid quality_tier '{tier}'.")
+        if tier == "ultra_detail":
+            ultra_count += 1
+            trigger = str(slot.get("detail_trigger") or "")
+            reason = str(slot.get("detail_reason") or "").strip()
+            if trigger not in VALID_ULTRA_DETAIL_TRIGGERS:
+                raise ValueError(
+                    f"Slot '{slot_name}' marked ultra_detail without valid detail_trigger."
+                )
+            if not reason:
+                raise ValueError(
+                    f"Slot '{slot_name}' marked ultra_detail without non-empty detail_reason."
+                )
+
+    is_surgical = bool(job.get("is_surgical_regen", False))
+    allow_override = bool(job.get("allow_ultra_detail_cap_override", False))
+    if not is_surgical and not allow_override and target_slots:
+        cap = max(1, math.ceil(len(target_slots) * 0.25))
+        if ultra_count > cap:
+            raise ValueError(
+                f"Anti-hallucination ultra_detail cap exceeded: {ultra_count}/{len(target_slots)} slots "
+                f"(max {cap}). Set allow_ultra_detail_cap_override: true only with explicit user approval."
+            )
+
     return master_repo_id, edit_repo_id, rembg_model
 
 
@@ -241,6 +311,43 @@ def _write_mock_png(path: Path, width: int = 8, height: int = 8, rgba: tuple[int
     path.write_bytes(png)
 
 
+def _apply_lightning_tier(
+    edit_pipe: Any,
+    lightning_repo_id: str,
+    tier: str,
+    current_lora: str | None,
+    hf_token: str | None,
+) -> tuple[str | None, int, float]:
+    """Dynamically load/unload Lightning LoRA adapters per slot tier."""
+    if tier == "standard":
+        if current_lora != "4step":
+            if current_lora is not None and hasattr(edit_pipe, "unload_lora_weights"):
+                edit_pipe.unload_lora_weights()
+            edit_pipe.load_lora_weights(
+                lightning_repo_id,
+                weight_name=LIGHTNING_4STEP_FILENAME,
+                token=hf_token,
+            )
+            current_lora = "4step"
+        return current_lora, 4, 1.0
+    if tier == "high":
+        if current_lora != "8step":
+            if current_lora is not None and hasattr(edit_pipe, "unload_lora_weights"):
+                edit_pipe.unload_lora_weights()
+            edit_pipe.load_lora_weights(
+                lightning_repo_id,
+                weight_name=LIGHTNING_8STEP_FILENAME,
+                token=hf_token,
+            )
+            current_lora = "8step"
+        return current_lora, 8, 1.0
+    # ultra_detail: NO Lightning LoRA
+    if current_lora is not None and hasattr(edit_pipe, "unload_lora_weights"):
+        edit_pipe.unload_lora_weights()
+        current_lora = None
+    return current_lora, 32, 4.0
+
+
 def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
     device: str = payload["device"]
     slots: list[dict[str, Any]] = payload["slots"]
@@ -254,9 +361,14 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
     deadline: float = payload["deadline_monotonic"]
     mock_backend: bool = payload["mock_backend"]
     max_items_in_shard: int | None = payload["max_items_in_shard"]
+    edit_model: str = payload["edit_model"]
     edit_repo_id: str = payload["edit_repo_id"]
+    edit_gguf_filename: str = payload["edit_gguf_filename"]
+    edit_base_pipeline_repo_id: str = payload["edit_base_pipeline_repo_id"]
+    lightning_repo_id: str = payload["lightning_repo_id"]
     rembg_model: str = payload["rembg_model"]
     remove_bg: bool = entity_kind == "character"
+    hf_token = os.environ.get("HF_TOKEN", "").strip() or None
 
     if not mock_backend and device.startswith("cuda:"):
         os.environ["CUDA_VISIBLE_DEVICES"] = device.split(":", 1)[1]
@@ -264,19 +376,50 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
     edit_pipe = None
     master_img = None
     rembg_session = None
+    current_lora: str | None = None
+
     if not mock_backend:
         import torch  # type: ignore  # pragma: no cover
         from PIL import Image  # type: ignore  # pragma: no cover
-        from diffusers import DiffusionPipeline  # type: ignore  # pragma: no cover
 
-        edit_pipe = DiffusionPipeline.from_pretrained(
-            edit_repo_id,
-            torch_dtype=torch.bfloat16 if device.startswith("cuda") else torch.float32,
-        )
+        dtype = select_torch_dtype(device)
+        if edit_model == APPROVED_MASTER_MODEL:
+            from diffusers import Flux2KleinPipeline  # type: ignore  # pragma: no cover
+
+            edit_pipe = Flux2KleinPipeline.from_pretrained(
+                edit_repo_id,
+                torch_dtype=dtype,
+                token=hf_token,
+            )
+        else:
+            from diffusers import (  # type: ignore  # pragma: no cover
+                GGUFQuantizationConfig,
+                QwenImageEditPlusPipeline,
+                QwenImageTransformer2DModel,
+            )
+            from huggingface_hub import hf_hub_download  # type: ignore  # pragma: no cover
+
+            gguf_local = hf_hub_download(
+                repo_id=edit_repo_id,
+                filename=edit_gguf_filename,
+                token=hf_token,
+            )
+            transformer = QwenImageTransformer2DModel.from_single_file(
+                gguf_local,
+                quantization_config=GGUFQuantizationConfig(compute_dtype=dtype),
+                torch_dtype=dtype,
+            )
+            edit_pipe = QwenImageEditPlusPipeline.from_pretrained(
+                edit_base_pipeline_repo_id,
+                transformer=transformer,
+                torch_dtype=dtype,
+                token=hf_token,
+            )
+
         if hasattr(edit_pipe, "enable_model_cpu_offload") and device.startswith("cuda"):
             edit_pipe.enable_model_cpu_offload()
-        if hasattr(edit_pipe, "enable_attention_slicing"):
-            edit_pipe.enable_attention_slicing()
+        if hasattr(edit_pipe, "vae") and hasattr(edit_pipe.vae, "enable_slicing"):
+            edit_pipe.vae.enable_slicing()
         master_img = Image.open(master_image_path).convert("RGBA" if remove_bg else "RGB")
         if remove_bg:
             from rembg import new_session as rembg_new_session  # type: ignore  # pragma: no cover
@@ -296,6 +439,7 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
             break
 
         slot_name = slot["slot_name"]
+        tier = str(slot.get("quality_tier") or "standard")
         slot_seed = int(slot.get("seed") or (master_seed + int(slot["slot_number"])))
         rel_path = f"slots/{slot_name}.png"
         out_path = output_dir / rel_path
@@ -306,17 +450,30 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
         else:
             import torch  # type: ignore  # pragma: no cover
 
-            prompt = f"{style_prompt}. {slot.get('prompt_hint', '')}".strip()
-            if slot.get("prompt_adjustment"):
-                prompt = f"{prompt}. Adjustment: {slot['prompt_adjustment']}"
+            prompt = build_edit_prompt(style_prompt, slot)
             generator = torch.Generator(device="cpu").manual_seed(slot_seed)
-            out_img = edit_pipe(  # type: ignore[misc]
-                prompt=prompt,
-                image=master_img,
-                width=width,
-                height=height,
-                generator=generator,
-            ).images[0]
+            if edit_model == APPROVED_MASTER_MODEL:
+                out_img = edit_pipe(  # type: ignore[misc]
+                    prompt=prompt,
+                    image=master_img,
+                    width=width,
+                    height=height,
+                    num_inference_steps=4,
+                    guidance_scale=1.0,
+                    generator=generator,
+                ).images[0]
+            else:
+                current_lora, default_steps, cfg_scale = _apply_lightning_tier(
+                    edit_pipe, lightning_repo_id, tier, current_lora, hf_token
+                )
+                steps = int(slot.get("num_inference_steps") or default_steps)
+                out_img = edit_pipe(  # type: ignore[misc]
+                    prompt=prompt,
+                    image=[master_img],
+                    num_inference_steps=steps,
+                    true_cfg_scale=cfg_scale,
+                    generator=generator,
+                ).images[0]
             if remove_bg:
                 from rembg import remove as rembg_remove  # type: ignore  # pragma: no cover
 
@@ -330,7 +487,8 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
                 "slot_name": slot_name,
                 "image_relative_path": rel_path,
                 "seed": slot_seed,
-                "model_used": APPROVED_EDIT_MODEL,
+                "model_used": edit_model,
+                "quality_tier": tier,
                 "background_removed": remove_bg,
                 "gpu_device": device,
             }
@@ -353,11 +511,14 @@ def _generate_master_if_needed(
         return str(master_path), True
 
     import torch  # type: ignore  # pragma: no cover
-    from diffusers import FluxPipeline  # type: ignore  # pragma: no cover
+    from diffusers import Flux2KleinPipeline  # type: ignore  # pragma: no cover
 
-    pipe = FluxPipeline.from_pretrained(
+    hf_token = os.environ.get("HF_TOKEN", "").strip() or None
+    dtype = select_torch_dtype(device)
+    pipe = Flux2KleinPipeline.from_pretrained(
         master_repo_id,
-        torch_dtype=torch.bfloat16 if device.startswith("cuda") else torch.float32,
+        torch_dtype=dtype,
+        token=hf_token,
     )
     if hasattr(pipe, "enable_model_cpu_offload") and device.startswith("cuda"):
         pipe.enable_model_cpu_offload()
@@ -367,6 +528,8 @@ def _generate_master_if_needed(
         prompt=job["style_prompt"],
         width=int(job["canvas_width"]),
         height=int(job["canvas_height"]),
+        num_inference_steps=4,
+        guidance_scale=1.0,
         generator=gen,
     ).images[0]
     img.save(master_path, format="PNG")
@@ -374,7 +537,11 @@ def _generate_master_if_needed(
 
 
 def build_forge_licenses(
-    entity_kind: str, verified_at: str, rembg_model: str = DEFAULT_REMBG_WEIGHTS
+    entity_kind: str,
+    verified_at: str,
+    rembg_model: str = DEFAULT_REMBG_WEIGHTS,
+    edit_model: str = APPROVED_EDIT_MODEL,
+    uses_lightning: bool = True,
 ) -> list[dict[str, Any]]:
     licenses = [
         {
@@ -387,19 +554,36 @@ def build_forge_licenses(
             "source_url": APPROVED_MASTER_REPO_URL,
             "attribution_required": False,
             "verified_at": verified_at,
-        },
-        {
-            "asset_id": "qwen_image_edit",
-            "kind": "image_model",
-            "name": APPROVED_EDIT_MODEL,
-            "provider_or_author": "Alibaba Qwen",
-            "license": "Apache-2.0",
-            "usage_stage": "final",
-            "source_url": APPROVED_EDIT_REPO_URL,
-            "attribution_required": False,
-            "verified_at": verified_at,
-        },
+        }
     ]
+    if edit_model == APPROVED_EDIT_MODEL:
+        licenses.append(
+            {
+                "asset_id": "qwen_image_edit_2511_gguf",
+                "kind": "image_model",
+                "name": APPROVED_EDIT_MODEL,
+                "provider_or_author": "Unsloth / Alibaba Qwen",
+                "license": "Apache-2.0",
+                "usage_stage": "final",
+                "source_url": APPROVED_EDIT_REPO_URL,
+                "attribution_required": False,
+                "verified_at": verified_at,
+            }
+        )
+        if uses_lightning:
+            licenses.append(
+                {
+                    "asset_id": "qwen_image_edit_2511_lightning",
+                    "kind": "image_model",
+                    "name": "Qwen-Image-Edit-2511-Lightning",
+                    "provider_or_author": "lightx2v",
+                    "license": "Apache-2.0",
+                    "usage_stage": "final",
+                    "source_url": APPROVED_LIGHTNING_REPO_URL,
+                    "attribution_required": False,
+                    "verified_at": verified_at,
+                }
+            )
     if entity_kind == "character":
         licenses.append(
             {
@@ -434,16 +618,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--devices", type=int, default=None, help="Override detected device count (testing/sharding).")
     parser.add_argument("--mock-backend", action="store_true", help="Write minimal valid PNG fixtures instead of invoking CUDA models.")
     parser.add_argument("--simulate-cutoff-after", type=int, default=None, help="Simulate soft timeout after N slots total.")
-    parser.add_argument(
-        "--secrets-file",
-        default=None,
-        help="Optional explicit path to hf_token.txt (checked before Kaggle mount layouts).",
-    )
-    parser.add_argument(
-        "--kaggle-input-root",
-        default=DEFAULT_KAGGLE_INPUT_ROOT,
-        help="Root directory for Kaggle dataset mounts (default: /kaggle/input).",
-    )
+    parser.add_argument("--secrets-file", default=None, help="Optional explicit path to hf_token.txt.")
+    parser.add_argument("--kaggle-input-root", default=DEFAULT_KAGGLE_INPUT_ROOT, help="Root directory for Kaggle dataset mounts.")
     args = parser.parse_args(argv)
 
     start_mono = time.monotonic()
@@ -456,10 +632,18 @@ def main(argv: list[str] | None = None) -> int:
         kaggle_username=job.get("kaggle_username"),
     )
     master_repo_id, edit_repo_id, rembg_model = validate_forge_job_safety(job)
+    edit_model = str(job.get("edit_model") or APPROVED_EDIT_MODEL)
+    edit_gguf_filename = str(job.get("edit_gguf_filename") or DEFAULT_EDIT_GGUF_FILENAME)
+    edit_base_pipeline_repo_id = str(job.get("edit_base_pipeline_repo_id") or DEFAULT_EDIT_BASE_PIPELINE_REPO_ID)
+    lightning_repo_id = str(job.get("lightning_repo_id") or APPROVED_LIGHTNING_REPO_ID)
 
     target_slots: list[dict[str, Any]] = job.get("target_slots", [])
-    devices = detect_cuda_devices(args.devices)
-    shards = shard_round_robin(target_slots, len(devices))
+    detected_devices = detect_cuda_devices(args.devices)
+
+    # Kaggle 30 GB Host RAM OOM Guard: Qwen-Image-Edit-2511-GGUF MUST run single-process on cuda:0
+    ram_guard_single_process = edit_model == APPROVED_EDIT_MODEL and len(detected_devices) > 1
+    effective_devices = [detected_devices[0]] if edit_model == APPROVED_EDIT_MODEL else detected_devices
+    shards = shard_round_robin(target_slots, len(effective_devices))
     existing_master = bool(job.get("master_image_path") and Path(job["master_image_path"]).exists())
 
     if args.dry_run:
@@ -469,15 +653,24 @@ def main(argv: list[str] | None = None) -> int:
                     "job_id": job.get("job_id"),
                     "entity_kind": job.get("entity_kind"),
                     "entity_id": job.get("entity_id"),
-                    "devices": devices,
+                    "devices": detected_devices,
+                    "effective_devices": effective_devices,
+                    "ram_guard_single_process": ram_guard_single_process,
                     "target_slots": [s["slot_name"] for s in target_slots],
+                    "tier_counts": {
+                        t: sum(1 for s in target_slots if (s.get("quality_tier") or "standard") == t)
+                        for t in VALID_QUALITY_TIERS
+                    },
                     "shard_sizes": [len(s) for s in shards],
                     "is_surgical_regen": bool(job.get("is_surgical_regen", False)),
                     "would_regenerate_master": not existing_master,
                     "master_repo_id": master_repo_id,
+                    "edit_model": edit_model,
                     "edit_repo_id": edit_repo_id,
+                    "edit_gguf_filename": edit_gguf_filename,
+                    "lightning_repo_id": lightning_repo_id,
                     "rembg_model": rembg_model,
-                    "multiprocessing_context": "spawn",
+                    "multiprocessing_context": "single_process" if len(effective_devices) == 1 else "spawn",
                     "hf_token_configured": bool(hf_token),
                     "hf_token_source": hf_source,
                 },
@@ -489,7 +682,7 @@ def main(argv: list[str] | None = None) -> int:
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     master_image_path, master_regenerated = _generate_master_if_needed(
-        job, output_dir, devices[0], args.mock_backend, master_repo_id
+        job, output_dir, effective_devices[0], args.mock_backend, master_repo_id
     )
 
     per_shard_limits: list[int | None] = [None] * len(shards)
@@ -503,7 +696,7 @@ def main(argv: list[str] | None = None) -> int:
 
     payloads = [
         {
-            "device": devices[i],
+            "device": effective_devices[i],
             "slots": shard,
             "master_image_path": master_image_path,
             "style_prompt": job["style_prompt"],
@@ -515,7 +708,11 @@ def main(argv: list[str] | None = None) -> int:
             "deadline_monotonic": deadline,
             "mock_backend": args.mock_backend,
             "max_items_in_shard": per_shard_limits[i],
+            "edit_model": edit_model,
             "edit_repo_id": edit_repo_id,
+            "edit_gguf_filename": edit_gguf_filename,
+            "edit_base_pipeline_repo_id": edit_base_pipeline_repo_id,
+            "lightning_repo_id": lightning_repo_id,
             "rembg_model": rembg_model,
         }
         for i, shard in enumerate(shards)
@@ -529,11 +726,12 @@ def main(argv: list[str] | None = None) -> int:
             shard_results = pool.map(_render_edit_shard, payloads)
 
     wall_clock = round(time.monotonic() - start_mono, 2)
-    gpu_mult = len(payloads) if payloads and all(d.startswith("cuda:") for d in devices[: len(payloads)]) else 1
+    gpu_mult = len(payloads) if payloads and all(d.startswith("cuda:") for d in effective_devices[: len(payloads)]) else 1
     gpu_seconds = round(wall_clock * gpu_mult, 2)
     generated = [item for r in shard_results for item in r["generated"]]
     remaining_slots = [s for r in shard_results for s in r["remaining_slots"]]
     aborted = any(r["aborted_timeout"] for r in shard_results)
+    uses_lightning = any(item.get("quality_tier") in ("standard", "high") for item in generated)
     now_iso = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
     manifest = {
@@ -550,7 +748,13 @@ def main(argv: list[str] | None = None) -> int:
         "remaining_slots": remaining_slots,
         "master_regenerated": master_regenerated,
         "items": generated,
-        "licenses": build_forge_licenses(job["entity_kind"], now_iso, rembg_model),
+        "licenses": build_forge_licenses(
+            job["entity_kind"],
+            now_iso,
+            rembg_model,
+            edit_model=edit_model,
+            uses_lightning=uses_lightning,
+        ),
     }
 
     (output_dir / "forge_output_manifest.json").write_text(

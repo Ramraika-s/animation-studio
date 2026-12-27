@@ -7,6 +7,7 @@ import {
   mapMouthToAnimeState,
   seededRandom,
 } from "../engine/motion.js";
+import { getGenreTypography } from "../overlays/fonts.js";
 import type { StylePackDefinition, StylePackRendererProps } from "./registry.js";
 
 function renderAnimeMouthFlap(state: "closed" | "mid" | "open"): ReactNode {
@@ -22,6 +23,7 @@ function renderAnimeMouthFlap(state: "closed" | "mid" | "open"): ReactNode {
 function renderWebtoonShot(props: StylePackRendererProps): ReactNode {
   const { scene, shot, frame, localFrame, timeMs, shotProgress, layout, brand, lipsyncByCharacter } =
     props;
+  const typo = getGenreTypography("webtoon_2_5d_drama", scene.language);
   const atmo = shot.atmosphere ?? { rain: false, dust: false, vignette: 0.45 };
   const crossfadeOpacity =
     shot.camera.transition === "crossfade" ? Math.min(1, localFrame / Math.max(1, Math.round(scene.fps * 0.35))) : 1;
@@ -232,7 +234,7 @@ function renderWebtoonShot(props: StylePackRendererProps): ReactNode {
             backgroundColor: "rgba(14,8,20,0.82)",
             border: `2px solid ${brand.accent}`,
             color: brand.text,
-            fontFamily: brand.font_family,
+            fontFamily: typo.displayStack,
             textAlign: "center",
             zIndex: 12,
           }}

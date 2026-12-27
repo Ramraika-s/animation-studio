@@ -133,9 +133,20 @@ export async function renderEpisodePipeline(
 
     const brand = {
       channel_name: brandProfile.channel_name,
+      ...(staged.logoSrc ? { logo_src: staged.logoSrc } : {}),
       ...(staged.watermarkSrc ? { watermark_src: staged.watermarkSrc } : {}),
+      ...(staged.introVideoSrc ? { intro_video_src: staged.introVideoSrc } : {}),
+      ...(staged.introStingAudioSrc ? { intro_sting_audio_src: staged.introStingAudioSrc } : {}),
+      ...(staged.outroBgmSrc ? { outro_bgm_src: staged.outroBgmSrc } : {}),
       watermark_position: brandProfile.watermark.position,
       watermark_opacity: brandProfile.watermark.opacity,
+      burn_watermark_16x9: brandProfile.burn_watermark_16x9,
+      burn_watermark_9x16: brandProfile.burn_watermark_9x16,
+      intro_style: brandProfile.intro_style,
+      intro_sting_duration_sec: brandProfile.intro_sting_duration_sec,
+      cold_open_default_sec: brandProfile.cold_open_default_sec,
+      mid_video_cta: brandProfile.mid_video_cta,
+      outro_end_screen_sec: brandProfile.outro_end_screen_sec,
       primary: brandProfile.color_palette.primary,
       secondary: brandProfile.color_palette.secondary,
       accent: brandProfile.color_palette.accent,
@@ -225,6 +236,8 @@ export async function renderEpisodePipeline(
         title: staged.scene.title,
         hookText: staged.scene.shorts_clips[0]?.hook_line ?? staged.scene.title,
         brand,
+        stylePack: staged.scene.style_pack,
+        language: staged.scene.language,
         ...staged.thumbnailAssets,
       };
       const thumbComp = await selectComposition({
@@ -244,7 +257,12 @@ export async function renderEpisodePipeline(
 
     // 4. YouTube metadata.json
     const metadataPath = join(outDir, "metadata.json");
-    generateYouTubeMetadata({ scene: staged.scene, brandProfile, outputPath: metadataPath });
+    generateYouTubeMetadata({
+      scene: staged.scene,
+      brandProfile,
+      sceneDir,
+      outputPath: metadataPath,
+    });
 
     return { longFormPath, shortPaths, thumbnailPaths, metadataPath };
   } finally {

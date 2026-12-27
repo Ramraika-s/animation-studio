@@ -211,6 +211,8 @@ export const EpisodeSceneSchema = z.strictObject({
   lip_sync_mode: EpisodeLipSyncModeSchema,
   fps: z.number().int().positive().default(24),
   anim_fps: z.number().int().positive().default(12),
+  cold_open_end_ms: z.number().int().nonnegative().optional(),
+  next_episode_tease: z.string().min(1).optional(),
   previously_on: PreviouslyOnSchema.optional(),
   timeline: z.array(SceneShotSchema).min(1),
   shorts_clips: z.array(ShortsClipSchema).default([]),

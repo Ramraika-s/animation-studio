@@ -43,8 +43,11 @@ describe("Google Colab nbformat v4 fallback notebook generator", () => {
   it("generates AST-valid, zero-local-path-leakage, zero-HF_TOKEN-leakage TTS and Forge .ipynb notebooks", async () => {
     const dir = mkdtempSync(join(tmpdir(), "anim-studio-colab-"));
     const prevHf = process.env.HF_TOKEN;
+    const prevKaggle = process.env.KAGGLE_API_TOKEN;
     const dummySecret = "hf_test_secret_12345";
+    const dummyKaggle = "KGAT_test_secret_67890";
     process.env.HF_TOKEN = dummySecret;
+    process.env.KAGGLE_API_TOKEN = dummyKaggle;
     try {
       const ttsJobPath = join(dir, "dialogue_job.json");
       writeFileSync(
@@ -120,10 +123,13 @@ describe("Google Colab nbformat v4 fallback notebook generator", () => {
       assert.doesNotMatch(forgeRaw, /\/Users\//);
       assert.doesNotMatch(forgeRaw, /C:\\\\/);
       assert.equal(forgeRaw.includes(dummySecret), false, "HF_TOKEN leaked into Forge .ipynb!");
+      assert.equal(forgeRaw.includes(dummyKaggle), false, "KAGGLE_API_TOKEN leaked into Forge .ipynb!");
       assert.match(forgeRaw, /userdata\.get/);
       assert.match(forgeRaw, /getpass\.getpass/);
       assert.match(forgeRaw, /FLUX\.2 Klein 4B/);
-      assert.match(forgeRaw, /Qwen-Image-Edit/);
+      assert.match(forgeRaw, /Qwen-Image-Edit-2511-GGUF/);
+      assert.match(forgeRaw, /gguf/);
+      assert.match(forgeRaw, /peft/);
       assert.match(forgeRaw, /files\.download/);
       await assertAllCodeCellsParseAsPython(forgeNb.cells);
 
@@ -161,10 +167,11 @@ describe("Google Colab nbformat v4 fallback notebook generator", () => {
       assert.equal(parsedAudioNb.nbformat, 4);
       const audioRaw = readFileSync(audioNbPath, "utf8");
       assert.equal(audioRaw.includes(dummySecret), false, "HF_TOKEN leaked into Audio Forge .ipynb!");
+      assert.equal(audioRaw.includes(dummyKaggle), false, "KAGGLE_API_TOKEN leaked into Audio Forge .ipynb!");
       assert.match(audioRaw, /userdata\.get/);
       assert.match(audioRaw, /getpass\.getpass/);
       assert.match(audioRaw, /MOSS-SoundEffect-v2\.0/);
-      assert.match(audioRaw, /ACE-Music\/Ace-Step1\.5/);
+      assert.match(audioRaw, /ACE-Step\/acestep-v15-xl-turbo-diffusers/);
       assert.match(audioRaw, /TORCHDYNAMO_DISABLE/);
       await assertAllCodeCellsParseAsPython(audioNb.cells);
     } finally {
@@ -172,6 +179,11 @@ describe("Google Colab nbformat v4 fallback notebook generator", () => {
         delete process.env.HF_TOKEN;
       } else {
         process.env.HF_TOKEN = prevHf;
+      }
+      if (prevKaggle === undefined) {
+        delete process.env.KAGGLE_API_TOKEN;
+      } else {
+        process.env.KAGGLE_API_TOKEN = prevKaggle;
       }
       rmSync(dir, { recursive: true, force: true });
     }

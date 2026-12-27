@@ -83,6 +83,7 @@ export async function ingestForgeOutput(
 
       slot.image_path = relDest;
       slot.seed = item.seed;
+      slot.quality_tier = item.quality_tier;
       slot.revision += 1;
       slot.status = "pending"; // awaiting Checkpoint 2 human approval
       updatedSlots.push(item.slot_name);

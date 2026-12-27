@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { ApprovedVoiceEngine, LanguageCode } from "@animation-studio/core";
+import { ensureLocalTtsRuntime, resolveLocalTtsPython, resolveOrpheusGgufPath } from "./bootstrap.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -56,7 +57,6 @@ export class OrpheusLocalAdapter implements TtsAdapter {
       throw new Error(`Orpheus 3B server returned HTTP ${response.status}: ${body}`);
     }
 
-    const { writeFileSync, mkdirSync } = await import("node:fs");
     mkdirSync(dirname(request.outputWavPath), { recursive: true });
     const bytes = Buffer.from(await response.arrayBuffer());
     writeFileSync(request.outputWavPath, bytes);
@@ -64,7 +64,7 @@ export class OrpheusLocalAdapter implements TtsAdapter {
   }
 }
 
-export type LocalPythonEngine = "chatterbox_multilingual" | "indic_f5" | "indic_parler_tts";
+export type LocalPythonEngine = "orpheus_3b" | "indic_speak" | "chatterbox_multilingual";
 
 export function defaultPythonWorkerPath(): string {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -72,23 +72,68 @@ export function defaultPythonWorkerPath(): string {
   return join(here, "..", "..", "python", "tts_worker.py");
 }
 
+export interface PythonWorkerAdapterOptions {
+  pythonBin?: string;
+  workerScript?: string;
+  autoBootstrap?: boolean;
+  workspaceRoot?: string;
+  llamaServerPath?: string;
+  ggufPath?: string;
+  serverUrl?: string;
+  mockBackend?: boolean;
+}
+
 export class PythonWorkerTtsAdapter implements TtsAdapter {
   readonly engine: LocalPythonEngine;
-  readonly pythonBin: string;
+  readonly pythonBin: string | undefined;
   readonly workerScript: string;
+  readonly autoBootstrap: boolean;
+  readonly workspaceRoot: string | undefined;
+  readonly llamaServerPath: string | undefined;
+  readonly ggufPath: string | undefined;
+  readonly serverUrl: string | undefined;
+  readonly mockBackend: boolean;
 
-  constructor(
-    engine: LocalPythonEngine,
-    options?: { pythonBin?: string; workerScript?: string },
-  ) {
+  constructor(engine: LocalPythonEngine, options?: PythonWorkerAdapterOptions) {
     this.engine = engine;
-    this.pythonBin = options?.pythonBin ?? process.env.STUDIO_PYTHON_BIN ?? "python3";
+    this.pythonBin = options?.pythonBin;
     this.workerScript = options?.workerScript ?? defaultPythonWorkerPath();
+    this.autoBootstrap = options?.autoBootstrap === true;
+    this.workspaceRoot = options?.workspaceRoot;
+    this.llamaServerPath = options?.llamaServerPath;
+    this.ggufPath = options?.ggufPath;
+    this.serverUrl = options?.serverUrl;
+    this.mockBackend = options?.mockBackend === true;
   }
 
   async synthesize(request: TtsSynthesisRequest): Promise<{ wavPath: string }> {
     if (!existsSync(this.workerScript)) {
       throw new Error(`Python TTS worker script not found at ${this.workerScript}`);
+    }
+
+    let pythonBin = resolveLocalTtsPython({
+      ...(this.pythonBin ? { pythonBin: this.pythonBin } : {}),
+      ...(this.workspaceRoot ? { workspaceRoot: this.workspaceRoot } : {}),
+    });
+    let ggufPath =
+      this.engine === "orpheus_3b"
+        ? resolveOrpheusGgufPath({
+            ...(this.ggufPath ? { ggufPath: this.ggufPath } : {}),
+            ...(this.workspaceRoot ? { workspaceRoot: this.workspaceRoot } : {}),
+          })
+        : undefined;
+
+    if (this.autoBootstrap && !this.mockBackend) {
+      const boot = await ensureLocalTtsRuntime({
+        engine: this.engine,
+        ...(this.workspaceRoot ? { workspaceRoot: this.workspaceRoot } : {}),
+        ...(this.ggufPath ? { ggufPath: this.ggufPath } : {}),
+        ...(this.serverUrl ? { serverUrl: this.serverUrl } : {}),
+      });
+      pythonBin = boot.pythonBin;
+      if (boot.ggufPath) {
+        ggufPath = boot.ggufPath;
+      }
     }
 
     const args = [
@@ -109,9 +154,21 @@ export class PythonWorkerTtsAdapter implements TtsAdapter {
     if (request.emotionTag) {
       args.push("--emotion-tag", request.emotionTag);
     }
+    if (this.llamaServerPath) {
+      args.push("--llama-server", this.llamaServerPath);
+    }
+    if (ggufPath && !this.serverUrl) {
+      args.push("--gguf-path", ggufPath);
+    }
+    if (this.serverUrl) {
+      args.push("--server-url", this.serverUrl);
+    }
+    if (this.mockBackend) {
+      args.push("--mock-backend");
+    }
 
     try {
-      await execFileAsync(this.pythonBin, args, { maxBuffer: 4 * 1024 * 1024 });
+      await execFileAsync(pythonBin, args, { maxBuffer: 4 * 1024 * 1024 });
     } catch (error) {
       const stderr =
         error && typeof error === "object" && "stderr" in error ? String(error.stderr) : "";
@@ -124,14 +181,15 @@ export class PythonWorkerTtsAdapter implements TtsAdapter {
   }
 }
 
-export function createLocalTtsAdapter(engine: ApprovedVoiceEngine): TtsAdapter {
+export function createLocalTtsAdapter(
+  engine: ApprovedVoiceEngine,
+  options?: PythonWorkerAdapterOptions,
+): TtsAdapter {
   switch (engine) {
     case "orpheus_3b":
-      return new OrpheusLocalAdapter();
+    case "indic_speak":
     case "chatterbox_multilingual":
-    case "indic_f5":
-    case "indic_parler_tts":
-      return new PythonWorkerTtsAdapter(engine);
+      return new PythonWorkerTtsAdapter(engine, options);
     case "maya2_native":
       throw new Error(
         "Maya 2 Native (Maya3) is a cloud GPU primary engine. Export uncached lines with exportDialogueJob() for Kaggle/Colab execution instead of running locally.",

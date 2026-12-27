@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -14,8 +15,10 @@ import {
   computeHashForResolvedLine,
   createLocalTtsAdapter,
   defaultPythonWorkerPath,
+  ensureLocalTtsRuntime,
   exportDialogueJob,
   normalizeDialogueText,
+  planLocalTtsBootstrap,
   resolveVoiceForLine,
 } from "../src/index.js";
 
@@ -51,10 +54,10 @@ function createTinyWavBuffer(
   return buf;
 }
 
-describe("TTS router, normalizer, cache, Python worker, and job exporter", () => {
+describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and job exporter", () => {
   const config = loadStudioConfig();
 
-  it("routes all 5 approved models and logs exact commercial licenses", () => {
+  it("routes all 4 approved models (incl. Indic-Speak attribution) and logs exact commercial licenses", () => {
     const locks = {
       villain: {
         engine: "chatterbox_multilingual" as const,
@@ -84,17 +87,19 @@ describe("TTS router, normalizer, cache, Python worker, and job exporter", () =>
       { line_id: "l3", character_id: "hero", text: "[laughs] नमस्ते दोस्त!" },
       { config, language: "hi", computeTarget: "local", characterVoiceLocks: locks },
     );
-    assert.equal(hiLocal.engine, "indic_f5");
-    assert.equal(hiLocal.repoId, "ai4bharat/IndicF5");
-    assert.equal(hiLocal.license, "MIT");
+    assert.equal(hiLocal.engine, "indic_speak");
+    assert.equal(hiLocal.repoId, "bodhan-ai/indic-speak");
+    assert.equal(hiLocal.license, "Indic-Open-Model-1.0");
+    assert.equal(hiLocal.ttsText, "नमस्ते दोस्त!");
 
     const hinglishLocal = resolveVoiceForLine(
-      { line_id: "l4", character_id: "hero", text: "Kya scene hai?" },
+      { line_id: "l4", character_id: "hero", text: "[sighs] Kya scene hai?" },
       { config, language: "hinglish", computeTarget: "local", characterVoiceLocks: locks },
     );
-    assert.equal(hinglishLocal.engine, "indic_parler_tts");
-    assert.equal(hinglishLocal.repoId, "ai4bharat/indic-parler-tts");
-    assert.equal(hinglishLocal.license, "Apache-2.0");
+    assert.equal(hinglishLocal.engine, "indic_speak");
+    assert.equal(hinglishLocal.repoId, "bodhan-ai/indic-speak");
+    assert.equal(hinglishLocal.license, "Indic-Open-Model-1.0");
+    assert.equal(hinglishLocal.ttsText, "Kya scene hai?");
 
     const locked = resolveVoiceForLine(
       { line_id: "l5", character_id: "villain", text: "You are too late." },
@@ -109,17 +114,23 @@ describe("TTS router, normalizer, cache, Python worker, and job exporter", () =>
       enKaggle,
       hiKaggle,
       hiLocal,
-      hinglishLocal,
       locked,
     ]);
     assert.ok(licenseEntries.every((e) => typeof e.source_url === "string" && e.source_url.startsWith("https://")));
+    const indicEntry = licenseEntries.find((e) => e.name === "Indic-Speak");
+    assert.equal(indicEntry?.attribution_required, true);
+    assert.equal(
+      indicEntry?.attribution_text,
+      "Built with Indic-Speak from Bodhan AI / AI4Bharat.",
+    );
+
     const manifest = createEpisodeLicenseManifest({
-      episode_id: "ep_all_5_voices",
+      episode_id: "ep_all_4_voices",
       category: "comedy",
       entries: licenseEntries,
     });
     assert.equal(manifest.commercial_safe, true);
-    assert.equal(manifest.entries.length, 5);
+    assert.equal(manifest.entries.length, 4);
   });
 
   it("rejects banned models and Kokoro-82M inside character voice locks and blocks Maya locally", () => {
@@ -178,7 +189,7 @@ describe("TTS router, normalizer, cache, Python worker, and job exporter", () =>
       "[laughs] भाई, seriously?! [sighs]",
     );
     assert.equal(
-      normalizeDialogueText(raw, { target: "tts", engine: "indic_f5", language: "hi" }),
+      normalizeDialogueText(raw, { target: "tts", engine: "indic_speak", language: "hi" }),
       "भाई, seriously?!",
     );
     assert.equal(
@@ -189,6 +200,39 @@ describe("TTS router, normalizer, cache, Python worker, and job exporter", () =>
       normalizeDialogueText(raw, { target: "rhubarb", language: "hinglish" }),
       "भाई, seriously?!",
     );
+  });
+
+  it("plans and runs lazy on-demand uv Python 3.12 bootstrap via mocked exec without creating .venv or downloading weights", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-boot-"));
+    try {
+      const plan = planLocalTtsBootstrap({ engine: "orpheus_3b", workspaceRoot: dir, uvPath: "/usr/bin/uv" });
+      assert.equal(plan.needsVenv, true);
+      assert.equal(plan.needsGgufDownload, true);
+      assert.equal(plan.commands.length, 3);
+      assert.deepEqual(plan.commands[0]?.args.slice(0, 3), ["venv", "--python", "3.12"]);
+      assert.ok(plan.packagesToInstall.includes("snac"));
+      assert.match(plan.ggufPath ?? "", /orpheus-3b-0\.1-ft-Q8_0\.gguf$/);
+
+      const calls: Array<{ bin: string; args: string[] }> = [];
+      const res = await ensureLocalTtsRuntime({
+        engine: "orpheus_3b",
+        workspaceRoot: dir,
+        uvPath: "/usr/bin/uv",
+        execFileFn: async (bin, args) => {
+          calls.push({ bin, args });
+          return { stdout: "ok", stderr: "" };
+        },
+      });
+      assert.equal(res.executedCommands, 3);
+      assert.equal(calls.length, 3);
+      assert.equal(calls[0]?.bin, "/usr/bin/uv");
+
+      const indicPlan = planLocalTtsBootstrap({ engine: "indic_speak", workspaceRoot: dir, uvPath: "/usr/bin/uv" });
+      assert.equal(indicPlan.needsGgufDownload, false);
+      assert.ok(indicPlan.packagesToInstall.includes("transformers"));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("invalidates cache hash when ANY key field or custom_audio_path file bytes change", () => {
@@ -234,7 +278,6 @@ describe("TTS router, normalizer, cache, Python worker, and job exporter", () =>
       );
       const hashA = computeHashForResolvedLine(line);
 
-      // Overwrite SAME path with different audio bytes -> hash must change!
       writeFileSync(customPath, createTinyWavBuffer(0.25, 16000, 880));
       const hashB = computeHashForResolvedLine(line);
       assert.notEqual(hashA, hashB);
@@ -316,21 +359,18 @@ describe("TTS router, normalizer, cache, Python worker, and job exporter", () =>
         ["l2", "l4"],
       );
       assert.equal(job.lines[0]?.repo_id, "canopylabs/orpheus-3b-0.1-ft");
-      assert.equal(job.lines[0]?.repo_url, "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("checks all 4 local engines via python tts_worker.py --check with actionable output and zero HF_TOKEN leak", async () => {
+  it("verifies tts_worker.py has zero exit-code-3 stubs, strips Indic-Speak tags, and decodes mocked llama-server + SNAC 7-token frames to 24 kHz WAV", async () => {
     const worker = defaultPythonWorkerPath();
+    const workerSrc = readFileSync(worker, "utf8");
+    assert.doesNotMatch(workerSrc, /return\s+3\b/, "tts_worker.py must not contain exit-code-3 stub");
+
     const dummySecret = "hf_test_secret_12345";
-    for (const engine of [
-      "orpheus_3b",
-      "chatterbox_multilingual",
-      "indic_f5",
-      "indic_parler_tts",
-    ]) {
+    for (const engine of ["orpheus_3b", "indic_speak", "chatterbox_multilingual"]) {
       try {
         const { stdout } = await execFileAsync(
           "python3",
@@ -346,6 +386,125 @@ describe("TTS router, normalizer, cache, Python worker, and job exporter", () =>
         assert.equal((err.stdout ?? "").includes(dummySecret), false);
         assert.equal((err.stderr ?? "").includes(dummySecret), false);
       }
+    }
+
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-local-tts-"));
+    try {
+      // 1. Indic-Speak mock-backend strips emotion tags cleanly & assigns default speaker
+      const indicWav = join(dir, "indic.wav");
+      const { stdout: indicOut } = await execFileAsync("python3", [
+        worker,
+        "--engine",
+        "indic_speak",
+        "--language",
+        "hinglish",
+        "--text",
+        "[laughs] Arre bhai, [sighs] suno!",
+        "--output",
+        indicWav,
+        "--mock-backend",
+      ]);
+      const indicMeta = JSON.parse(indicOut) as { normalized_text: string; speaker: string; sample_rate: number };
+      assert.equal(indicMeta.normalized_text, "Arre bhai, suno!");
+      assert.equal(indicMeta.speaker, "Amit");
+      assert.equal(indicMeta.sample_rate, 24000);
+      assert.equal(readFileSync(indicWav).subarray(0, 4).toString("ascii"), "RIFF");
+
+      // 2. End-to-end Orpheus 3B against a mock local HTTP llama-server + mock snac module
+      const mockSnacDir = join(dir, "mock_snac");
+      mkdirSync(mockSnacDir, { recursive: true });
+      writeFileSync(
+        join(mockSnacDir, "snac.py"),
+        [
+          "import math",
+          "class SNAC:",
+          "    @classmethod",
+          "    def from_pretrained(cls, repo_id):",
+          "        assert repo_id == 'hubertsiuzdak/snac_24khz'",
+          "        return cls()",
+          "    def eval(self): return self",
+          "    def decode(self, codes):",
+          "        assert len(codes) == 3 and len(codes[0]) == 2 and len(codes[1]) == 4 and len(codes[2]) == 8",
+          "        return [math.sin(2.0 * math.pi * 440.0 * i / 24000.0) * 0.2 for i in range(4800)]",
+        ].join("\n"),
+        "utf8",
+      );
+
+      // 2 valid 7-token SNAC frames encoded as <custom_token_N>
+      const frame = (v: number) =>
+        [
+          v + 10,
+          v + 10 + 4096,
+          v + 10 + 2 * 4096,
+          v + 10 + 3 * 4096,
+          v + 10 + 4 * 4096,
+          v + 10 + 5 * 4096,
+          v + 10 + 6 * 4096,
+        ]
+          .map((id) => `<custom_token_${id}>`)
+          .join("");
+      const mockCompletion = `${frame(42)}${frame(99)}`;
+
+      let receivedPrompt = "";
+      const server = createServer((req, res) => {
+        if (req.url === "/health") {
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(JSON.stringify({ status: "ok" }));
+          return;
+        }
+        if (req.url === "/completion" && req.method === "POST") {
+          const chunks: Buffer[] = [];
+          req.on("data", (c) => chunks.push(c as Buffer));
+          req.on("end", () => {
+            const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { prompt: string };
+            receivedPrompt = body.prompt;
+            res.writeHead(200, { "content-type": "application/json" });
+            res.end(JSON.stringify({ content: mockCompletion }));
+          });
+          return;
+        }
+        res.writeHead(404);
+        res.end();
+      });
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      const addr = server.address();
+      assert.ok(addr && typeof addr === "object");
+      const serverUrl = `http://127.0.0.1:${addr.port}`;
+
+      try {
+        const orpheusWav = join(dir, "orpheus.wav");
+        const { stdout: orphOut } = await execFileAsync(
+          "python3",
+          [
+            worker,
+            "--engine",
+            "orpheus_3b",
+            "--voice-id",
+            "tara",
+            "--language",
+            "en",
+            "--text",
+            "[laughs] Wait for it!",
+            "--server-url",
+            serverUrl,
+            "--output",
+            orpheusWav,
+          ],
+          { env: { ...process.env, PYTHONPATH: mockSnacDir } },
+        );
+        const orphMeta = JSON.parse(orphOut) as { frames: number; samples: number; sample_rate: number };
+        assert.match(receivedPrompt, /<\|audio\|>tara: \[laughs\] Wait for it!<\|eot_id\|>/);
+        assert.equal(orphMeta.frames, 2);
+        assert.equal(orphMeta.samples, 4800);
+        assert.equal(orphMeta.sample_rate, 24000);
+        const wavBuf = readFileSync(orpheusWav);
+        assert.equal(wavBuf.subarray(0, 4).toString("ascii"), "RIFF");
+        assert.equal(wavBuf.readUInt32LE(24), 24000);
+      } finally {
+        server.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

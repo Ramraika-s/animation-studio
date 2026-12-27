@@ -21,6 +21,8 @@ Accept **only** these exact license values:
 - `YouTube-Audio-Library`
 - `Original-Work`
 - `Royalty-Free-Commercial` (permitted for commercial video production: Sonniss `#GameAudioGDC`, 99Sounds, Mixkit SFX, Sonilo, PacDV; strictly prohibit non-commercial libraries such as BBC Sound Effects RemArc)
+- `Indic-Open-Model-1.0` (commercial-safe with mandatory attribution: `"Built with Indic-Speak from Bodhan AI / AI4Bharat."`)
+- `SIL-OFL-1.1` (offline bundled open-source typography via `@fontsource/*`)
 
 Reject non-commercial (`NC`), research-only, share-alike traps incompatible with commercial publishing, unlicensed scrapes, or assets with unclear provenance. If an asset's license cannot be verified, do not use it.
 

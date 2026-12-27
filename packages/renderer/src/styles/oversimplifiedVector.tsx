@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { computeBlinkState, computeBreathingOffset, getMouthShapeAtMs, type RhubarbMouthShape } from "../engine/motion.js";
+import { getGenreTypography } from "../overlays/fonts.js";
 import type { MapOverlay, ShotCharacter } from "../scene/schema.js";
 import type { StylePackDefinition, StylePackRendererProps } from "./registry.js";
 
@@ -239,6 +240,7 @@ export function HistoryPuppetSvg(props: {
 
 function renderOversimplifiedShot(props: StylePackRendererProps): ReactNode {
   const { scene, shot, frame, timeMs, shotProgress, layout, brand, lipsyncByCharacter } = props;
+  const typo = getGenreTypography("oversimplified_vector", scene.language);
 
   return (
     <div
@@ -256,7 +258,7 @@ function renderOversimplifiedShot(props: StylePackRendererProps): ReactNode {
           overlay={shot.map_overlay}
           progress={shotProgress}
           accentColor={brand.accent}
-          fontFamily={brand.font_family}
+          fontFamily={typo.displayStack}
         />
       ) : null}
 

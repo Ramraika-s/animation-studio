@@ -33,7 +33,10 @@
         "repo_id": "canopylabs/orpheus-3b-0.1-ft",
         "repo_url": "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft",
         "license": "Apache-2.0",
-        "gated": true
+        "gated": true,
+        "gguf_repo_id": "unsloth/orpheus-3b-0.1-ft-GGUF",
+        "gguf_filename": "orpheus-3b-0.1-ft-Q8_0.gguf",
+        "gguf_quant": "Q8_0"
       },
       "chatterbox_multilingual": {
         "repo_id": "ResembleAI/chatterbox",
@@ -41,17 +44,14 @@
         "license": "MIT",
         "gated": false
       },
-      "indic_f5": {
-        "repo_id": "ai4bharat/IndicF5",
-        "repo_url": "https://huggingface.co/ai4bharat/IndicF5",
-        "license": "MIT",
-        "gated": true
-      },
-      "indic_parler_tts": {
-        "repo_id": "ai4bharat/indic-parler-tts",
-        "repo_url": "https://huggingface.co/ai4bharat/indic-parler-tts",
-        "license": "Apache-2.0",
-        "gated": true
+      "indic_speak": {
+        "repo_id": "bodhan-ai/indic-speak",
+        "repo_url": "https://huggingface.co/bodhan-ai/indic-speak",
+        "license": "Indic-Open-Model-1.0",
+        "gated": true,
+        "supports_emotion_tags": false,
+        "supports_cloning": false,
+        "required_attribution": "Built with Indic-Speak from Bodhan AI / AI4Bharat."
       }
     },
     "alignment": {
@@ -75,8 +75,14 @@
         "gated": false
       },
       "qwen_image_edit": {
-        "repo_id": "Qwen/Qwen-Image-Edit",
-        "repo_url": "https://huggingface.co/Qwen/Qwen-Image-Edit",
+        "repo_id": "unsloth/Qwen-Image-Edit-2511-GGUF",
+        "repo_url": "https://huggingface.co/unsloth/Qwen-Image-Edit-2511-GGUF",
+        "gguf_filename": "qwen-image-edit-2511-Q4_K_M.gguf",
+        "base_pipeline_repo_id": "Qwen/Qwen-Image-Edit-2511",
+        "lightning_repo_id": "lightx2v/Qwen-Image-Edit-2511-Lightning",
+        "lightning_repo_url": "https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning",
+        "lightning_4step_filename": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+        "lightning_8step_filename": "Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors",
         "license": "Apache-2.0",
         "gated": false
       },
@@ -101,8 +107,8 @@
         "sample_rate": 48000
       },
       "ace_step_1_5": {
-        "repo_id": "ACE-Music/Ace-Step1.5",
-        "repo_url": "https://huggingface.co/ACE-Music/Ace-Step1.5",
+        "repo_id": "ACE-Step/acestep-v15-xl-turbo-diffusers",
+        "repo_url": "https://huggingface.co/ACE-Step/acestep-v15-xl-turbo-diffusers",
         "license": "MIT",
         "gated": false
       }
@@ -132,7 +138,7 @@
         "supports_emotion_tags": true,
         "fallback_engines": [
           "chatterbox_multilingual",
-          "indic_f5"
+          "indic_speak"
         ]
       },
       "hinglish": {
@@ -145,7 +151,7 @@
         "supports_emotion_tags": true,
         "fallback_engines": [
           "chatterbox_multilingual",
-          "indic_parler_tts"
+          "indic_speak"
         ]
       }
     },
@@ -163,28 +169,28 @@
         ]
       },
       "hi": {
-        "engine": "indic_f5",
-        "model": "IndicF5",
-        "repo_id": "ai4bharat/IndicF5",
-        "repo_url": "https://huggingface.co/ai4bharat/IndicF5",
-        "license": "MIT",
-        "default_voice_id": "indic_f5_default",
+        "engine": "indic_speak",
+        "model": "Indic-Speak",
+        "repo_id": "bodhan-ai/indic-speak",
+        "repo_url": "https://huggingface.co/bodhan-ai/indic-speak",
+        "license": "Indic-Open-Model-1.0",
+        "default_voice_id": "Amit",
         "supports_emotion_tags": false,
+        "required_attribution": "Built with Indic-Speak from Bodhan AI / AI4Bharat.",
         "fallback_engines": [
-          "indic_parler_tts",
           "chatterbox_multilingual"
         ]
       },
       "hinglish": {
-        "engine": "indic_parler_tts",
-        "model": "Indic Parler-TTS",
-        "repo_id": "ai4bharat/indic-parler-tts",
-        "repo_url": "https://huggingface.co/ai4bharat/indic-parler-tts",
-        "license": "Apache-2.0",
-        "default_voice_id": "indic_parler_default",
+        "engine": "indic_speak",
+        "model": "Indic-Speak",
+        "repo_id": "bodhan-ai/indic-speak",
+        "repo_url": "https://huggingface.co/bodhan-ai/indic-speak",
+        "license": "Indic-Open-Model-1.0",
+        "default_voice_id": "Amit",
         "supports_emotion_tags": false,
+        "required_attribution": "Built with Indic-Speak from Bodhan AI / AI4Bharat.",
         "fallback_engines": [
-          "indic_f5",
           "chatterbox_multilingual"
         ]
       }
@@ -194,15 +200,29 @@
     "comedy": {
       "display_name": "Comedy",
       "brand_profile": {
-        "channel_name": "PLACEHOLDER_COMEDY_CHANNEL",
+        "channel_name": "",
+        "logo_path": "",
         "watermark": {
           "path": "assets/shared/comedy/watermark.png",
-          "position": "bottom_right",
+          "position": "top_left",
           "opacity": 0.75
         },
+        "burn_watermark_16x9": false,
+        "burn_watermark_9x16": false,
+        "intro_style": "cold_open_then_sting",
+        "intro_sting_duration_sec": 2,
+        "cold_open_default_sec": 8,
+        "mid_video_cta": "none",
+        "outro_end_screen_sec": 10,
         "intro_sting_path": "assets/shared/comedy/intro_sting.wav",
         "outro_sting_path": "assets/shared/comedy/outro_sting.wav",
-        "font_family": "Comic Neue",
+        "font_family": "Bangers",
+        "typography": {
+          "display_font": "Bangers",
+          "body_font": "Fredoka",
+          "devanagari_display_font": "Baloo 2",
+          "devanagari_body_font": "Baloo 2"
+        },
         "color_palette": {
           "primary": "#1E1E24",
           "secondary": "#FFD166",
@@ -252,15 +272,29 @@
     "history": {
       "display_name": "History",
       "brand_profile": {
-        "channel_name": "PLACEHOLDER_HISTORY_CHANNEL",
+        "channel_name": "",
+        "logo_path": "",
         "watermark": {
           "path": "assets/shared/history/watermark.png",
-          "position": "bottom_right",
+          "position": "top_left",
           "opacity": 0.75
         },
+        "burn_watermark_16x9": false,
+        "burn_watermark_9x16": false,
+        "intro_style": "cold_open_then_sting",
+        "intro_sting_duration_sec": 2,
+        "cold_open_default_sec": 8,
+        "mid_video_cta": "subtle_lower_third",
+        "outro_end_screen_sec": 10,
         "intro_sting_path": "assets/shared/history/intro_sting.wav",
         "outro_sting_path": "assets/shared/history/outro_sting.wav",
-        "font_family": "Montserrat",
+        "font_family": "Cinzel",
+        "typography": {
+          "display_font": "Cinzel",
+          "body_font": "Oswald",
+          "devanagari_display_font": "Yatra One",
+          "devanagari_body_font": "Noto Sans Devanagari"
+        },
         "color_palette": {
           "primary": "#264653",
           "secondary": "#E9C46A",
@@ -310,15 +344,29 @@
     "dark_romance": {
       "display_name": "Dark Romance",
       "brand_profile": {
-        "channel_name": "PLACEHOLDER_DARK_ROMANCE_CHANNEL",
+        "channel_name": "",
+        "logo_path": "",
         "watermark": {
           "path": "assets/shared/dark_romance/watermark.png",
-          "position": "bottom_right",
+          "position": "top_left",
           "opacity": 0.65
         },
+        "burn_watermark_16x9": false,
+        "burn_watermark_9x16": false,
+        "intro_style": "cold_open_then_sting",
+        "intro_sting_duration_sec": 2,
+        "cold_open_default_sec": 8,
+        "mid_video_cta": "none",
+        "outro_end_screen_sec": 10,
         "intro_sting_path": "assets/shared/dark_romance/intro_sting.wav",
         "outro_sting_path": "assets/shared/dark_romance/outro_sting.wav",
-        "font_family": "Cinzel",
+        "font_family": "Playfair Display",
+        "typography": {
+          "display_font": "Playfair Display",
+          "body_font": "Plus Jakarta Sans",
+          "devanagari_display_font": "Rozha One",
+          "devanagari_body_font": "Noto Sans Devanagari"
+        },
         "color_palette": {
           "primary": "#1A1025",
           "secondary": "#7B2D5F",

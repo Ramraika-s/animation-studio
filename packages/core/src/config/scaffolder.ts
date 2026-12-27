@@ -185,15 +185,23 @@ export function scaffoldNewCategory(options: ScaffoldCategoryOptions): ScaffoldC
   const categoryConfig = CategoryConfigSchema.parse({
     display_name: displayName,
     brand_profile: {
-      channel_name: `PLACEHOLDER_${categoryId.toUpperCase()}_CHANNEL`,
+      channel_name: "",
+      logo_path: "",
       watermark: {
         path: `assets/shared/${categoryId}/watermark.png`,
-        position: "bottom_right",
+        position: "top_left",
         opacity: 0.75,
       },
+      burn_watermark_16x9: false,
+      burn_watermark_9x16: false,
+      intro_style: "cold_open_then_sting",
+      intro_sting_duration_sec: 2,
+      cold_open_default_sec: 8,
+      mid_video_cta: "none",
+      outro_end_screen_sec: 10,
       intro_sting_path: `assets/shared/${categoryId}/intro_sting.wav`,
       outro_sting_path: `assets/shared/${categoryId}/outro_sting.wav`,
-      font_family: "Montserrat",
+      font_family: "Cinzel",
       color_palette: {
         primary: "#1E222A",
         secondary: "#4A5568",

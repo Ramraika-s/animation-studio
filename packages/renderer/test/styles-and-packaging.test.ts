@@ -3,22 +3,28 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import type { ReactElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { bundle } from "@remotion/bundler";
 import { createCharacterBible, createLocationBible } from "@animation-studio/cloud";
-import { loadStudioConfig } from "@animation-studio/core";
+import { createEpisodeLicenseManifest, loadStudioConfig } from "@animation-studio/core";
 import {
   AnimatedCaptions,
+  BrandChrome,
   ThumbnailComposition,
+  buildFontLicenseEntries,
+  computeBrandChromeTiming,
   computeResponsiveLayout,
+  getGenreFontSpecs,
   getStylePack,
   hasStylePack,
   registerStylePack,
+  sanitizeBrandLabel,
   type EpisodeScene,
 } from "../src/index.js";
-import { formatYouTubeTimestamp, generateYouTubeMetadata } from "../src/packaging/metadata.js";
+import { INDIC_SPEAK_ATTRIBUTION, formatYouTubeTimestamp, generateYouTubeMetadata } from "../src/packaging/metadata.js";
 import { buildVaapiFfmpegArgs, reencodeWithVaapi, renderEpisodePipeline } from "../src/render/pipeline.js";
-import { stageEpisodePublicAssets } from "../src/render/staging.js";
+import { stageEpisodePublicAssets, stageGenreFontsIntoPublic } from "../src/render/staging.js";
 
 const BRAND = {
   primary: "#1A1025",
@@ -262,7 +268,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     // All 3 Thumbnail variants
     for (const variant of ["dramatic_closeup", "versus_split", "hook_reaction"] as const) {
       assert.match(
-        renderToStaticMarkup(ThumbnailComposition({ variant, title: "Contract", hookText: "RUN", brand: BRAND }) as ReactElement),
+        renderToStaticMarkup(createElement(ThumbnailComposition, { variant, title: "Contract", hookText: "RUN", brand: BRAND }) as ReactElement),
         new RegExp(`data-variant="${variant}"`),
       );
     }
@@ -313,5 +319,169 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
       () => renderEpisodePipeline({ scenePath: "/nonexistent/scene.json", outputDir: "/tmp/out" }),
       /verify:scene failed/i,
     );
+  });
+
+  it("injects Indic-Speak YouTube description attribution ONLY when present in licenses.json", () => {
+    const config = loadStudioConfig();
+    const comedyBrand = config.categories.comedy!.brand_profile;
+    const scene = makeTwoShotScene("rg_bucket_comic", "rhubarb_mouth_flaps");
+
+    // Without Indic-Speak -> attribution MUST be omitted
+    const orpheusLic = createEpisodeLicenseManifest({
+      episode_id: "ep_no_indic",
+      category: "comedy",
+      entries: [
+        {
+          asset_id: "orpheus",
+          kind: "voice_model",
+          name: "Orpheus 3B",
+          provider_or_author: "Canopy Labs",
+          license: "Apache-2.0",
+          verified_at: "2026-12-27T00:00:00.000Z",
+        },
+      ],
+    });
+    const metaWithout = generateYouTubeMetadata({ scene, brandProfile: comedyBrand, licenses: orpheusLic });
+    assert.equal(metaWithout.description.includes(INDIC_SPEAK_ATTRIBUTION), false);
+    assert.equal(metaWithout.channel_name, "");
+
+    // With Indic-Speak -> attribution MUST be appended automatically
+    const indicLic = createEpisodeLicenseManifest({
+      episode_id: "ep_with_indic",
+      category: "comedy",
+      entries: [
+        {
+          asset_id: "indic_speak",
+          kind: "voice_model",
+          name: "Indic-Speak",
+          provider_or_author: "Bodhan AI / AI4Bharat",
+          license: "Indic-Open-Model-1.0",
+          attribution_required: true,
+          attribution_text: INDIC_SPEAK_ATTRIBUTION,
+          verified_at: "2026-12-27T00:00:00.000Z",
+        },
+      ],
+    });
+    const metaWith = generateYouTubeMetadata({ scene, brandProfile: comedyBrand, licenses: indicLic });
+    assert.equal(metaWith.description.includes(INDIC_SPEAK_ATTRIBUTION), true);
+  });
+
+  it("renders BrandChrome IntroSting + OutroEndScreen cleanly on 16:9 with empty channel_name and omits on 9:16 Shorts", () => {
+    assert.equal(sanitizeBrandLabel("", "Episode Title"), "Episode Title");
+    assert.equal(sanitizeBrandLabel("PLACEHOLDER_COMEDY_CHANNEL", "Episode Title"), "Episode Title");
+    assert.equal(sanitizeBrandLabel("My Channel", "Episode Title"), "Episode Title");
+    assert.equal(sanitizeBrandLabel("TBD", "Episode Title"), "Episode Title");
+
+    // 16:9 timing: intro NEVER at 0ms, outro = 10s
+    const wideTiming = computeBrandChromeTiming({
+      aspect: "16:9",
+      totalDurationMs: 120_000,
+      introStyle: "cold_open_then_sting",
+      introStingDurationSec: 2,
+      coldOpenDefaultSec: 8,
+      midVideoCta: "subtle_lower_third",
+      outroEndScreenSec: 10,
+    });
+    assert.equal(wideTiming.showIntroSting, true);
+    assert.ok(wideTiming.introStartMs >= 5_000);
+    assert.equal(wideTiming.showMidVideoCta, true);
+    assert.equal(wideTiming.outroDurationMs, 10_000);
+    assert.equal(wideTiming.totalCompositionDurationMs, 130_000);
+
+    // 9:16 Shorts timing: ALWAYS 0s intro/CTA/outro
+    const shortTiming = computeBrandChromeTiming({
+      aspect: "9:16",
+      totalDurationMs: 45_000,
+      introStyle: "cold_open_then_sting",
+      midVideoCta: "subtle_lower_third",
+      outroEndScreenSec: 10,
+    });
+    assert.equal(shortTiming.showIntroSting, false);
+    assert.equal(shortTiming.showMidVideoCta, false);
+    assert.equal(shortTiming.outroDurationMs, 0);
+    assert.equal(shortTiming.totalCompositionDurationMs, 45_000);
+
+    // 16:9 SSR with empty channel_name -> zero placeholder strings
+    const introHtml = renderToStaticMarkup(
+      BrandChrome({
+        aspect: "16:9",
+        stylePack: "webtoon_2_5d_drama",
+        channelName: "",
+        title: "The Midnight Contract",
+        position: "top_left",
+        opacity: 0.7,
+        fontFamily: "Playfair Display",
+        accentColor: "#D4AF37",
+        isIntro: true,
+        introProgress: 0.5,
+        isOutro: true,
+        nextEpisodeTease: "The Final Vow",
+      }) as ReactElement,
+    );
+    assert.match(introHtml, /data-overlay="intro-sting"/);
+    assert.match(introHtml, /data-overlay="outro-end-screen"/);
+    assert.match(introHtml, /data-slot="youtube-next-video-box"/);
+    assert.match(introHtml, /data-slot="youtube-subscribe-circle"/);
+    assert.doesNotMatch(introHtml, /My Channel|PLACEHOLDER_|TBD/i);
+
+    // 9:16 SSR -> strictly omits intro sting, mid-video CTA, and outro end screen
+    const shortHtml = renderToStaticMarkup(
+      BrandChrome({
+        aspect: "9:16",
+        stylePack: "rg_bucket_comic",
+        channelName: "",
+        title: "Short Hook",
+        burnWatermark9x16: false,
+        position: "top_left",
+        opacity: 0.7,
+        fontFamily: "Bangers",
+        accentColor: "#EF476F",
+        isIntro: true,
+        isMidVideoCta: true,
+        isOutro: true,
+      }) as ReactElement,
+    );
+    assert.equal(shortHtml, "");
+  });
+
+  it("stages offline @fontsource .woff2 fonts, logs SIL-OFL-1.1, and passes @remotion/bundler smoke build", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-fonts-"));
+    let serveUrl: string | null = null;
+    try {
+      for (const pack of ["rg_bucket_comic", "oversimplified_vector", "webtoon_2_5d_drama"] as const) {
+        const pub = join(dir, pack);
+        const staged = stageGenreFontsIntoPublic(pack, pub);
+        assert.equal(staged.length, getGenreFontSpecs(pack).length);
+        for (const rel of staged) {
+          assert.equal(rel.startsWith("fonts/") && rel.endsWith(".woff2"), true);
+          assert.equal(existsSync(join(pub, rel)), true);
+        }
+        const fontLicenses = buildFontLicenseEntries(pack);
+        assert.ok(fontLicenses.length > 0);
+        assert.ok(fontLicenses.every((e) => e.license === "SIL-OFL-1.1"));
+      }
+
+      const entryPoint = join(import.meta.dirname, "..", "src", "index.ts");
+      serveUrl = await bundle({
+        entryPoint,
+        webpackOverride: (currentConfig) => ({
+          ...currentConfig,
+          resolve: {
+            ...currentConfig.resolve,
+            extensionAlias: {
+              ...(currentConfig.resolve?.extensionAlias ?? {}),
+              ".js": [".ts", ".tsx", ".js"],
+              ".jsx": [".tsx", ".jsx"],
+            },
+          },
+        }),
+      });
+      assert.equal(existsSync(serveUrl), true);
+    } finally {
+      if (serveUrl && existsSync(serveUrl)) {
+        rmSync(serveUrl, { recursive: true, force: true });
+      }
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -23,9 +23,9 @@ Audio carries retention and comedic/dramatic timing. Output must sound clean, ba
 ## Commercial-Safe Voice Stack & Routing
 Resolve every line from (1) Character Bible voice lock or (2) `studio_config.json` `voice_routing` for the active language and compute target—never guess models:
 - **Hindi & Hinglish (Cloud GPU primary):** `Maya 2 Native` (`Maya3`, `Apache-2.0`)
-- **English (Expressive primary):** `Orpheus 3B` (`Apache-2.0`)
+- **English (Expressive primary):** `Orpheus 3B` (`Apache-2.0`, local `llama.cpp` `Q8_0` GGUF fallback)
 - **Emotion-Dial / Cloning (EN & HI):** `Chatterbox Multilingual` (`MIT`)
-- **Local Hindi Fallbacks:** `IndicF5` (`MIT`) and `Indic Parler-TTS` (`Apache-2.0`)
+- **Local Hindi/Hinglish Fallback:** `Indic-Speak` (`bodhan-ai/indic-speak`, `Indic-Open-Model-1.0`, auto-attributes `"Built with Indic-Speak from Bodhan AI / AI4Bharat."`)
 
 ## Kaggle 80% Quota Policy
 Whenever Kaggle weekly GPU usage exceeds `max_weekly_quota_percent` (`80%`, `on_quota_exceeded: "prompt_user"`), **STOP and ask the user** whether to proceed via **Google Colab (`colab_fallback`)** or **Local laptop compute (`local`)**, and strictly follow the user's choice.

@@ -1,21 +1,40 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, extname, join, resolve } from "node:path";
 import { CharacterBibleSchema, LocationBibleSchema } from "@animation-studio/cloud";
 import type { BrandProfile } from "@animation-studio/core";
 import type { SimpleMouthCue } from "../engine/motion.js";
+import { getGenreFontSpecs } from "../overlays/fonts.js";
 import type { EpisodeScene } from "../scene/schema.js";
+
+const require = createRequire(import.meta.url);
 
 export interface StagedEpisodeAssets {
   scene: EpisodeScene;
   audioSrc?: string;
+  logoSrc?: string;
   watermarkSrc?: string;
+  introVideoSrc?: string;
+  introStingAudioSrc?: string;
+  outroBgmSrc?: string;
   lipsyncByCharacter: Record<string, SimpleMouthCue[]>;
   thumbnailAssets: {
     primaryCharacterSrc?: string;
     secondaryCharacterSrc?: string;
     backgroundSrc?: string;
   };
+  stagedFonts: string[];
   stagedFiles: string[];
+}
+
+export function stageGenreFontsIntoPublic(stylePack: string, publicDir: string): string[] {
+  const staged: string[] = [];
+  for (const spec of getGenreFontSpecs(stylePack)) {
+    const srcPath = require.resolve(`${spec.packageName}/files/${spec.filename}`);
+    const rel = copyIntoPublic(srcPath, publicDir, spec.publicPath);
+    staged.push(rel);
+  }
+  return staged;
 }
 
 function safeSlug(input: string): string {
@@ -66,10 +85,53 @@ export function stageEpisodePublicAssets(options: {
   }
 
   let watermarkSrc: string | undefined;
-  const wmCandidate = resolve(options.workspaceRoot ?? sceneDir, brandProfile.watermark.path);
-  if (existsSync(wmCandidate)) {
-    const ext = extname(wmCandidate) || ".png";
-    watermarkSrc = stageOnce(wmCandidate, `brand/watermark${ext}`);
+  const brandBase = options.workspaceRoot ?? sceneDir;
+  if (brandProfile.watermark.path.trim()) {
+    const wmCandidate = resolve(brandBase, brandProfile.watermark.path);
+    if (existsSync(wmCandidate)) {
+      const ext = extname(wmCandidate) || ".png";
+      watermarkSrc = stageOnce(wmCandidate, `brand/watermark${ext}`);
+    }
+  }
+
+  let logoSrc: string | undefined;
+  if (brandProfile.logo_path && brandProfile.logo_path.trim()) {
+    const logoCandidate = resolve(brandBase, brandProfile.logo_path);
+    if (existsSync(logoCandidate)) {
+      const ext = extname(logoCandidate) || ".png";
+      logoSrc = stageOnce(logoCandidate, `brand/logo${ext}`);
+    }
+  }
+
+  let introVideoSrc: string | undefined;
+  if (brandProfile.intro_video_path && brandProfile.intro_video_path.trim()) {
+    const cand = resolve(brandBase, brandProfile.intro_video_path);
+    if (existsSync(cand)) {
+      introVideoSrc = stageOnce(cand, `brand/intro${extname(cand) || ".mp4"}`);
+    }
+  }
+
+  let introStingAudioSrc: string | undefined;
+  if (brandProfile.intro_sting_audio_path && brandProfile.intro_sting_audio_path.trim()) {
+    const cand = resolve(brandBase, brandProfile.intro_sting_audio_path);
+    if (existsSync(cand)) {
+      introStingAudioSrc = stageOnce(cand, `brand/intro_sting${extname(cand) || ".wav"}`);
+    }
+  }
+
+  let outroBgmSrc: string | undefined;
+  if (brandProfile.outro_bgm_path && brandProfile.outro_bgm_path.trim()) {
+    const cand = resolve(brandBase, brandProfile.outro_bgm_path);
+    if (existsSync(cand)) {
+      outroBgmSrc = stageOnce(cand, `brand/outro_bgm${extname(cand) || ".wav"}`);
+    }
+  }
+
+  const stagedFonts = stageGenreFontsIntoPublic(scene.style_pack, publicDir);
+  for (const fontRel of stagedFonts) {
+    if (!stagedFiles.includes(fontRel)) {
+      stagedFiles.push(fontRel);
+    }
   }
 
   const charBibleCache = new Map<string, ReturnType<typeof CharacterBibleSchema.parse>>();
@@ -154,13 +216,18 @@ export function stageEpisodePublicAssets(options: {
   return {
     scene,
     ...(audioSrc ? { audioSrc } : {}),
+    ...(logoSrc ? { logoSrc } : {}),
     ...(watermarkSrc ? { watermarkSrc } : {}),
+    ...(introVideoSrc ? { introVideoSrc } : {}),
+    ...(introStingAudioSrc ? { introStingAudioSrc } : {}),
+    ...(outroBgmSrc ? { outroBgmSrc } : {}),
     lipsyncByCharacter,
     thumbnailAssets: {
       ...(primaryCharacterSrc ? { primaryCharacterSrc } : {}),
       ...(secondaryCharacterSrc ? { secondaryCharacterSrc } : {}),
       ...(backgroundSrc ? { backgroundSrc } : {}),
     },
+    stagedFonts,
     stagedFiles,
   };
 }

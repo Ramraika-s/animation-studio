@@ -7,6 +7,7 @@ import {
   CharacterBibleSchema,
   LocationBibleSchema,
   type ForgeBible,
+  type ForgeQualityTier,
   type SlotStatus,
 } from "./schema.js";
 
@@ -16,7 +17,25 @@ export interface ContactSheetSlotInput {
   slotNumber: number;
   slotName: string;
   status: SlotStatus;
+  qualityTier?: ForgeQualityTier;
   imagePath: string | null;
+}
+
+export function formatTierBadge(tier: ForgeQualityTier = "standard"): "4-step" | "8-step" | "HD" {
+  switch (tier) {
+    case "ultra_detail":
+      return "HD";
+    case "high":
+      return "8-step";
+    case "standard":
+    default:
+      return "4-step";
+  }
+}
+
+export function formatContactSheetSlotLabel(slot: Pick<ContactSheetSlotInput, "slotNumber" | "slotName" | "status" | "qualityTier">): string {
+  const tierBadge = formatTierBadge(slot.qualityTier);
+  return `[${slot.slotNumber}: ${slot.slotName}] ${tierBadge} · ${slot.status.toUpperCase()}`;
 }
 
 export interface ComposeContactSheetOptions {
@@ -116,7 +135,7 @@ export async function composeContactSheet(
 
       const labelFile = writeTextFile(
         `label_${i}.txt`,
-        `[${slot.slotNumber}: ${slot.slotName}] ${slot.status.toUpperCase()}`,
+        formatContactSheetSlotLabel(slot),
       );
       const badgeColor = statusBadgeColor(slot.status);
 
@@ -216,6 +235,7 @@ export async function composeBibleContactSheet(
     slotNumber: slot.slot_number,
     slotName: name,
     status: slot.status,
+    qualityTier: slot.quality_tier,
     imagePath: slot.image_path ? resolve(bibleDir, slot.image_path) : null,
   }));
 

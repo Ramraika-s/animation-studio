@@ -9,31 +9,34 @@ description: Create, update, approve, or surgically regenerate Dark Romance / 2.
 Produce a consistent, commercial-safe 2.5D Character Bible under `shows/<category>/series/<series_id>/cast/<character_id>/` with an approved **Checkpoint 2 Contact Sheet PNG**, locked `voice_lock`, optional `mouth_anchor`, and valid `Apache-2.0` / `MIT` license records.
 
 ## Approved Stack & Safety
-- Master portrait & consistent edits: **FLUX.2 Klein 4B** (`Apache-2.0`) + **Qwen-Image-Edit** (`Apache-2.0`) + **`rembg`** (`MIT`) via `@animation-studio/cloud` Forge workers.
-- Never use banned models (especially `FLUX.2 Klein 9B`, `XTTS-v2`, `edge-tts`, `Fish Audio S2-Pro`) or `Kokoro-82M`.
-- Before pushing to Kaggle, check the 80% weekly GPU quota guard. **If usage `>= 80%`, STOP and ask the user whether to use Google Colab (`colab_fallback`) or Local compute (`local`).** Never silently switch backends.
+- **Master generator:** `black-forest-labs/FLUX.2-klein-4B` (`Apache-2.0`, 4 steps, `guidance_scale=1.0`, CPU offload).
+- **Default unified edit engine:** `unsloth/Qwen-Image-Edit-2511-GGUF` (`qwen-image-edit-2511-Q4_K_M.gguf`, `Apache-2.0`) + `lightx2v/Qwen-Image-Edit-2511-Lightning` (`Apache-2.0`), running single-process on `cuda:0` to stay safely inside Kaggle's 30 GB host RAM.
+- **Cutouts:** `rembg` (`MIT`, `birefnet-general` default). Never use `FLUX.2 Klein 9B`, `bria-rmbg`, or banned models.
+- Before pushing to Kaggle, check the 80% weekly GPU quota guard. **If usage `>= 80%`, STOP and ask the user whether to use Google Colab (`colab_fallback`) or Local compute (`local`).**
+
+## 3-Tier Quality Routing & Anti-Hallucination Guard
+Every edit slot requires a non-empty **`preserve_invariants`** lock (bone structure, hairstyle, eye color, clothing folds, posture, framing, art style) and one quality tier:
+- **`standard` (`4-step` badge):** Lightning 4-step LoRA (`true_cfg_scale=1.0`). Default for `neutral`, `cold_smirk`, `intense_glare`, `furious`, `soft_smile`, `guarded`, `shocked`.
+- **`high` (`8-step` badge):** Lightning 8-step LoRA (`true_cfg_scale=1.0`). Default for `vulnerable` and subtle tear/blush lighting.
+- **`ultra_detail` (`HD` badge):** Base model with NO Lightning LoRA (`28–40` steps, default `32`, `true_cfg_scale=4.0`). Allowed ONLY with non-empty `detail_reason` and `detail_trigger` in `"micro_detail_refraction" | "hero_closeup_or_thumbnail" | "checkpoint2_regen_escalation" | "user_explicit_override"`.
+- **Batch cap:** Initial batch jobs reject `> 25%` `ultra_detail` slots (rounded up, min 1) unless `allow_ultra_detail_cap_override: true` is explicitly approved by the user.
 
 ## Outcome Flow
 
 ### 1. Define Character Bible (`character.json`)
-- Confirm `series_id`, `character_id` (safe lowercase slug), `name`, locked `style_prompt`, `master_seed`, and commercial-safe `voice_lock` (validated against `studio_config.json` and disallowed models).
-- Include default expression slots (`neutral`, `cold_smirk`, `intense_glare`, `vulnerable`, `shocked`, `furious`, `soft_smile`, `guarded`), each starting as `"pending"`.
-- If the show uses `lip_sync_mode: "mouth_flaps"`, capture `mouth_anchor` (`{ x, y, scale, rotation }`). Keep `mouth_anchor` optional for `"motion_comic_cuts"`.
+- Confirm `series_id`, `character_id`, `name`, locked `style_prompt`, `master_seed`, `voice_lock`, and optional `mouth_anchor` (required only for `lip_sync_mode: "mouth_flaps"`).
+- Default expression slots start `"pending"` with `preserve_invariants` and smart tier defaults (`vulnerable` → `high`, others → `standard`).
 
-### 2. Generate via Quota-Guarded Cloud Worker
-- Build `forge_job.json` through `@animation-studio/cloud` Forge manager.
-- Execute via Kaggle T4 × 2 (when quota `< 80%`) or generate a self-contained Colab `.ipynb` fallback when the user selects `colab_fallback`.
-- Ingest completed outputs with `ingestForgeOutput(...)` so licenses are validated, transparent PNGs are unpacked safely, and the Contact Sheet PNG is generated automatically with labeled slot numbers, names, and statuses.
+### 2. Generate & Ingest via Quota-Guarded Cloud Worker
+- Build `forge_job.json` with `createInitialForgeJob(...)`, run on Kaggle T4 (quota `< 80%`) or emit Colab `.ipynb` fallback.
+- Ingest via `ingestForgeOutput(...)` to validate licenses, unpack PNGs safely, and compose `contact_sheet.png` showing tier badges (`4-step`, `8-step`, `HD`).
 
 ### 3. Checkpoint 2 — Contact Sheet PNG Review (HARD STOP)
-- Present the composited `contact_sheet.png` to the user.
-- **STOP** and wait for approval or surgical slot feedback (e.g., `"regenerate #4 vulnerable softer with subtle tears"`).
+- Present `contact_sheet.png` to the user and **STOP** for explicit approval or surgical slot feedback (e.g., `"regenerate #4 vulnerable softer with subtle tears"`).
 
-### 4. Surgical Slot Regeneration (If Requested)
-- Use `createSurgicalRegenJob(biblePath, slotOverrides)` targeting slots by 1-based index (`#4`) or name (`"vulnerable"`).
-- Keep all untouched `"approved"` PNGs, `master_seed`, `voice_lock`, and `mouth_anchor` strictly unchanged.
-- Re-ingest and re-present the updated `contact_sheet.png` until every required slot is approved.
+### 4. Surgical Slot Regeneration (Auto-Escalates to `HD`)
+- Call `createSurgicalRegenJob(biblePath, slotOverrides)` — automatically escalates rejected slots to `quality_tier: "ultra_detail"` (`checkpoint2_regen_escalation`, 32 steps) unless the user explicitly asks for `"standard"` or `"high"`.
+- Untouched `"approved"` PNGs, `master_seed`, `voice_lock`, and `mouth_anchor` stay untouched. Re-ingest and re-present `contact_sheet.png`.
 
 ### 5. Finalize & Index
-- Mark approved slots `"approved"` in `character.json`.
-- Run `npm run sync:assets` so `assets/assets_index.json` exposes the newly approved expressions to `produce-episode` and `verify:scene`.
+- Mark approved slots `"approved"` in `character.json` and run `npm run sync:assets`.

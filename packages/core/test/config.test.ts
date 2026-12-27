@@ -35,8 +35,8 @@ describe("studio_config.json & loader", () => {
     assert.equal(config.voice_routing.kaggle.hi.engine, "maya2_native");
     assert.equal(config.voice_routing.kaggle.hinglish.engine, "maya2_native");
     assert.equal(config.voice_routing.local.en.engine, "orpheus_3b");
-    assert.equal(config.voice_routing.local.hi.engine, "indic_f5");
-    assert.equal(config.voice_routing.local.hinglish.engine, "indic_parler_tts");
+    assert.equal(config.voice_routing.local.hi.engine, "indic_speak");
+    assert.equal(config.voice_routing.local.hinglish.engine, "indic_speak");
     assert.equal(config.global.kaggle.secrets_dataset_slug, "animation-studio-secrets");
     assert.equal(
       config.global.kaggle.secrets_dataset_ref,
@@ -48,17 +48,40 @@ describe("studio_config.json & loader", () => {
     );
     assert.equal(config.model_registry.audio_forge.moss_soundeffect_v2.max_duration_sec, 30);
     assert.equal(config.model_registry.audio_forge.moss_soundeffect_v2.sample_rate, 48000);
-    assert.equal(config.model_registry.audio_forge.ace_step_1_5.repo_id, "ACE-Music/Ace-Step1.5");
+    assert.equal(
+      config.model_registry.audio_forge.ace_step_1_5.repo_id,
+      "ACE-Step/acestep-v15-xl-turbo-diffusers",
+    );
     assert.equal(config.model_registry.voice.maya2_native.repo_id, "maya-research/maya2-native");
     assert.equal(config.model_registry.voice.orpheus_3b.repo_id, "canopylabs/orpheus-3b-0.1-ft");
     assert.equal(config.model_registry.voice.orpheus_3b.gated, true);
+    assert.equal(config.model_registry.voice.orpheus_3b.gguf_repo_id, "unsloth/orpheus-3b-0.1-ft-GGUF");
+    assert.equal(config.model_registry.voice.orpheus_3b.gguf_filename, "orpheus-3b-0.1-ft-Q8_0.gguf");
+    assert.equal(config.model_registry.voice.orpheus_3b.gguf_quant, "Q8_0");
     assert.equal(config.model_registry.voice.chatterbox_multilingual.repo_id, "ResembleAI/chatterbox");
-    assert.equal(config.model_registry.voice.indic_f5.repo_id, "ai4bharat/IndicF5");
-    assert.equal(config.model_registry.voice.indic_parler_tts.repo_id, "ai4bharat/indic-parler-tts");
+    assert.equal(config.model_registry.voice.indic_speak.repo_id, "bodhan-ai/indic-speak");
+    assert.equal(config.model_registry.voice.indic_speak.license, "Indic-Open-Model-1.0");
+    assert.equal(config.model_registry.voice.indic_speak.supports_emotion_tags, false);
+    assert.equal(config.model_registry.voice.indic_speak.supports_cloning, false);
+    assert.equal(
+      config.model_registry.voice.indic_speak.required_attribution,
+      "Built with Indic-Speak from Bodhan AI / AI4Bharat.",
+    );
     assert.equal(config.model_registry.alignment.maya_transcribe.repo_id, "maya-research/maya-transcribe");
     assert.equal(config.model_registry.alignment.faster_whisper.repo_id, "SYSTRAN/faster-whisper");
     assert.equal(config.model_registry.forge.flux2_klein_4b.repo_id, "black-forest-labs/FLUX.2-klein-4B");
-    assert.equal(config.model_registry.forge.qwen_image_edit.repo_id, "Qwen/Qwen-Image-Edit");
+    assert.equal(
+      config.model_registry.forge.qwen_image_edit.repo_id,
+      "unsloth/Qwen-Image-Edit-2511-GGUF",
+    );
+    assert.equal(
+      config.model_registry.forge.qwen_image_edit.gguf_filename,
+      "qwen-image-edit-2511-Q4_K_M.gguf",
+    );
+    assert.equal(
+      config.model_registry.forge.qwen_image_edit.lightning_repo_id,
+      "lightx2v/Qwen-Image-Edit-2511-Lightning",
+    );
     assert.equal(config.model_registry.forge.rembg.default_model, "birefnet-general");
     assert.deepEqual(config.model_registry.forge.rembg.allowed_models, [
       "birefnet-general",
@@ -80,8 +103,13 @@ describe("studio_config.json & loader", () => {
       assert.ok(cat, `missing category ${id}`);
       assert.ok(["en", "hi", "hinglish"].includes(cat.active_language));
       assert.deepEqual(cat.language_presets, expectedPresets);
-      assert.ok(cat.brand_profile.channel_name.length > 0);
-      assert.ok(cat.brand_profile.watermark.path.length > 0);
+      assert.equal(cat.brand_profile.channel_name, "");
+      assert.equal(cat.brand_profile.logo_path, "");
+      assert.equal(cat.brand_profile.intro_style, "cold_open_then_sting");
+      assert.equal(cat.brand_profile.burn_watermark_16x9, false);
+      assert.equal(cat.brand_profile.burn_watermark_9x16, false);
+      assert.equal(cat.brand_profile.outro_end_screen_sec, 10);
+      assert.ok(cat.brand_profile.typography);
       assert.ok(cat.brand_profile.intro_sting_path.length > 0);
       assert.ok(cat.brand_profile.outro_sting_path.length > 0);
       assert.equal(cat.format_presets.shorts.aspect_ratio, "9:16");
@@ -93,8 +121,11 @@ describe("studio_config.json & loader", () => {
 
     assert.equal(config.categories.comedy?.format_presets.long_form.min_duration_minutes, 3);
     assert.equal(config.categories.comedy?.format_presets.long_form.max_duration_minutes, 6);
+    assert.equal(config.categories.comedy?.brand_profile.mid_video_cta, "none");
     assert.equal(config.categories.history?.format_presets.long_form.min_duration_minutes, 8);
     assert.equal(config.categories.history?.format_presets.long_form.max_duration_minutes, 12);
+    assert.equal(config.categories.history?.brand_profile.mid_video_cta, "subtle_lower_third");
+    assert.equal(config.categories.dark_romance?.brand_profile.mid_video_cta, "none");
 
     const dr = config.categories.dark_romance;
     assert.ok(dr);
