@@ -118,7 +118,7 @@ describe("studio_config.json & loader", () => {
       assert.ok(cat.brand_profile.outro_sting_path.length > 0);
       assert.equal(cat.format_presets.shorts.aspect_ratio, "9:16");
       assert.equal(cat.format_presets.shorts.min_count_per_episode, 2);
-      assert.equal(cat.format_presets.shorts.max_count_per_episode, 3);
+      assert.equal(cat.format_presets.shorts.max_count_per_episode, 4);
       assert.equal(cat.format_presets.shorts.min_duration_seconds, 30);
       assert.equal(cat.format_presets.shorts.max_duration_seconds, 60);
     }
@@ -158,11 +158,11 @@ describe("studio_config.json & loader", () => {
     assert.equal(config.categories.dark_romance?.brand_profile.color_palette.surface, "#1C1E22");
     assert.equal(config.categories.dark_romance?.brand_profile.color_palette.text, "#F2F4F7");
 
-    assert.equal(config.categories.comedy?.format_presets.long_form.min_duration_minutes, 3);
-    assert.equal(config.categories.comedy?.format_presets.long_form.max_duration_minutes, 6);
+    assert.equal(config.categories.comedy?.format_presets.long_form.min_duration_minutes, 9);
+    assert.equal(config.categories.comedy?.format_presets.long_form.max_duration_minutes, 13);
     assert.equal(config.categories.comedy?.brand_profile.mid_video_cta, "none");
-    assert.equal(config.categories.history?.format_presets.long_form.min_duration_minutes, 8);
-    assert.equal(config.categories.history?.format_presets.long_form.max_duration_minutes, 12);
+    assert.equal(config.categories.history?.format_presets.long_form.min_duration_minutes, 10);
+    assert.equal(config.categories.history?.format_presets.long_form.max_duration_minutes, 15);
     assert.equal(config.categories.history?.brand_profile.mid_video_cta, "subtle_lower_third");
     assert.equal(config.categories.dark_romance?.brand_profile.mid_video_cta, "none");
 
@@ -170,8 +170,8 @@ describe("studio_config.json & loader", () => {
     assert.ok(dr);
     assert.equal(dr.lip_sync_mode, "configurable_per_show");
     assert.deepEqual(dr.supported_show_lip_sync_modes, ["mouth_flaps", "motion_comic_cuts"]);
-    assert.equal(dr.format_presets.long_form.min_duration_minutes, 6);
-    assert.equal(dr.format_presets.long_form.max_duration_minutes, 10);
+    assert.equal(dr.format_presets.long_form.min_duration_minutes, 9);
+    assert.equal(dr.format_presets.long_form.max_duration_minutes, 12);
     assert.deepEqual(dr.format_presets.long_form.episodes_per_season, { min: 10, max: 12 });
     assert.equal(dr.format_presets.long_form.auto_recap_previously_on, true);
     assert.equal(dr.format_presets.long_form.cliffhanger_endings, true);
@@ -303,6 +303,27 @@ describe("studio_config.json & loader", () => {
                 ...valid.categories.comedy!.format_presets.long_form,
                 min_duration_minutes: 10,
                 max_duration_minutes: 5,
+              },
+            },
+          },
+        },
+      }).success,
+      false,
+    );
+
+    // Rejects Shorts > 60s at schema level
+    assert.equal(
+      StudioConfigSchema.safeParse({
+        ...valid,
+        categories: {
+          ...valid.categories,
+          comedy: {
+            ...valid.categories.comedy,
+            format_presets: {
+              ...valid.categories.comedy!.format_presets,
+              shorts: {
+                ...valid.categories.comedy!.format_presets.shorts,
+                max_duration_seconds: 65,
               },
             },
           },

@@ -260,15 +260,15 @@
         "structure": "standalone_or_episodic",
         "long_form": {
           "aspect_ratio": "16:9",
-          "min_duration_minutes": 3,
-          "max_duration_minutes": 6,
+          "min_duration_minutes": 9,
+          "max_duration_minutes": 13,
           "auto_recap_previously_on": false,
           "cliffhanger_endings": false
         },
         "shorts": {
           "aspect_ratio": "9:16",
           "min_count_per_episode": 2,
-          "max_count_per_episode": 3,
+          "max_count_per_episode": 4,
           "min_duration_seconds": 30,
           "max_duration_seconds": 60
         }
@@ -337,15 +337,15 @@
         "structure": "narrative_chapters",
         "long_form": {
           "aspect_ratio": "16:9",
-          "min_duration_minutes": 8,
-          "max_duration_minutes": 12,
+          "min_duration_minutes": 10,
+          "max_duration_minutes": 15,
           "auto_recap_previously_on": false,
           "cliffhanger_endings": false
         },
         "shorts": {
           "aspect_ratio": "9:16",
           "min_count_per_episode": 2,
-          "max_count_per_episode": 3,
+          "max_count_per_episode": 4,
           "min_duration_seconds": 30,
           "max_duration_seconds": 60
         }
@@ -419,8 +419,8 @@
         "structure": "serialized_episodes",
         "long_form": {
           "aspect_ratio": "16:9",
-          "min_duration_minutes": 6,
-          "max_duration_minutes": 10,
+          "min_duration_minutes": 9,
+          "max_duration_minutes": 12,
           "episodes_per_season": {
             "min": 10,
             "max": 12
@@ -431,7 +431,7 @@
         "shorts": {
           "aspect_ratio": "9:16",
           "min_count_per_episode": 2,
-          "max_count_per_episode": 3,
+          "max_count_per_episode": 4,
           "min_duration_seconds": 30,
           "max_duration_seconds": 60
         }

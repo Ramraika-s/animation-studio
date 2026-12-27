@@ -24,7 +24,15 @@ Track stage transitions via `transitionPipelineStage(...)` (`packages/core/src/p
 | `scene_verified` -> `checkpoint3_preview_pending` | Launch `npm run studio` for pacing, framing, lip-sync, caption, and mix sign-off. **HARD STOP**. |
 | `checkpoint3_preview_pending` -> `rendered` | Run `npm run render:episode -- <scene.json> [--out <dir>] [--vaapi]`, persist episode summary/reveals/cliffhanger to `story_bible.json`, and run `npm run sync:assets` if new assets were approved. |
 
+## Runtime & Pacing Targets (`studio_config.json`)
+- **`comedy`:** `9–13 min` (`540–780s`, ~1,450–2,100 words), 4–6 escalating acts/setpieces.
+- **`history`:** `10–15 min` (`600–900s`, ~1,600–2,400 words), 4–6 documentary chapters.
+- **`dark_romance`:** `9–12 min` (`540–720s`, ~1,250–1,800 words, allowing dramatic pauses), 3–4 dramatic acts.
+- **Shorts & Mid-Rolls:** Mark **`2–4` standalone `9:16` Shorts (`30–60s`)** per episode and place natural **1-second act/chapter transition breathers** around **~3–4 min** and **~7–8 min** (clean YouTube mid-roll placement, never mid-sentence).
+- **Unrestricted Settings:** Abstract ideas can be set anywhere in the world or in fictional worlds—never force an Indian setting.
+
 ## Non-Negotiable Safeguards
+- **Default Hardware Encode (Fedora):** Default `npm run render:episode` runs on Fedora Linux to `--vaapi` (AMD Radeon 780M hardware H.264), falling back cleanly to software `libx264` if VA-API is unavailable.
 - **Kaggle 80% Quota Guard:** Before pushing any Kaggle GPU job, check `.cache/cloud/kaggle_quota.json`. If current or projected weekly usage is `>= 80%`, **STOP and ask the user**: Google Colab (`colab_fallback`) or Local compute (`local`)? Never auto-fallback silently.
 - **No Throwaway Renders:** Never export speculative `.mp4` test videos; validate with `verify:scene` and `npm run studio`.
 - **Clean `shows/` Scope:** Keep `shows/` strictly for real user episodes and series bibles.
@@ -32,4 +40,4 @@ Track stage transitions via `transitionPipelineStage(...)` (`packages/core/src/p
 ## Verification Checklist
 - [ ] All mandatory human checkpoints explicitly approved (1, 2 if Dark Romance, 3).
 - [ ] `npm run verify:scene -- <path/to/scene.json>` exits `0` (`>= 3` framing shifts/min, approved assets, valid caption flags & `licenses.json`).
-- [ ] Final export produces `16:9` MP4, `2–3` native `9:16` Shorts, `3` Thumbnail PNGs, `.srt` tracks, `metadata.json`, and validated `licenses.json`.
+- [ ] Final export produces `16:9` MP4, `2–4` native `9:16` Shorts, `3` Thumbnail PNGs, `.srt` tracks, `metadata.json`, and validated `licenses.json`.

@@ -71,7 +71,7 @@ description: Apply when writing, storyboarding, designing assets, timing audio/c
 ## Storytelling & Pacing
 - Open with a clear 5-second visual hook before exposition.
 - Give emotional reveals, punchlines, or dramatic beats intentional holds and breathing room.
-- Structure episodes with clean chapter escalation and 2–3 self-contained 30–60s Shorts highlights.
+- Structure long-form episodes (\`9–15 min\`) with clean chapter escalation, natural 1-second mid-roll chapter breathers, and 2–4 self-contained 30–60s Shorts highlights.
 
 ## Audio & Licensing
 - Follow \`studio_config.json\` for default \`active_language\`, per-language caption burn-in flags (\`en\` ON, \`hi\`/\`hinglish\` OFF, \`export_srt: true\`), \`voice_routing\`, and \`-14 LUFS\` mastering.
@@ -238,15 +238,15 @@ export function scaffoldNewCategory(options: ScaffoldCategoryOptions): ScaffoldC
       structure: "standalone_or_episodic",
       long_form: {
         aspect_ratio: "16:9",
-        min_duration_minutes: 5,
-        max_duration_minutes: 10,
+        min_duration_minutes: 9,
+        max_duration_minutes: 15,
         auto_recap_previously_on: false,
         cliffhanger_endings: false,
       },
       shorts: {
         aspect_ratio: "9:16",
         min_count_per_episode: 2,
-        max_count_per_episode: 3,
+        max_count_per_episode: 4,
         min_duration_seconds: 30,
         max_duration_seconds: 60,
       },

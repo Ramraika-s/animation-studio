@@ -21,6 +21,7 @@ import {
   hasStylePack,
   registerStylePack,
   sanitizeBrandLabel,
+  stylizeCaptionProfanity,
   type EpisodeScene,
 } from "../src/index.js";
 import { INDIC_SPEAK_ATTRIBUTION, formatYouTubeTimestamp, generateYouTubeMetadata } from "../src/packaging/metadata.js";
@@ -265,6 +266,65 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
       AnimatedCaptions({ aspect: "16:9", flags: { burn_16x9: false, burn_9x16: false }, pages, timeMs: 100, region, fontFamily: "Montserrat", accentColor: "#FFD166" }),
       null,
     );
+
+    // Display-only caption profanity stylizer: case/punctuation/token preservation & zero false positives
+    const profanityCases: ReadonlyArray<[string, string]> = [
+      ["fuck", "f*ck"],
+      ["Fucking", "F*cking"],
+      ["FUCKED", "F*CKED"],
+      ["bullshit", "bullsh*t"],
+      ["Shit", "Sh*t"],
+      ["bitch", "b*tch"],
+      ["bastard", "b*stard"],
+      ["cunt", "c*nt"],
+      ["asshole", "a*shole"],
+      ["Assholes", "A*sholes"],
+      ["motherfucker", "motherf*cker"],
+      ["MotherFucker", "MotherF*cker"],
+      [" Fucking bullshit, asshole!", " F*cking bullsh*t, a*shole!"],
+      // Innocent substrings must NOT be masked
+      ["classic assassin scunthorpe shutter mishit account country", "classic assassin scunthorpe shutter mishit account country"],
+      // Standard dark/historical/mild vocabulary must remain untouched
+      ["kill blood murder war hell damn dead sin", "kill blood murder war hell damn dead sin"],
+    ];
+    for (const [input, expected] of profanityCases) {
+      assert.equal(stylizeCaptionProfanity(input), expected, `stylizeCaptionProfanity(${JSON.stringify(input)})`);
+    }
+
+    // SSR burned-in 16:9 & 9:16 captions stylize at display time without mutating pages or token count
+    const rawPages = [
+      {
+        text: "Fucking kill that bastard!",
+        startMs: 0,
+        durationMs: 2000,
+        tokens: [
+          { text: "Fucking", fromMs: 0, toMs: 500 },
+          { text: " kill", fromMs: 500, toMs: 1000 },
+          { text: " that", fromMs: 1000, toMs: 1500 },
+          { text: " bastard!", fromMs: 1500, toMs: 2000 },
+        ],
+      },
+    ];
+    const snapshotPages = structuredClone(rawPages);
+    for (const aspect of ["16:9", "9:16"] as const) {
+      const capHtml = renderToStaticMarkup(
+        AnimatedCaptions({
+          aspect,
+          flags: { burn_16x9: true, burn_9x16: true },
+          pages: rawPages,
+          timeMs: 100,
+          region,
+          fontFamily: "Montserrat",
+          accentColor: "#FFD166",
+        }) as ReactElement,
+      );
+      assert.match(capHtml, /F\*cking/);
+      assert.match(capHtml, /b\*stard!/);
+      assert.match(capHtml, / kill/);
+      assert.doesNotMatch(capHtml, /Fucking|bastard/);
+      assert.equal((capHtml.match(/<span\b/g) ?? []).length, rawPages[0]!.tokens.length);
+    }
+    assert.deepEqual(rawPages, snapshotPages);
 
     // All 3 Thumbnail variants
     for (const variant of ["dramatic_closeup", "versus_split", "hook_reaction"] as const) {

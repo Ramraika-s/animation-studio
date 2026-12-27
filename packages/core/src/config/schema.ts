@@ -297,7 +297,7 @@ export const FormatPresetsSchema = z
       min_count_per_episode: z.number().int().nonnegative(),
       max_count_per_episode: z.number().int().positive(),
       min_duration_seconds: z.number().positive(),
-      max_duration_seconds: z.number().positive(),
+      max_duration_seconds: z.number().positive().max(60),
     }),
   })
   .superRefine((val, ctx) => {

@@ -372,4 +372,72 @@ describe("EpisodeSceneSchema & verify:scene anti-template + Checkpoint 2 gate", 
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("supports 15-minute (900s / 27,000 frames @ 30fps) episodes with 225 shots and 4 Shorts while rejecting >60s Shorts", () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-scene-15m-"));
+    try {
+      const { scene, audioLibPath } = makeValidDarkRomanceScene(dir);
+      const shotTypes = ["wide", "medium", "closeup", "extreme_closeup"] as const;
+      const timeline = Array.from({ length: 225 }, (_, i) => ({
+        shot_id: `s${i + 1}`,
+        start_ms: i * 4000,
+        end_ms: (i + 1) * 4000,
+        camera: {
+          shot_type: shotTypes[i % shotTypes.length]!,
+          zoom: 1.0 + (i % 4) * 0.15,
+          pan_x: 0,
+          pan_y: 0,
+          shake: 0,
+          transition: "cut" as const,
+          transition_duration_ms: 0,
+        },
+        location_id: "penthouse",
+        location_variant: "rain",
+        characters: [
+          {
+            character_id: "aria",
+            slot: "center" as const,
+            facing: "right" as const,
+            pose: "idle",
+            expression: "neutral",
+            is_speaking: true,
+            props: [],
+          },
+        ],
+        props: [],
+        sfx_cues: [],
+      }));
+
+      const longScene = {
+        ...scene,
+        fps: 30,
+        anim_fps: 15,
+        timeline,
+        shorts_clips: [
+          { short_id: "short_01", title: "Hook 1", hook_line: "One.", start_ms: 0, end_ms: 45_000, reframe_strategy: "active_speaker" as const },
+          { short_id: "short_02", title: "Hook 2", hook_line: "Two.", start_ms: 180_000, end_ms: 230_000, reframe_strategy: "active_speaker" as const },
+          { short_id: "short_03", title: "Hook 3", hook_line: "Three.", start_ms: 420_000, end_ms: 480_000, reframe_strategy: "dramatic_pan" as const },
+          { short_id: "short_04", title: "Hook 4", hook_line: "Four.", start_ms: 840_000, end_ms: 900_000, reframe_strategy: "active_speaker" as const },
+        ],
+      };
+
+      const passRes = verifyScene(longScene, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.equal(passRes.valid, true, passRes.errors.join("\n"));
+      assert.equal(passRes.durationMs, 900_000);
+      assert.equal(Math.ceil((passRes.durationMs / 1000) * longScene.fps), 27_000);
+      assert.equal(longScene.timeline.length, 225);
+
+      const overShortScene = {
+        ...longScene,
+        shorts_clips: [
+          { short_id: "too_long", title: "Over Cap", hook_line: "Too long.", start_ms: 0, end_ms: 61_000, reframe_strategy: "active_speaker" as const },
+        ],
+      };
+      const failRes = verifyScene(overShortScene, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.equal(failRes.valid, false);
+      assert.ok(failRes.errors.some((e) => /too_long.*61\.0s/i.test(e)));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

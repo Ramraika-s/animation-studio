@@ -18,6 +18,7 @@ Always obey the resolved `language_presets` in `studio_config.json` (honoring no
 - **`comedy` (Zero Survival Skills):** `burn_captions_16x9: false`, `burn_captions_9x16: false` across **`en`, `hi`, and `hinglish`**; `export_srt: true`.
 - **`history` & `dark_romance`:** `en` -> `burn_captions_16x9: true`, `burn_captions_9x16: true`; `hi` & `hinglish` -> `false`; `export_srt: true` for all.
 - Keep burned captions (when enabled) legible, word-synced, high-contrast, and clear of faces and YouTube UI chrome.
+- **Display-Only Caption Profanity Rule:** Keep dialogue raw/unmasked in `script.md` and `scene.json` for accurate TTS + Rhubarb lip-sync; lightly stylize heavy profanity (`f*ck`, `sh*t`, `b*tch`, `c*nt`, `a*shole`, etc.) strictly at burned-in caption display time (`en` History & Dark Romance) without masking dark/historical words (`blood`, `kill`, `murder`, `war`, `dead`).
 
 ## Commercial-Safe Voice Stack & Quota Guard
 Resolve every line from Character Bible `voice_lock` or `studio_config.json` `voice_routing` (never substitute banned models or `Kokoro-82M`):

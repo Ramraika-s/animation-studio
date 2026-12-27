@@ -1547,7 +1547,8 @@
                   },
                   "max_duration_seconds": {
                     "type": "number",
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "maximum": 60
                   }
                 },
                 "required": [

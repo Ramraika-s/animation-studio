@@ -17,6 +17,7 @@ import {
 } from "./schema.js";
 
 export const MIN_FRAMING_SHIFTS_PER_MINUTE = 3.0;
+export const MAX_SHORT_DURATION_SECONDS = 60;
 
 export interface VerifySceneOptions {
   baseDir?: string;
@@ -127,6 +128,7 @@ export function verifyScene(
 
   if (resolvedCat) {
     const shortPreset = resolvedCat.category.format_presets.shorts;
+    const maxShortSec = Math.min(shortPreset.max_duration_seconds, MAX_SHORT_DURATION_SECONDS);
     for (const clip of scene.shorts_clips) {
       const clipDurSec = (clip.end_ms - clip.start_ms) / 1000;
       if (clip.end_ms > durationMs) {
@@ -136,11 +138,11 @@ export function verifyScene(
       }
       if (
         clipDurSec < shortPreset.min_duration_seconds ||
-        clipDurSec > shortPreset.max_duration_seconds
+        clipDurSec > maxShortSec
       ) {
         errors.push(
           `Short "${clip.short_id}" duration ${clipDurSec.toFixed(1)}s is outside category bounds ` +
-            `(${shortPreset.min_duration_seconds}–${shortPreset.max_duration_seconds}s)`,
+            `(${shortPreset.min_duration_seconds}–${maxShortSec}s)`,
         );
       }
     }

@@ -128,6 +128,8 @@ const launchExpectations = [
     burn_captions_16x9: false,
     burn_captions_9x16: false,
     mid_video_cta: "none",
+    min_duration_minutes: 9,
+    max_duration_minutes: 13,
     primary: "#9E3E3F",
     secondary: "#EFE3E3",
     background: "#221D1D",
@@ -144,6 +146,8 @@ const launchExpectations = [
     burn_captions_16x9: true,
     burn_captions_9x16: true,
     mid_video_cta: "subtle_lower_third",
+    min_duration_minutes: 10,
+    max_duration_minutes: 15,
     primary: "#E8B86D",
     secondary: "#F5EAD4",
     background: "#1C2522",
@@ -160,6 +164,8 @@ const launchExpectations = [
     burn_captions_16x9: true,
     burn_captions_9x16: true,
     mid_video_cta: "none",
+    min_duration_minutes: 9,
+    max_duration_minutes: 12,
     primary: "#8B1E2D",
     secondary: "#C8CCD2",
     background: "#070709",
@@ -184,6 +190,12 @@ for (const expected of launchExpectations) {
   assert.equal(cat.brand_profile.intro_style, "cold_open_then_sting");
   assert.equal(cat.brand_profile.outro_end_screen_sec, 10);
   assert.equal(cat.brand_profile.mid_video_cta, expected.mid_video_cta);
+  assert.equal(cat.format_presets.long_form.min_duration_minutes, expected.min_duration_minutes);
+  assert.equal(cat.format_presets.long_form.max_duration_minutes, expected.max_duration_minutes);
+  assert.equal(cat.format_presets.shorts.min_count_per_episode, 2);
+  assert.equal(cat.format_presets.shorts.max_count_per_episode, 4);
+  assert.equal(cat.format_presets.shorts.min_duration_seconds, 30);
+  assert.equal(cat.format_presets.shorts.max_duration_seconds, 60);
   assert.equal(cat.brand_profile.color_palette.primary, expected.primary);
   assert.equal(cat.brand_profile.color_palette.secondary, expected.secondary);
   assert.equal(cat.brand_profile.color_palette.background, expected.background);

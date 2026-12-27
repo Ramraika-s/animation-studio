@@ -138,7 +138,11 @@ export function RemotionRoot(): ReactNode {
           const clip = p.shortId
             ? p.scene?.shorts_clips.find((c) => c.short_id === p.shortId)
             : p.scene?.shorts_clips[0];
-          const durMs = clip ? clip.end_ms - clip.start_ms : p.scene ? Math.min(60000, getEpisodeDurationMs(p.scene)) : 4000;
+          const durMs = clip
+            ? Math.min(60_000, clip.end_ms - clip.start_ms)
+            : p.scene
+              ? Math.min(60_000, getEpisodeDurationMs(p.scene))
+              : 4000;
           return {
             fps,
             durationInFrames: Math.max(1, Math.ceil((durMs / 1000) * fps)),
