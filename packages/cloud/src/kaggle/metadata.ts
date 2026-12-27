@@ -1,3 +1,4 @@
+import { loadStudioEnv } from "@animation-studio/core";
 import { z } from "zod";
 
 export const KAGGLE_MCP_ENDPOINT = "https://www.kaggle.com/mcp";
@@ -48,6 +49,7 @@ export interface BuildKernelMetadataOptions {
 }
 
 export function buildKernelMetadata(options: BuildKernelMetadataOptions): KernelMetadata {
+  loadStudioEnv();
   return KernelMetadataSchema.parse({
     id: options.kernelSlug,
     title: options.title,
@@ -97,6 +99,7 @@ export function buildKaggleMcpJobSpec(options: {
   maxWallClockSec?: number;
   projectedGpuSeconds?: number;
 }): KaggleMcpJobSpec {
+  loadStudioEnv();
   const maxWallClockSec = options.maxWallClockSec ?? 1800;
   const projectedGpuSeconds = options.projectedGpuSeconds ?? maxWallClockSec;
   const outputManifestName =

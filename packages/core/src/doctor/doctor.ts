@@ -1,7 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { homedir } from "node:os";
+import { accessSync, constants as fsConstants, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import {
+  detectKaggleCredentials,
+  loadStudioEnv,
+  resolveRhubarbBinary,
+} from "../config/env.js";
 import { findWorkspaceRoot, formatZodIssues } from "../config/loader.js";
 import {
   generateStudioConfigJsonSchema,
@@ -32,6 +36,8 @@ export interface DoctorReport {
 export interface RunDoctorOptions {
   workspaceRoot?: string;
   ensureBrowser?: boolean;
+  env?: NodeJS.ProcessEnv;
+  homeDir?: string;
 }
 
 const REQUIRED_FFMPEG_FILTERS = [
@@ -213,11 +219,11 @@ function checkFfmpegAndVaapi(checks: DoctorCheckResult[]): void {
   });
 }
 
-function findRemotionBrowser(root: string): string | null {
+function findRemotionBrowser(root: string, homeDir?: string): string | null {
   const candidates = [
     join(root, "node_modules", ".remotion", "chrome-headless-shell"),
     join(root, "packages", "renderer", "node_modules", ".remotion", "chrome-headless-shell"),
-    join(homedir(), ".cache", "remotion", "chrome-headless-shell"),
+    ...(homeDir ? [join(homeDir, ".cache", "remotion", "chrome-headless-shell")] : []),
   ];
   for (const c of candidates) {
     if (existsSync(c)) {
@@ -227,7 +233,12 @@ function findRemotionBrowser(root: string): string | null {
   return null;
 }
 
-function checkRemotionStack(root: string, ensureBrowser: boolean, checks: DoctorCheckResult[]): void {
+function checkRemotionStack(
+  root: string,
+  ensureBrowser: boolean,
+  checks: DoctorCheckResult[],
+  envHomeDir?: string,
+): void {
   const pkgPaths = [
     join(root, "package.json"),
     ...WORKSPACE_PACKAGES.map((p) => join(root, "packages", p, "package.json")),
@@ -285,7 +296,7 @@ function checkRemotionStack(root: string, ensureBrowser: boolean, checks: Doctor
     }
   }
 
-  const browserPath = findRemotionBrowser(root);
+  const browserPath = findRemotionBrowser(root, envHomeDir);
   checks.push({
     id: "remotion.browser",
     section: "Remotion Stack",
@@ -304,40 +315,109 @@ function checkLipSyncAndCloud(
   checks: DoctorCheckResult[],
   maxWeeklyPercent: number,
   weeklyGpuHoursLimit: number,
+  env: NodeJS.ProcessEnv,
+  homeDir?: string,
 ): void {
-  const rhubarbRes = runCmd("rhubarb", ["--version"]);
-  checks.push({
-    id: "tools.rhubarb",
-    section: "Lip-Sync & Cloud",
-    status: rhubarbRes.ok ? "PASS" : "WARN",
-    summary: rhubarbRes.ok
-      ? `Rhubarb Lip Sync available (${rhubarbRes.stdout.split("\n")[0]})`
-      : "rhubarb CLI not found on PATH (optional until mouth-flap lip-sync)",
-    ...(!rhubarbRes.ok
-      ? {
-          hint: "Install Rhubarb Lip Sync v1.14.0 (MIT) from https://github.com/DanielSWolf/rhubarb-lip-sync/releases",
-        }
-      : {}),
-  });
+  const resolvedRhubarb = resolveRhubarbBinary({ workspaceRoot: root, env });
+  if (resolvedRhubarb.source !== "path") {
+    if (!existsSync(resolvedRhubarb.bin)) {
+      checks.push({
+        id: "tools.rhubarb",
+        section: "Lip-Sync & Cloud",
+        status: "WARN",
+        summary: `RHUBARB_PATH points to missing binary (${resolvedRhubarb.bin})`,
+        hint: "Place Rhubarb Lip Sync v1.14.0 at .tools/rhubarb/rhubarb (or update RHUBARB_PATH in .env).",
+      });
+    } else {
+      let executable = true;
+      try {
+        accessSync(resolvedRhubarb.bin, fsConstants.X_OK);
+      } catch {
+        executable = false;
+      }
+      if (!executable) {
+        checks.push({
+          id: "tools.rhubarb",
+          section: "Lip-Sync & Cloud",
+          status: "WARN",
+          summary: `RHUBARB_PATH binary is not executable (${resolvedRhubarb.bin})`,
+          hint: `Make it executable: chmod +x ${resolvedRhubarb.bin}`,
+        });
+      } else {
+        const rhubarbRes = runCmd(resolvedRhubarb.bin, ["--version"]);
+        checks.push({
+          id: "tools.rhubarb",
+          section: "Lip-Sync & Cloud",
+          status: rhubarbRes.ok ? "PASS" : "WARN",
+          summary: rhubarbRes.ok
+            ? `Rhubarb Lip Sync available via RHUBARB_PATH (${rhubarbRes.stdout.split("\n")[0]})`
+            : `RHUBARB_PATH failed --version (${resolvedRhubarb.bin})`,
+          ...(!rhubarbRes.ok
+            ? {
+                hint: "Verify the Rhubarb Lip Sync v1.14.0 binary and permissions at RHUBARB_PATH.",
+              }
+            : {}),
+        });
+      }
+    }
+  } else {
+    const rhubarbRes = runCmd("rhubarb", ["--version"]);
+    checks.push({
+      id: "tools.rhubarb",
+      section: "Lip-Sync & Cloud",
+      status: rhubarbRes.ok ? "PASS" : "WARN",
+      summary: rhubarbRes.ok
+        ? `Rhubarb Lip Sync available on PATH (${rhubarbRes.stdout.split("\n")[0]})`
+        : "rhubarb CLI not found via RHUBARB_PATH or PATH (optional until mouth-flap lip-sync)",
+      ...(!rhubarbRes.ok
+        ? {
+            hint: "Install Rhubarb Lip Sync v1.14.0 (MIT) into .tools/rhubarb/rhubarb and set RHUBARB_PATH=.tools/rhubarb/rhubarb in .env (https://github.com/DanielSWolf/rhubarb-lip-sync/releases).",
+          }
+        : {}),
+    });
+  }
 
   const kaggleRes = runCmd("kaggle", ["--version"]);
-  const kaggleJsonPath = join(homedir(), ".kaggle", "kaggle.json");
-  const hasKaggleCreds = existsSync(kaggleJsonPath) || Boolean(process.env.KAGGLE_USERNAME && process.env.KAGGLE_KEY);
-  checks.push({
-    id: "cloud.kaggle_cli",
-    section: "Lip-Sync & Cloud",
-    status: kaggleRes.ok && hasKaggleCreds ? "PASS" : "WARN",
-    summary: kaggleRes.ok
-      ? hasKaggleCreds
-        ? `Kaggle CLI & credentials ready (${kaggleRes.stdout})`
-        : `Kaggle CLI installed (${kaggleRes.stdout}), credentials missing`
-      : "kaggle CLI not installed on PATH (optional; Kaggle MCP also supported)",
-    ...(!(kaggleRes.ok && hasKaggleCreds)
-      ? {
-          hint: "Install with pipx/pip (`pip install kaggle`) and place credentials in ~/.kaggle/kaggle.json, or configure Kaggle MCP (https://www.kaggle.com/mcp).",
-        }
-      : {}),
-  });
+  const creds = detectKaggleCredentials({ env, homeDir });
+
+  if (creds.hasValidKgatToken && creds.hasUsername) {
+    checks.push({
+      id: "cloud.kaggle_cli",
+      section: "Lip-Sync & Cloud",
+      status: "PASS",
+      summary: kaggleRes.ok
+        ? `Kaggle API token (KGAT_***) & username configured + Kaggle CLI (${kaggleRes.stdout})`
+        : "Kaggle API token (KGAT_***) & username configured for Kaggle MCP/API (kaggle CLI not installed globally; optional)",
+    });
+  } else if (creds.hasApiToken && (!creds.hasValidKgatToken || !creds.hasUsername)) {
+    const reasons: string[] = [];
+    if (!creds.hasValidKgatToken) reasons.push("KAGGLE_API_TOKEN must start with KGAT_");
+    if (!creds.hasUsername) reasons.push("KAGGLE_USERNAME is missing");
+    checks.push({
+      id: "cloud.kaggle_cli",
+      section: "Lip-Sync & Cloud",
+      status: "WARN",
+      summary: `Kaggle API token configuration incomplete (${reasons.join("; ")})`,
+      hint: "Set both KAGGLE_API_TOKEN=KGAT_... and KAGGLE_USERNAME=... in root .env (never commit .env).",
+    });
+  } else if (kaggleRes.ok && (creds.hasKaggleJson || creds.hasLegacyKeyPair)) {
+    checks.push({
+      id: "cloud.kaggle_cli",
+      section: "Lip-Sync & Cloud",
+      status: "PASS",
+      summary: `Kaggle CLI & credentials ready (${kaggleRes.stdout})`,
+    });
+  } else {
+    checks.push({
+      id: "cloud.kaggle_cli",
+      section: "Lip-Sync & Cloud",
+      status: "WARN",
+      summary: kaggleRes.ok
+        ? `Kaggle CLI installed (${kaggleRes.stdout}), credentials missing`
+        : "kaggle CLI not installed and no credentials configured (optional; Kaggle MCP supported)",
+      hint: "Set KAGGLE_API_TOKEN=KGAT_... and KAGGLE_USERNAME=... in root .env, place ~/.kaggle/kaggle.json, or configure Kaggle MCP (https://www.kaggle.com/mcp).",
+    });
+  }
 
   const quotaPath = join(root, ".cache", "cloud", "kaggle_quota.json");
   if (!existsSync(quotaPath)) {
@@ -612,14 +692,27 @@ function checkControlPlaneAndCustomizations(
 
 export function runStudioDoctor(options: RunDoctorOptions = {}): DoctorReport {
   const workspaceRoot = resolve(options.workspaceRoot ?? findWorkspaceRoot());
+  const env: NodeJS.ProcessEnv = options.env ? { ...options.env } : process.env;
+  if (options.env) {
+    loadStudioEnv(workspaceRoot, { env, force: true });
+  } else {
+    loadStudioEnv(workspaceRoot);
+  }
   const checks: DoctorCheckResult[] = [];
 
   checkRuntimesAndBuilds(workspaceRoot, checks);
   checkFfmpegAndVaapi(checks);
-  checkRemotionStack(workspaceRoot, options.ensureBrowser === true, checks);
+  checkRemotionStack(workspaceRoot, options.ensureBrowser === true, checks, options.homeDir);
   const { maxWeeklyPercent, weeklyGpuHoursLimit, estimatedTokens } =
     checkControlPlaneAndCustomizations(workspaceRoot, checks);
-  checkLipSyncAndCloud(workspaceRoot, checks, maxWeeklyPercent, weeklyGpuHoursLimit);
+  checkLipSyncAndCloud(
+    workspaceRoot,
+    checks,
+    maxWeeklyPercent,
+    weeklyGpuHoursLimit,
+    env,
+    options.homeDir,
+  );
   checkPythonWorkers(workspaceRoot, checks);
 
   const passCount = checks.filter((c) => c.status === "PASS").length;

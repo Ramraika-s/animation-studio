@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -14,6 +16,8 @@ import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import {
   loadStudioConfig,
+  loadStudioEnv,
+  resolveRhubarbBinary,
   runStudioDoctor,
   scaffoldNewCategory,
   syncAssetsIndex,
@@ -387,5 +391,101 @@ describe("runStudioDoctor", () => {
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
+  });
+});
+
+describe("loadStudioEnv, repo-local .tools/ Rhubarb & Kaggle KGAT token support", () => {
+  it("loads .env without overriding existing shell vars and resolves relative RHUBARB_PATH", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "studio-env-"));
+    try {
+      writeFileSync(
+        join(tmp, ".env"),
+        [
+          "# comment line",
+          "RHUBARB_PATH=.tools/rhubarb/rhubarb",
+          "KAGGLE_USERNAME=from_dotenv",
+          'CUSTOM_QUOTED="hello world"',
+          "export ALREADY_SET=from_dotenv",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const env: NodeJS.ProcessEnv = { ALREADY_SET: "from_shell" };
+      const res = loadStudioEnv(tmp, { env, force: true });
+      assert.equal(res.loaded, true);
+      assert.equal(env.ALREADY_SET, "from_shell");
+      assert.equal(env.KAGGLE_USERNAME, "from_dotenv");
+      assert.equal(env.CUSTOM_QUOTED, "hello world");
+      assert.equal(env.RHUBARB_PATH, join(tmp, ".tools", "rhubarb", "rhubarb"));
+
+      assert.deepEqual(resolveRhubarbBinary({ workspaceRoot: tmp, env: {} }), {
+        bin: "rhubarb",
+        source: "path",
+      });
+      assert.deepEqual(
+        resolveRhubarbBinary({ workspaceRoot: tmp, env: { RHUBARB_PATH: ".tools/rhubarb/rhubarb" } }),
+        { bin: join(tmp, ".tools", "rhubarb", "rhubarb"), source: "env" },
+      );
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("reports PASS for relative .tools/rhubarb and KGAT_ token + username without leaking secret", () => {
+    const tmp = createDoctorFixtureWorkspace();
+    const fakeHome = mkdtempSync(join(tmpdir(), "studio-home-"));
+    const secretToken = "KGAT_super_secret_do_not_leak_999";
+    const badToken = "BAD_raw_secret_must_not_leak_123";
+    try {
+      const rhubarbBin = join(tmp, ".tools", "rhubarb", "rhubarb");
+      mkdirSync(join(tmp, ".tools", "rhubarb"), { recursive: true });
+      writeFileSync(
+        rhubarbBin,
+        '#!/usr/bin/env sh\necho "Rhubarb Lip Sync version 1.14.0"\n',
+        "utf8",
+      );
+      chmodSync(rhubarbBin, 0o755);
+
+      writeFileSync(
+        join(tmp, ".env"),
+        [
+          "RHUBARB_PATH=.tools/rhubarb/rhubarb",
+          `KAGGLE_API_TOKEN=${secretToken}`,
+          "KAGGLE_USERNAME=demo_user",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const passReport = runStudioDoctor({ workspaceRoot: tmp, env: {}, homeDir: fakeHome });
+      assert.equal(passReport.ok, true);
+      assert.equal(passReport.checks.find((c) => c.id === "tools.rhubarb")?.status, "PASS");
+      assert.equal(passReport.checks.find((c) => c.id === "cloud.kaggle_cli")?.status, "PASS");
+      const serialized = JSON.stringify(passReport);
+      assert.equal(serialized.includes(secretToken), false, "KAGGLE_API_TOKEN leaked in doctor JSON!");
+
+      // Invalid token prefix -> WARN and no leakage
+      writeFileSync(
+        join(tmp, ".env"),
+        `KAGGLE_API_TOKEN=${badToken}\nKAGGLE_USERNAME=demo_user\n`,
+        "utf8",
+      );
+      const warnReport = runStudioDoctor({ workspaceRoot: tmp, env: {}, homeDir: fakeHome });
+      assert.equal(warnReport.checks.find((c) => c.id === "cloud.kaggle_cli")?.status, "WARN");
+      assert.equal(JSON.stringify(warnReport).includes(badToken), false, "Invalid token leaked in doctor JSON!");
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+      rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+
+  it("gitignores .tools/ and .env while keeping .env.example tracked", () => {
+    const ignoredTools = execFileSync(
+      "git",
+      ["check-ignore", "-q", ".tools/rhubarb/rhubarb"],
+      { cwd: REPO_ROOT },
+    );
+    assert.ok(ignoredTools !== null);
+    execFileSync("git", ["check-ignore", "-q", ".env"], { cwd: REPO_ROOT });
+    assert.throws(() => execFileSync("git", ["check-ignore", "-q", ".env.example"], { cwd: REPO_ROOT }));
   });
 });

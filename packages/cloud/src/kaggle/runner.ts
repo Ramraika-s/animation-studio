@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { promisify } from "node:util";
-import type { StudioConfig } from "@animation-studio/core";
+import { loadStudioEnv, type StudioConfig } from "@animation-studio/core";
 import type { KaggleQuotaGatekeeper, QuotaGateEvaluation } from "../quota/guard.js";
 
 const execFileAsync = promisify(execFile);
@@ -41,6 +41,7 @@ export async function pushDataset(
     versionMessage?: string;
   },
 ): Promise<{ stdout: string; stderr: string }> {
+  loadStudioEnv();
   const bin = options.kagglePath ?? process.env.KAGGLE_BIN ?? "kaggle";
   const timeout = options.timeoutMs ?? 120_000;
   const run = options.execFileFn ?? defaultExecFile;
@@ -68,6 +69,7 @@ export async function pushDataset(
 export async function pushKernel(
   options: KaggleCliBaseOptions & { dir: string },
 ): Promise<{ stdout: string; stderr: string }> {
+  loadStudioEnv();
   const bin = options.kagglePath ?? process.env.KAGGLE_BIN ?? "kaggle";
   const timeout = options.timeoutMs ?? 120_000;
   const run = options.execFileFn ?? defaultExecFile;
@@ -85,6 +87,7 @@ export async function pushKernel(
 export async function getKernelStatus(
   options: KaggleCliBaseOptions & { kernelSlug: string },
 ): Promise<{ statusText: string; rawStdout: string }> {
+  loadStudioEnv();
   const bin = options.kagglePath ?? process.env.KAGGLE_BIN ?? "kaggle";
   const timeout = options.timeoutMs ?? 60_000;
   const run = options.execFileFn ?? defaultExecFile;
@@ -103,6 +106,7 @@ export async function getKernelStatus(
 export async function downloadKernelOutput(
   options: KaggleCliBaseOptions & { kernelSlug: string; outDir: string },
 ): Promise<{ outDir: string; stdout: string }> {
+  loadStudioEnv();
   const bin = options.kagglePath ?? process.env.KAGGLE_BIN ?? "kaggle";
   const timeout = options.timeoutMs ?? 300_000;
   const run = options.execFileFn ?? defaultExecFile;
@@ -151,6 +155,7 @@ export type RunKaggleJobResult =
  * Refuses to push when >= 80% and NEVER silently auto-falls back.
  */
 export async function runKaggleJob(options: RunKaggleJobOptions): Promise<RunKaggleJobResult> {
+  loadStudioEnv();
   const quotaGate = options.gatekeeper.evaluateBeforePush(
     options.config,
     options.projectedGpuSeconds,

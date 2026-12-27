@@ -1,5 +1,8 @@
+import { loadStudioEnv } from "@animation-studio/core";
 import { fetchFreesoundCc0 } from "../library/freesound.js";
 import { syncAudioLibrary } from "../library/sync.js";
+
+loadStudioEnv();
 
 function parseFlag(args: string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);

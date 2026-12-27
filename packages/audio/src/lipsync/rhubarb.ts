@@ -3,7 +3,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import type { LanguageCode, ShowLipSyncMode } from "@animation-studio/core";
+import {
+  loadStudioEnv,
+  resolveRhubarbBinary,
+  type LanguageCode,
+  type ShowLipSyncMode,
+} from "@animation-studio/core";
 import { z } from "zod";
 import { normalizeDialogueText } from "../tts/normalizer.js";
 
@@ -111,8 +116,9 @@ export async function generateLipSync(options: GenerateLipSyncOptions): Promise<
     return LipSyncResultSchema.parse(cachedRaw);
   }
 
+  loadStudioEnv();
   const recognizer = selectRhubarbRecognizer(options.language);
-  const rhubarbBin = options.rhubarbPath ?? process.env.RHUBARB_PATH ?? "rhubarb";
+  const rhubarbBin = resolveRhubarbBinary({ rhubarbPath: options.rhubarbPath }).bin;
   const runExec = options.execFileFn ?? defaultExecFileRunner;
 
   const tempDir = mkdtempSync(join(tmpdir(), "anim-studio-rhubarb-"));

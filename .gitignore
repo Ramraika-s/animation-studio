@@ -23,6 +23,7 @@ tmp/
 temp/
 .cache/
 .remotion/
+.tools/
 *.raw
 *.pcm
 *.yuv
@@ -63,3 +64,6 @@ __pycache__/
 Thumbs.db
 *.swp
 *~
+
+
+.agents/mcp_config.json
