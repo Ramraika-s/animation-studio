@@ -207,8 +207,7 @@ function renderRgBucketShot(props: StylePackRendererProps): ReactNode {
         style={{
           position: "absolute",
           inset: 0,
-          backgroundImage:
-            "radial-gradient(rgba(30,30,36,0.06) 1px, transparent 1px)",
+          backgroundImage: `radial-gradient(${brand.muted ?? "#5C5151"}44 1.25px, transparent 1.25px)`,
           backgroundSize: "14px 14px",
         }}
       />
@@ -280,13 +279,14 @@ function renderRgBucketShot(props: StylePackRendererProps): ReactNode {
             left: "50%",
             transform: "translateX(-50%) rotate(-1.5deg)",
             padding: "10px 26px",
-            backgroundColor: brand.secondary,
-            border: `4px solid ${brand.primary}`,
+            backgroundColor: brand.primary,
+            border: `4px solid ${brand.secondary}`,
             color: brand.text,
             fontFamily: typo.displayStack,
             fontWeight: 400,
             fontSize: 38,
             zIndex: 10,
+            boxShadow: `6px 6px 0 ${brand.muted ?? "#5C5151"}`,
           }}
         >
           {shot.cutaway_text}

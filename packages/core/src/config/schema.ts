@@ -217,14 +217,26 @@ export const BrandProfileSchema = z
       .string()
       .default("")
       .describe("Shared channel brand name across languages for this category (empty until finalized)."),
+    handle: z
+      .string()
+      .default("")
+      .describe("Channel handle (e.g., @zero_survivalskills) shown in subtle 9:16 safe-zone watermark."),
     logo_path: z.string().default("").describe("Optional channel logo path relative to repo root."),
     watermark: z.strictObject({
       path: z.string().default(""),
       position: z.enum(["top_left", "top_right", "bottom_left", "bottom_right"]),
       opacity: z.number().min(0).max(1),
     }),
+    watermark_opacity: z
+      .number()
+      .min(0.1)
+      .max(0.6)
+      .default(0.3)
+      .describe("Opacity (0.1-0.6) for subtle anti-reupload watermark badge."),
     burn_watermark_16x9: z.boolean().default(false),
     burn_watermark_9x16: z.boolean().default(false),
+    burn_captions_16x9: z.boolean().default(true),
+    burn_captions_9x16: z.boolean().default(true),
     intro_style: z.enum(["none", "cold_open_then_sting"]).default("cold_open_then_sting"),
     intro_sting_duration_sec: z.number().min(0).max(4).default(2),
     cold_open_default_sec: z.number().min(0).max(30).default(8),
@@ -242,6 +254,8 @@ export const BrandProfileSchema = z
       secondary: HexColorSchema,
       accent: HexColorSchema,
       background: HexColorSchema,
+      muted: HexColorSchema.optional(),
+      surface: HexColorSchema.optional(),
       text: HexColorSchema,
     }),
   })

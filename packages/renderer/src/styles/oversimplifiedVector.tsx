@@ -116,8 +116,8 @@ export function AnimatedSvgMap(props: {
             top: 28,
             left: 36,
             padding: "10px 22px",
-            backgroundColor: "#1D2D35",
-            color: "#F4F1DE",
+            backgroundColor: "#1C2522",
+            color: "#F5EAD4",
             border: `4px solid ${accentColor}`,
             fontFamily,
             fontWeight: 900,
@@ -135,11 +135,11 @@ export function AnimatedSvgMap(props: {
             right: 36,
             padding: "10px 22px",
             backgroundColor: accentColor,
-            color: "#1D2D35",
+            color: "#1C2522",
             fontFamily,
             fontWeight: 900,
             fontSize: 28,
-            border: "4px solid #1D2D35",
+            border: "4px solid #1C2522",
           }}
         >
           {overlay.stat_callout}

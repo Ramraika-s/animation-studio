@@ -200,15 +200,19 @@
     "comedy": {
       "display_name": "Comedy",
       "brand_profile": {
-        "channel_name": "",
-        "logo_path": "",
+        "channel_name": "Zero Survival Skills",
+        "handle": "@zero_survivalskills",
+        "logo_path": "assets/shared/branding/zero-survival-skills.png",
         "watermark": {
-          "path": "assets/shared/comedy/watermark.png",
+          "path": "assets/shared/branding/zero-survival-skills.png",
           "position": "top_left",
-          "opacity": 0.75
+          "opacity": 0.3
         },
+        "watermark_opacity": 0.3,
         "burn_watermark_16x9": false,
-        "burn_watermark_9x16": false,
+        "burn_watermark_9x16": true,
+        "burn_captions_16x9": false,
+        "burn_captions_9x16": false,
         "intro_style": "cold_open_then_sting",
         "intro_sting_duration_sec": 2,
         "cold_open_default_sec": 8,
@@ -224,20 +228,21 @@
           "devanagari_body_font": "Baloo 2"
         },
         "color_palette": {
-          "primary": "#1E1E24",
-          "secondary": "#FFD166",
-          "accent": "#EF476F",
-          "background": "#FFF8E7",
-          "text": "#1A1A1A"
+          "primary": "#9E3E3F",
+          "secondary": "#EFE3E3",
+          "accent": "#9E3E3F",
+          "background": "#221D1D",
+          "muted": "#5C5151",
+          "text": "#EFE3E3"
         }
       },
       "style_pack": "rg_bucket_comic",
       "lip_sync_mode": "rhubarb_mouth_flaps",
-      "active_language": "en",
+      "active_language": "hinglish",
       "language_presets": {
         "en": {
-          "burn_captions_16x9": true,
-          "burn_captions_9x16": true,
+          "burn_captions_16x9": false,
+          "burn_captions_9x16": false,
           "export_srt": true
         },
         "hi": {
@@ -272,15 +277,19 @@
     "history": {
       "display_name": "History",
       "brand_profile": {
-        "channel_name": "",
-        "logo_path": "",
+        "channel_name": "Buried Timeline",
+        "handle": "@buriedtimeline_zero",
+        "logo_path": "assets/shared/branding/buried-timeline.png",
         "watermark": {
-          "path": "assets/shared/history/watermark.png",
+          "path": "assets/shared/branding/buried-timeline.png",
           "position": "top_left",
-          "opacity": 0.75
+          "opacity": 0.3
         },
+        "watermark_opacity": 0.3,
         "burn_watermark_16x9": false,
-        "burn_watermark_9x16": false,
+        "burn_watermark_9x16": true,
+        "burn_captions_16x9": true,
+        "burn_captions_9x16": true,
         "intro_style": "cold_open_then_sting",
         "intro_sting_duration_sec": 2,
         "cold_open_default_sec": 8,
@@ -296,11 +305,12 @@
           "devanagari_body_font": "Noto Sans Devanagari"
         },
         "color_palette": {
-          "primary": "#264653",
-          "secondary": "#E9C46A",
-          "accent": "#E76F51",
-          "background": "#F4F1DE",
-          "text": "#1D2D35"
+          "primary": "#E8B86D",
+          "secondary": "#F5EAD4",
+          "accent": "#E8B86D",
+          "background": "#1C2522",
+          "muted": "#5E7574",
+          "text": "#F5EAD4"
         }
       },
       "style_pack": "oversimplified_vector",
@@ -344,15 +354,19 @@
     "dark_romance": {
       "display_name": "Dark Romance",
       "brand_profile": {
-        "channel_name": "",
-        "logo_path": "",
+        "channel_name": "Midnight Alibi",
+        "handle": "@midnight_alibi",
+        "logo_path": "assets/shared/branding/midnight-alibi.png",
         "watermark": {
-          "path": "assets/shared/dark_romance/watermark.png",
+          "path": "assets/shared/branding/midnight-alibi.png",
           "position": "top_left",
-          "opacity": 0.65
+          "opacity": 0.3
         },
+        "watermark_opacity": 0.3,
         "burn_watermark_16x9": false,
-        "burn_watermark_9x16": false,
+        "burn_watermark_9x16": true,
+        "burn_captions_16x9": true,
+        "burn_captions_9x16": true,
         "intro_style": "cold_open_then_sting",
         "intro_sting_duration_sec": 2,
         "cold_open_default_sec": 8,
@@ -368,11 +382,12 @@
           "devanagari_body_font": "Noto Sans Devanagari"
         },
         "color_palette": {
-          "primary": "#1A1025",
-          "secondary": "#7B2D5F",
-          "accent": "#D4AF37",
-          "background": "#0E0814",
-          "text": "#F2E9E4"
+          "primary": "#8B1E2D",
+          "secondary": "#C8CCD2",
+          "accent": "#8B1E2D",
+          "background": "#070709",
+          "surface": "#1C1E22",
+          "text": "#F2F4F7"
         }
       },
       "style_pack": "webtoon_2_5d_drama",

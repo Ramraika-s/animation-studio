@@ -14,21 +14,25 @@ import {
 import { getEpisodeDurationMs, type EpisodeScene } from "./scene/schema.js";
 
 const DEFAULT_BRAND = {
-  channel_name: "",
+  channel_name: "Zero Survival Skills",
+  handle: "@zero_survivalskills",
   watermark_position: "top_left" as const,
-  watermark_opacity: 0.75,
+  watermark_opacity: 0.3,
   burn_watermark_16x9: false,
-  burn_watermark_9x16: false,
+  burn_watermark_9x16: true,
+  burn_captions_16x9: false,
+  burn_captions_9x16: false,
   intro_style: "cold_open_then_sting" as const,
   intro_sting_duration_sec: 2,
   cold_open_default_sec: 8,
   mid_video_cta: "none" as const,
   outro_end_screen_sec: 10,
-  primary: "#1E1E24",
-  secondary: "#FFD166",
-  accent: "#EF476F",
-  background: "#FFF8E7",
-  text: "#1A1A1A",
+  primary: "#9E3E3F",
+  secondary: "#EFE3E3",
+  accent: "#9E3E3F",
+  background: "#221D1D",
+  muted: "#5C5151",
+  text: "#EFE3E3",
   font_family: "Bangers",
 };
 
@@ -37,7 +41,7 @@ const DEFAULT_SCENE: EpisodeScene = {
   episode_id: "studio_preview_placeholder",
   category: "comedy",
   title: "Studio Preview",
-  language: "en",
+  language: "hinglish",
   style_pack: "rg_bucket_comic",
   lip_sync_mode: "rhubarb_mouth_flaps",
   fps: 24,
@@ -84,7 +88,7 @@ const DEFAULT_EPISODE_PROPS: EpisodeCompositionProps = {
   scene: DEFAULT_SCENE,
   aspect: "16:9",
   brand: DEFAULT_BRAND,
-  captionFlags: { burn_16x9: true, burn_9x16: true },
+  captionFlags: { burn_16x9: false, burn_9x16: false },
   captionPages: [],
 };
 

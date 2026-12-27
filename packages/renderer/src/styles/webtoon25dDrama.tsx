@@ -71,7 +71,7 @@ function renderWebtoonShot(props: StylePackRendererProps): ReactNode {
           position: "absolute",
           inset: -40,
           transform: `translate(${bgParallaxX}px, ${layout.cameraTranslateY * 0.25}px) scale(${1.05 + shotProgress * 0.03})`,
-          background: `linear-gradient(180deg, ${brand.primary} 0%, ${brand.background} 100%)`,
+          background: `linear-gradient(180deg, ${brand.surface ?? brand.primary} 0%, ${brand.background} 100%)`,
         }}
       >
         {shot.location_image_src ? (
@@ -133,7 +133,7 @@ function renderWebtoonShot(props: StylePackRendererProps): ReactNode {
                     height: "100%",
                     borderRadius: 12,
                     border: `2px solid ${brand.accent}`,
-                    backgroundColor: "rgba(26,16,37,0.55)",
+                    backgroundColor: `${brand.surface ?? "#1C1E22"}cc`,
                   }}
                 />
               )}
@@ -176,7 +176,7 @@ function renderWebtoonShot(props: StylePackRendererProps): ReactNode {
               y1={d.y}
               x2={d.x - 6}
               y2={d.y + d.len}
-              stroke="rgba(210,225,255,0.45)"
+              stroke={brand.secondary ? `${brand.secondary}77` : "rgba(200,204,210,0.45)"}
               strokeWidth={1.6}
             />
           ))}
@@ -231,7 +231,7 @@ function renderWebtoonShot(props: StylePackRendererProps): ReactNode {
             left: "50%",
             transform: "translateX(-50%)",
             padding: "14px 32px",
-            backgroundColor: "rgba(14,8,20,0.82)",
+            backgroundColor: `${brand.surface ?? brand.background}dd`,
             border: `2px solid ${brand.accent}`,
             color: brand.text,
             fontFamily: typo.displayStack,

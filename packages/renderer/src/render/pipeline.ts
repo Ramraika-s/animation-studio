@@ -133,15 +133,18 @@ export async function renderEpisodePipeline(
 
     const brand = {
       channel_name: brandProfile.channel_name,
+      handle: brandProfile.handle,
       ...(staged.logoSrc ? { logo_src: staged.logoSrc } : {}),
       ...(staged.watermarkSrc ? { watermark_src: staged.watermarkSrc } : {}),
       ...(staged.introVideoSrc ? { intro_video_src: staged.introVideoSrc } : {}),
       ...(staged.introStingAudioSrc ? { intro_sting_audio_src: staged.introStingAudioSrc } : {}),
       ...(staged.outroBgmSrc ? { outro_bgm_src: staged.outroBgmSrc } : {}),
       watermark_position: brandProfile.watermark.position,
-      watermark_opacity: brandProfile.watermark.opacity,
+      watermark_opacity: brandProfile.watermark_opacity,
       burn_watermark_16x9: brandProfile.burn_watermark_16x9,
       burn_watermark_9x16: brandProfile.burn_watermark_9x16,
+      burn_captions_16x9: brandProfile.burn_captions_16x9,
+      burn_captions_9x16: brandProfile.burn_captions_9x16,
       intro_style: brandProfile.intro_style,
       intro_sting_duration_sec: brandProfile.intro_sting_duration_sec,
       cold_open_default_sec: brandProfile.cold_open_default_sec,
@@ -151,6 +154,8 @@ export async function renderEpisodePipeline(
       secondary: brandProfile.color_palette.secondary,
       accent: brandProfile.color_palette.accent,
       background: brandProfile.color_palette.background,
+      ...(brandProfile.color_palette.muted ? { muted: brandProfile.color_palette.muted } : {}),
+      ...(brandProfile.color_palette.surface ? { surface: brandProfile.color_palette.surface } : {}),
       text: brandProfile.color_palette.text,
       font_family: brandProfile.font_family,
     };

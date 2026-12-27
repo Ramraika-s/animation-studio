@@ -1141,6 +1141,11 @@
                 "description": "Shared channel brand name across languages for this category (empty until finalized).",
                 "type": "string"
               },
+              "handle": {
+                "default": "",
+                "description": "Channel handle (e.g., @zero_survivalskills) shown in subtle 9:16 safe-zone watermark.",
+                "type": "string"
+              },
               "logo_path": {
                 "default": "",
                 "description": "Optional channel logo path relative to repo root.",
@@ -1175,12 +1180,27 @@
                 ],
                 "additionalProperties": false
               },
+              "watermark_opacity": {
+                "default": 0.3,
+                "description": "Opacity (0.1-0.6) for subtle anti-reupload watermark badge.",
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 0.6
+              },
               "burn_watermark_16x9": {
                 "default": false,
                 "type": "boolean"
               },
               "burn_watermark_9x16": {
                 "default": false,
+                "type": "boolean"
+              },
+              "burn_captions_16x9": {
+                "default": true,
+                "type": "boolean"
+              },
+              "burn_captions_9x16": {
+                "default": true,
                 "type": "boolean"
               },
               "intro_style": {
@@ -1285,6 +1305,14 @@
                     "type": "string",
                     "pattern": "^#[0-9A-Fa-f]{6}$"
                   },
+                  "muted": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "surface": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
                   "text": {
                     "type": "string",
                     "pattern": "^#[0-9A-Fa-f]{6}$"
@@ -1302,10 +1330,14 @@
             },
             "required": [
               "channel_name",
+              "handle",
               "logo_path",
               "watermark",
+              "watermark_opacity",
               "burn_watermark_16x9",
               "burn_watermark_9x16",
+              "burn_captions_16x9",
+              "burn_captions_9x16",
               "intro_style",
               "intro_sting_duration_sec",
               "cold_open_default_sec",

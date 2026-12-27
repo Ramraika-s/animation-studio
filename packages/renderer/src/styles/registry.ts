@@ -8,6 +8,8 @@ export interface StylePackBrandColors {
   secondary: string;
   accent: string;
   background: string;
+  muted?: string;
+  surface?: string;
   text: string;
   font_family: string;
 }

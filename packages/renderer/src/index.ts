@@ -6,6 +6,7 @@ registerRoot(RemotionRoot);
 export { RemotionRoot } from "./Root.js";
 export {
   EpisodeComposition,
+  EpisodeCompositionContent,
   type EpisodeCompositionProps,
 } from "./compositions/EpisodeComposition.js";
 export * from "./scene/schema.js";

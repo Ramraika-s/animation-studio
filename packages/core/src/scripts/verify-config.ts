@@ -104,17 +104,67 @@ assert.equal(
 );
 console.log("[PASS] studio_config.schema.json matches StudioConfigSchema");
 
-// 3. Verify launch categories, style packs, lip sync, and exact language caption presets
-const expectedLanguagePresets: Record<"en" | "hi" | "hinglish", LanguagePreset> = {
+// 3. Verify launch categories, locked brand profiles, style packs, lip sync, and caption presets
+const standardLanguagePresets: Record<"en" | "hi" | "hinglish", LanguagePreset> = {
   en: { burn_captions_16x9: true, burn_captions_9x16: true, export_srt: true },
+  hi: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
+  hinglish: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
+};
+const comedyLanguagePresets: Record<"en" | "hi" | "hinglish", LanguagePreset> = {
+  en: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
   hi: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
   hinglish: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
 };
 
 const launchExpectations = [
-  { id: "comedy", style_pack: "rg_bucket_comic", lip_sync_mode: "rhubarb_mouth_flaps" },
-  { id: "history", style_pack: "oversimplified_vector", lip_sync_mode: "rhubarb_mouth_flaps" },
-  { id: "dark_romance", style_pack: "webtoon_2_5d_drama", lip_sync_mode: "configurable_per_show" },
+  {
+    id: "comedy",
+    style_pack: "rg_bucket_comic",
+    lip_sync_mode: "rhubarb_mouth_flaps",
+    active_language: "hinglish",
+    channel_name: "Zero Survival Skills",
+    handle: "@zero_survivalskills",
+    logo_path: "assets/shared/branding/zero-survival-skills.png",
+    burn_captions_16x9: false,
+    burn_captions_9x16: false,
+    mid_video_cta: "none",
+    primary: "#9E3E3F",
+    secondary: "#EFE3E3",
+    background: "#221D1D",
+    presets: comedyLanguagePresets,
+  },
+  {
+    id: "history",
+    style_pack: "oversimplified_vector",
+    lip_sync_mode: "rhubarb_mouth_flaps",
+    active_language: "en",
+    channel_name: "Buried Timeline",
+    handle: "@buriedtimeline_zero",
+    logo_path: "assets/shared/branding/buried-timeline.png",
+    burn_captions_16x9: true,
+    burn_captions_9x16: true,
+    mid_video_cta: "subtle_lower_third",
+    primary: "#E8B86D",
+    secondary: "#F5EAD4",
+    background: "#1C2522",
+    presets: standardLanguagePresets,
+  },
+  {
+    id: "dark_romance",
+    style_pack: "webtoon_2_5d_drama",
+    lip_sync_mode: "configurable_per_show",
+    active_language: "en",
+    channel_name: "Midnight Alibi",
+    handle: "@midnight_alibi",
+    logo_path: "assets/shared/branding/midnight-alibi.png",
+    burn_captions_16x9: true,
+    burn_captions_9x16: true,
+    mid_video_cta: "none",
+    primary: "#8B1E2D",
+    secondary: "#C8CCD2",
+    background: "#070709",
+    presets: standardLanguagePresets,
+  },
 ] as const;
 
 for (const expected of launchExpectations) {
@@ -122,23 +172,42 @@ for (const expected of launchExpectations) {
   assert.ok(cat, `Missing launch category: ${expected.id}`);
   assert.equal(cat.style_pack, expected.style_pack);
   assert.equal(cat.lip_sync_mode, expected.lip_sync_mode);
-  assert.deepEqual(cat.language_presets, expectedLanguagePresets);
+  assert.equal(cat.active_language, expected.active_language);
+  assert.equal(cat.brand_profile.channel_name, expected.channel_name);
+  assert.equal(cat.brand_profile.handle, expected.handle);
+  assert.equal(cat.brand_profile.logo_path, expected.logo_path);
+  assert.equal(cat.brand_profile.burn_captions_16x9, expected.burn_captions_16x9);
+  assert.equal(cat.brand_profile.burn_captions_9x16, expected.burn_captions_9x16);
+  assert.equal(cat.brand_profile.burn_watermark_16x9, false);
+  assert.equal(cat.brand_profile.burn_watermark_9x16, true);
+  assert.equal(cat.brand_profile.watermark_opacity, 0.3);
+  assert.equal(cat.brand_profile.intro_style, "cold_open_then_sting");
+  assert.equal(cat.brand_profile.outro_end_screen_sec, 10);
+  assert.equal(cat.brand_profile.mid_video_cta, expected.mid_video_cta);
+  assert.equal(cat.brand_profile.color_palette.primary, expected.primary);
+  assert.equal(cat.brand_profile.color_palette.secondary, expected.secondary);
+  assert.equal(cat.brand_profile.color_palette.background, expected.background);
+  assert.deepEqual(cat.language_presets, expected.presets);
 }
+assert.equal(config.categories.comedy?.brand_profile.color_palette.muted, "#5C5151");
+assert.equal(config.categories.history?.brand_profile.color_palette.muted, "#5E7574");
+assert.equal(config.categories.dark_romance?.brand_profile.color_palette.surface, "#1C1E22");
+assert.equal(config.categories.dark_romance?.brand_profile.color_palette.text, "#F2F4F7");
 assert.deepEqual(
   config.categories.dark_romance?.supported_show_lip_sync_modes,
   ["mouth_flaps", "motion_comic_cuts"],
 );
-console.log("[PASS] Launch categories (comedy, history, dark_romance) and caption presets verified");
+console.log("[PASS] Launch categories (Zero Survival Skills, Buried Timeline, Midnight Alibi) and caption/watermark presets verified");
 
 // 4. Verify ad-hoc language override does not mutate config
-const comedyBefore = config.categories.comedy?.active_language;
-const resolvedOverride = resolveCategoryConfig(config, "comedy", { language: "hinglish" });
+const historyBefore = config.categories.history?.active_language;
+const resolvedOverride = resolveCategoryConfig(config, "history", { language: "hinglish" });
 assert.equal(resolvedOverride.activeLanguage, "hinglish");
 assert.equal(resolvedOverride.isLanguageOverride, true);
 assert.equal(resolvedOverride.captionPreset.burn_captions_16x9, false);
 assert.equal(resolvedOverride.captionPreset.burn_captions_9x16, false);
 assert.equal(resolvedOverride.captionPreset.export_srt, true);
-assert.equal(config.categories.comedy?.active_language, comedyBefore);
+assert.equal(config.categories.history?.active_language, historyBefore);
 console.log("[PASS] Ad-hoc language override works without mutating studio_config");
 
 // 5. Verify extensible CategoryConfigSchema supports additional categories without core edits

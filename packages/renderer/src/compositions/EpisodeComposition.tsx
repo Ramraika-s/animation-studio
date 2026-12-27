@@ -5,6 +5,7 @@ import { computeResponsiveLayout } from "../engine/layout.js";
 import type { SimpleMouthCue } from "../engine/motion.js";
 import {
   AnimatedCaptions,
+  shouldBurnCaptions,
   type CaptionBurnFlags,
   type CaptionPageItem,
 } from "../overlays/AnimatedCaptions.js";
@@ -26,12 +27,15 @@ export interface EpisodeCompositionProps {
   aspect: AspectRatio;
   brand: StylePackBrandColors & {
     channel_name: string;
+    handle?: string;
     logo_src?: string;
     watermark_src?: string;
     watermark_position: "top_left" | "top_right" | "bottom_left" | "bottom_right";
     watermark_opacity: number;
     burn_watermark_16x9?: boolean;
     burn_watermark_9x16?: boolean;
+    burn_captions_16x9?: boolean;
+    burn_captions_9x16?: boolean;
     intro_style?: "none" | "cold_open_then_sting";
     intro_sting_duration_sec?: number;
     cold_open_default_sec?: number;
@@ -48,23 +52,27 @@ export interface EpisodeCompositionProps {
   shortId?: string;
 }
 
-export function EpisodeComposition(props: EpisodeCompositionProps): ReactNode {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const { scene, aspect, brand, shortId } = props;
-
-  useGenreFonts(scene.style_pack);
+/**
+ * Pure SSR-testable render body for Episode16x9 and Short9x16 compositions.
+ * Strictly gates `<AnimatedCaptions />` by both `captionFlags` AND per-category
+ * `brand.burn_captions_16x9` / `brand.burn_captions_9x16` toggles.
+ */
+export function EpisodeCompositionContent(
+  props: EpisodeCompositionProps & { frame: number; fps: number },
+): ReactNode {
+  const { frame, fps, scene, aspect, brand, shortId } = props;
   const typo = getGenreTypography(scene.style_pack, scene.language);
 
   const shortClip = shortId
     ? scene.shorts_clips.find((c) => c.short_id === shortId)
     : undefined;
+  const effectiveAspect: AspectRatio = shortClip ? "9:16" : aspect;
   const audioWindow = computeShortAudioWindow(shortClip, fps);
   const timeMs = audioWindow.clipStartMs + (frame / fps) * 1000;
 
   const totalDurationMs = getEpisodeDurationMs(scene);
   const chromeTiming = computeBrandChromeTiming({
-    aspect: shortClip ? "9:16" : aspect,
+    aspect: effectiveAspect,
     totalDurationMs,
     ...(brand.intro_style ? { introStyle: brand.intro_style } : {}),
     ...(brand.intro_sting_duration_sec !== undefined
@@ -81,8 +89,7 @@ export function EpisodeComposition(props: EpisodeCompositionProps): ReactNode {
   });
 
   const isOutro =
-    aspect === "16:9" &&
-    !shortClip &&
+    effectiveAspect === "16:9" &&
     chromeTiming.outroDurationMs > 0 &&
     timeMs >= chromeTiming.outroStartMs;
   const isIntro =
@@ -98,6 +105,12 @@ export function EpisodeComposition(props: EpisodeCompositionProps): ReactNode {
     timeMs >= chromeTiming.ctaStartMs &&
     timeMs < chromeTiming.ctaEndMs;
 
+  const effectiveCaptionFlags: CaptionBurnFlags = {
+    burn_16x9: props.captionFlags.burn_16x9 && (brand.burn_captions_16x9 ?? true),
+    burn_9x16: props.captionFlags.burn_9x16 && (brand.burn_captions_9x16 ?? true),
+  };
+  const showCaptions = shouldBurnCaptions(effectiveAspect, effectiveCaptionFlags);
+
   const shot = getShotAtMs(scene.timeline, Math.min(timeMs, Math.max(0, totalDurationMs - 1)));
   if (!shot && !isOutro) {
     return <AbsoluteFill style={{ backgroundColor: brand.background }} />;
@@ -111,7 +124,7 @@ export function EpisodeComposition(props: EpisodeCompositionProps): ReactNode {
     const shotProgress = Math.min(1, Math.max(0, localMs / shotDurationMs));
 
     const layout = computeResponsiveLayout({
-      aspect,
+      aspect: effectiveAspect,
       characters: shot.characters,
       reframeStrategy: shortClip?.reframe_strategy ?? "active_speaker",
       camera: shot.camera,
@@ -136,15 +149,17 @@ export function EpisodeComposition(props: EpisodeCompositionProps): ReactNode {
           ...(props.lipsyncByCharacter ? { lipsyncByCharacter: props.lipsyncByCharacter } : {}),
         })}
 
-        <AnimatedCaptions
-          aspect={aspect}
-          flags={props.captionFlags}
-          pages={props.captionPages ?? []}
-          timeMs={timeMs}
-          region={layout.captionRegion}
-          fontFamily={typo.captionStack}
-          accentColor={brand.accent}
-        />
+        {showCaptions ? (
+          <AnimatedCaptions
+            aspect={effectiveAspect}
+            flags={effectiveCaptionFlags}
+            pages={props.captionPages ?? []}
+            timeMs={timeMs}
+            region={layout.captionRegion}
+            fontFamily={typo.captionStack}
+            accentColor={brand.accent}
+          />
+        ) : null}
       </>
     );
   };
@@ -162,15 +177,17 @@ export function EpisodeComposition(props: EpisodeCompositionProps): ReactNode {
       {renderShotBody()}
 
       <BrandChrome
-        aspect={shortClip ? "9:16" : aspect}
+        aspect={effectiveAspect}
         stylePack={scene.style_pack}
         language={scene.language}
         channelName={brand.channel_name}
+        {...(brand.handle ? { handle: brand.handle } : {})}
         title={scene.title}
         {...(brand.logo_src ? { logoSrc: brand.logo_src } : {})}
         {...(brand.watermark_src ? { watermarkSrc: brand.watermark_src } : {})}
         burnWatermark16x9={brand.burn_watermark_16x9 ?? false}
         burnWatermark9x16={brand.burn_watermark_9x16 ?? false}
+        watermarkOpacity={brand.watermark_opacity}
         position={brand.watermark_position}
         opacity={brand.watermark_opacity}
         fontFamily={typo.displayStack}
@@ -178,6 +195,8 @@ export function EpisodeComposition(props: EpisodeCompositionProps): ReactNode {
         secondaryColor={brand.secondary}
         accentColor={brand.accent}
         backgroundColor={brand.background}
+        {...(brand.muted ? { mutedColor: brand.muted } : {})}
+        {...(brand.surface ? { surfaceColor: brand.surface } : {})}
         textColor={brand.text}
         isIntro={isIntro}
         introProgress={introProgress}
@@ -190,4 +209,11 @@ export function EpisodeComposition(props: EpisodeCompositionProps): ReactNode {
       />
     </AbsoluteFill>
   );
+}
+
+export function EpisodeComposition(props: EpisodeCompositionProps): ReactNode {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  useGenreFonts(props.scene.style_pack);
+  return <EpisodeCompositionContent {...props} frame={frame} fps={fps} />;
 }

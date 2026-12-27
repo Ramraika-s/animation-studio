@@ -11,6 +11,7 @@ import { createEpisodeLicenseManifest, loadStudioConfig } from "@animation-studi
 import {
   AnimatedCaptions,
   BrandChrome,
+  EpisodeCompositionContent,
   ThumbnailComposition,
   buildFontLicenseEntries,
   computeBrandChromeTiming,
@@ -343,7 +344,15 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     });
     const metaWithout = generateYouTubeMetadata({ scene, brandProfile: comedyBrand, licenses: orpheusLic });
     assert.equal(metaWithout.description.includes(INDIC_SPEAK_ATTRIBUTION), false);
-    assert.equal(metaWithout.channel_name, "");
+    assert.equal(metaWithout.channel_name, "Zero Survival Skills");
+
+    // Empty channel_name still produces clean metadata with zero placeholders
+    const emptyMeta = generateYouTubeMetadata({
+      scene,
+      brandProfile: { ...comedyBrand, channel_name: "" },
+      licenses: orpheusLic,
+    });
+    assert.equal(emptyMeta.channel_name, "");
 
     // With Indic-Speak -> attribution MUST be appended automatically
     const indicLic = createEpisodeLicenseManifest({
@@ -401,17 +410,26 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     assert.equal(shortTiming.outroDurationMs, 0);
     assert.equal(shortTiming.totalCompositionDurationMs, 45_000);
 
-    // 16:9 SSR with empty channel_name -> zero placeholder strings
+    // 16:9 SSR with empty channel_name -> zero placeholder strings, zero burned-in watermark when false
     const introHtml = renderToStaticMarkup(
-      BrandChrome({
+      createElement(BrandChrome, {
         aspect: "16:9",
         stylePack: "webtoon_2_5d_drama",
         channelName: "",
+        handle: "@midnight_alibi",
+        logoSrc: "brand/logo.png",
+        burnWatermark16x9: false,
         title: "The Midnight Contract",
         position: "top_left",
-        opacity: 0.7,
+        opacity: 0.3,
+        watermarkOpacity: 0.3,
         fontFamily: "Playfair Display",
-        accentColor: "#D4AF37",
+        primaryColor: "#8B1E2D",
+        secondaryColor: "#C8CCD2",
+        accentColor: "#8B1E2D",
+        backgroundColor: "#070709",
+        surfaceColor: "#1C1E22",
+        textColor: "#F2F4F7",
         isIntro: true,
         introProgress: 0.5,
         isOutro: true,
@@ -422,26 +440,175 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     assert.match(introHtml, /data-overlay="outro-end-screen"/);
     assert.match(introHtml, /data-slot="youtube-next-video-box"/);
     assert.match(introHtml, /data-slot="youtube-subscribe-circle"/);
+    assert.match(introHtml, /data-slot="channel-pfp"/);
+    assert.match(introHtml, /border-radius:50%/);
+    assert.match(introHtml, /object-fit:cover/);
+    assert.match(introHtml, /object-position:center/);
+    assert.doesNotMatch(introHtml, /data-overlay="brand-watermark"/);
     assert.doesNotMatch(introHtml, /My Channel|PLACEHOLDER_|TBD/i);
 
-    // 9:16 SSR -> strictly omits intro sting, mid-video CTA, and outro end screen
+    // 9:16 SSR -> strictly omits intro sting, mid-video CTA, and outro end screen;
+    // renders subtle ~0.30 opacity top-left circular PFP + @handle watermark when enabled
+    const shortWatermarkedHtml = renderToStaticMarkup(
+      createElement(BrandChrome, {
+        aspect: "9:16",
+        stylePack: "webtoon_2_5d_drama",
+        channelName: "Midnight Alibi",
+        handle: "@midnight_alibi",
+        logoSrc: "brand/logo.png",
+        title: "Short Hook",
+        burnWatermark9x16: true,
+        watermarkOpacity: 0.3,
+        position: "top_left",
+        opacity: 0.3,
+        fontFamily: "Playfair Display",
+        primaryColor: "#8B1E2D",
+        secondaryColor: "#C8CCD2",
+        accentColor: "#8B1E2D",
+        backgroundColor: "#070709",
+        textColor: "#F2F4F7",
+        isIntro: true,
+        isMidVideoCta: true,
+        isOutro: true,
+      }) as ReactElement,
+    );
+    assert.match(shortWatermarkedHtml, /data-overlay="brand-watermark"/);
+    assert.match(shortWatermarkedHtml, /@midnight_alibi/);
+    assert.match(shortWatermarkedHtml, /opacity:0\.3/);
+    assert.match(shortWatermarkedHtml, /top:150px;left:60px/);
+    assert.match(shortWatermarkedHtml, /border-radius:50%/);
+    assert.match(shortWatermarkedHtml, /object-fit:cover/);
+    assert.match(shortWatermarkedHtml, /object-position:center/);
+    assert.doesNotMatch(shortWatermarkedHtml, /data-overlay="intro-sting"|data-overlay="mid-video-cta"|data-overlay="outro-end-screen"/);
+
+    // 9:16 SSR with burnWatermark9x16: false -> empty markup
     const shortHtml = renderToStaticMarkup(
-      BrandChrome({
+      createElement(BrandChrome, {
         aspect: "9:16",
         stylePack: "rg_bucket_comic",
         channelName: "",
         title: "Short Hook",
         burnWatermark9x16: false,
         position: "top_left",
-        opacity: 0.7,
+        opacity: 0.3,
         fontFamily: "Bangers",
-        accentColor: "#EF476F",
+        accentColor: "#9E3E3F",
         isIntro: true,
         isMidVideoCta: true,
         isOutro: true,
       }) as ReactElement,
     );
     assert.equal(shortHtml, "");
+  });
+
+  it("gates EpisodeCompositionContent captions per category (comedy OFF in 16:9 & 9:16; history & dark_romance ON) and stages real branding logos", () => {
+    const config = loadStudioConfig();
+    const pages = [
+      {
+        text: "WAIT!",
+        startMs: 0,
+        durationMs: 2000,
+        tokens: [{ text: "WAIT!", fromMs: 0, toMs: 1000 }],
+      },
+    ];
+
+    const checkCases = [
+      { id: "comedy", style: "rg_bucket_comic", mode: "rhubarb_mouth_flaps" as const, expectCaptions: false },
+      { id: "history", style: "oversimplified_vector", mode: "rhubarb_mouth_flaps" as const, expectCaptions: true },
+      { id: "dark_romance", style: "webtoon_2_5d_drama", mode: "motion_comic_cuts" as const, expectCaptions: true },
+    ] as const;
+
+    for (const tc of checkCases) {
+      const cat = config.categories[tc.id]!;
+      const bp = cat.brand_profile;
+      const scene = makeTwoShotScene(tc.style, tc.mode);
+      for (const aspect of ["16:9", "9:16"] as const) {
+        const html = renderToStaticMarkup(
+          createElement(EpisodeCompositionContent, {
+            frame: 12,
+            fps: 24,
+            scene,
+            aspect,
+            brand: {
+              channel_name: bp.channel_name,
+              handle: bp.handle,
+              logo_src: "brand/logo.png",
+              watermark_position: bp.watermark.position,
+              watermark_opacity: bp.watermark_opacity,
+              burn_watermark_16x9: bp.burn_watermark_16x9,
+              burn_watermark_9x16: bp.burn_watermark_9x16,
+              burn_captions_16x9: bp.burn_captions_16x9,
+              burn_captions_9x16: bp.burn_captions_9x16,
+              primary: bp.color_palette.primary,
+              secondary: bp.color_palette.secondary,
+              accent: bp.color_palette.accent,
+              background: bp.color_palette.background,
+              muted: bp.color_palette.muted,
+              surface: bp.color_palette.surface,
+              text: bp.color_palette.text,
+              font_family: bp.font_family,
+            },
+            captionFlags: {
+              burn_16x9: true,
+              burn_9x16: true,
+            },
+            captionPages: pages,
+          }),
+        );
+        if (tc.expectCaptions) {
+          assert.match(html, /data-overlay="animated-captions"/, `${tc.id} ${aspect} must render captions`);
+        } else {
+          assert.doesNotMatch(html, /data-overlay="animated-captions"/, `${tc.id} ${aspect} must NOT render captions`);
+        }
+        if (aspect === "9:16") {
+          assert.match(html, /data-overlay="brand-watermark"/);
+          assert.ok(html.includes(bp.handle));
+        } else {
+          assert.doesNotMatch(html, /data-overlay="brand-watermark"/);
+        }
+      }
+    }
+
+    // Staging real assets/shared/branding/*.png logos + graceful fallback when missing
+    const repoRoot = join(import.meta.dirname, "..", "..", "..");
+    const tmp = mkdtempSync(join(tmpdir(), "anim-studio-branding-stage-"));
+    try {
+      for (const id of ["comedy", "history", "dark_romance"] as const) {
+        const bp = config.categories[id]!.brand_profile;
+        const pub = join(tmp, id);
+        const scene = makeTwoShotScene(
+          config.categories[id]!.style_pack,
+          id === "dark_romance" ? "motion_comic_cuts" : "rhubarb_mouth_flaps",
+        );
+        const staged = stageEpisodePublicAssets({
+          scene,
+          sceneDir: tmp,
+          brandProfile: bp,
+          publicDir: pub,
+          workspaceRoot: repoRoot,
+        });
+        assert.equal(staged.logoSrc, "brand/logo.png", `${id} should stage real branding PNG`);
+        assert.equal(existsSync(join(pub, "brand/logo.png")), true);
+      }
+
+      // Missing custom logo_path degrades gracefully without throwing
+      const missingPub = join(tmp, "missing");
+      const missingStaged = stageEpisodePublicAssets({
+        scene: makeTwoShotScene("rg_bucket_comic", "rhubarb_mouth_flaps"),
+        sceneDir: tmp,
+        brandProfile: {
+          ...config.categories.comedy!.brand_profile,
+          logo_path: "assets/shared/branding/does-not-exist.png",
+          watermark: { path: "assets/shared/branding/does-not-exist.png", position: "top_left", opacity: 0.3 },
+        },
+        publicDir: missingPub,
+        workspaceRoot: repoRoot,
+      });
+      assert.equal(missingStaged.logoSrc, undefined);
+      assert.equal(missingStaged.watermarkSrc, undefined);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 
   it("stages offline @fontsource .woff2 fonts, logs SIL-OFL-1.1, and passes @remotion/bundler smoke build", async () => {

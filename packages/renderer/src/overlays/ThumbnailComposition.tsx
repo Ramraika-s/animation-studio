@@ -53,7 +53,7 @@ export function ThumbnailComposition(props: ThumbnailProps): ReactNode {
           style={{
             position: "absolute",
             inset: 0,
-            background: `linear-gradient(135deg, ${brand.primary} 0%, ${brand.background} 65%, ${brand.accent}55 100%)`,
+            background: `linear-gradient(135deg, ${brand.surface ?? brand.primary} 0%, ${brand.background} 65%, ${brand.accent}55 100%)`,
           }}
         />
       )}
@@ -79,7 +79,7 @@ export function ThumbnailComposition(props: ThumbnailProps): ReactNode {
             )}
           </div>
           <div style={{ position: "absolute", left: 54, top: 140, maxWidth: 660 }}>
-            <div style={{ display: "inline-block", padding: "8px 18px", backgroundColor: brand.accent, color: "#111", fontWeight: 900, fontSize: 30 }}>
+            <div style={{ display: "inline-block", padding: "8px 18px", backgroundColor: brand.accent, color: brand.text, fontWeight: 900, fontSize: 30 }}>
               {hookText.toUpperCase()}
             </div>
             <div style={{ marginTop: 24, fontSize: 82, fontWeight: 900, lineHeight: 1.02, color: "#FFFFFF", textShadow: "0 6px 18px rgba(0,0,0,0.9)" }}>

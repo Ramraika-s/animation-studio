@@ -112,19 +112,19 @@ describe("caption alignment, multi-track SRT, and TikTok pages", () => {
       { text: "Seriously?", startMs: 1500, endMs: 2100, timestampMs: null, confidence: 0.99 },
     ];
 
-    const enResolved = resolveCategoryConfig(config, "comedy");
-    const enPages = generateCaptionPages({
+    const historyEnResolved = resolveCategoryConfig(config, "history");
+    const historyEnPages = generateCaptionPages({
       captions,
-      languagePreset: enResolved.captionPreset,
+      languagePreset: historyEnResolved.captionPreset,
       combineTokensWithinMilliseconds: 5000,
       breakOnSilenceAfterMilliseconds: 500,
     });
-    assert.equal(enPages.burn_16x9, true);
-    assert.equal(enPages.burn_9x16, true);
-    assert.equal(enPages.export_srt, true);
-    assert.equal(enPages.pages.length, 2);
+    assert.equal(historyEnPages.burn_16x9, true);
+    assert.equal(historyEnPages.burn_9x16, true);
+    assert.equal(historyEnPages.export_srt, true);
+    assert.equal(historyEnPages.pages.length, 2);
 
-    const hinglishOverride = resolveCategoryConfig(config, "comedy", { language: "hinglish" });
+    const hinglishOverride = resolveCategoryConfig(config, "history", { language: "hinglish" });
     const hinglishPages = generateCaptionPages({
       captions,
       languagePreset: hinglishOverride.captionPreset,
@@ -134,5 +134,17 @@ describe("caption alignment, multi-track SRT, and TikTok pages", () => {
     assert.equal(hinglishPages.burn_16x9, false);
     assert.equal(hinglishPages.burn_9x16, false);
     assert.equal(hinglishPages.export_srt, true);
+
+    // Comedy (Zero Survival Skills) keeps burned captions strictly OFF in both default hinglish and en override
+    const comedyDefault = resolveCategoryConfig(config, "comedy");
+    assert.equal(comedyDefault.activeLanguage, "hinglish");
+    assert.equal(comedyDefault.captionPreset.burn_captions_16x9, false);
+    assert.equal(comedyDefault.captionPreset.burn_captions_9x16, false);
+    assert.equal(comedyDefault.captionPreset.export_srt, true);
+
+    const comedyEnOverride = resolveCategoryConfig(config, "comedy", { language: "en" });
+    assert.equal(comedyEnOverride.captionPreset.burn_captions_16x9, false);
+    assert.equal(comedyEnOverride.captionPreset.burn_captions_9x16, false);
+    assert.equal(comedyEnOverride.captionPreset.export_srt, true);
   });
 });

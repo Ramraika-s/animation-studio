@@ -92,8 +92,13 @@ describe("studio_config.json & loader", () => {
     assert.equal(config.voice_routing.kaggle.hi.repo_url, "https://huggingface.co/maya-research/maya2-native");
     assert.equal(config.global.strict_commercial_licenses, true);
 
-    const expectedPresets = {
+    const standardPresets = {
       en: { burn_captions_16x9: true, burn_captions_9x16: true, export_srt: true },
+      hi: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
+      hinglish: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
+    };
+    const comedyPresets = {
+      en: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
       hi: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
       hinglish: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
     };
@@ -102,12 +107,11 @@ describe("studio_config.json & loader", () => {
       const cat = config.categories[id];
       assert.ok(cat, `missing category ${id}`);
       assert.ok(["en", "hi", "hinglish"].includes(cat.active_language));
-      assert.deepEqual(cat.language_presets, expectedPresets);
-      assert.equal(cat.brand_profile.channel_name, "");
-      assert.equal(cat.brand_profile.logo_path, "");
+      assert.deepEqual(cat.language_presets, id === "comedy" ? comedyPresets : standardPresets);
       assert.equal(cat.brand_profile.intro_style, "cold_open_then_sting");
       assert.equal(cat.brand_profile.burn_watermark_16x9, false);
-      assert.equal(cat.brand_profile.burn_watermark_9x16, false);
+      assert.equal(cat.brand_profile.burn_watermark_9x16, true);
+      assert.equal(cat.brand_profile.watermark_opacity, 0.3);
       assert.equal(cat.brand_profile.outro_end_screen_sec, 10);
       assert.ok(cat.brand_profile.typography);
       assert.ok(cat.brand_profile.intro_sting_path.length > 0);
@@ -118,6 +122,41 @@ describe("studio_config.json & loader", () => {
       assert.equal(cat.format_presets.shorts.min_duration_seconds, 30);
       assert.equal(cat.format_presets.shorts.max_duration_seconds, 60);
     }
+
+    // Locked channel brand profiles & palettes
+    assert.equal(config.categories.comedy?.active_language, "hinglish");
+    assert.equal(config.categories.comedy?.brand_profile.channel_name, "Zero Survival Skills");
+    assert.equal(config.categories.comedy?.brand_profile.handle, "@zero_survivalskills");
+    assert.equal(config.categories.comedy?.brand_profile.logo_path, "assets/shared/branding/zero-survival-skills.png");
+    assert.equal(config.categories.comedy?.brand_profile.burn_captions_16x9, false);
+    assert.equal(config.categories.comedy?.brand_profile.burn_captions_9x16, false);
+    assert.equal(config.categories.comedy?.brand_profile.color_palette.primary, "#9E3E3F");
+    assert.equal(config.categories.comedy?.brand_profile.color_palette.secondary, "#EFE3E3");
+    assert.equal(config.categories.comedy?.brand_profile.color_palette.background, "#221D1D");
+    assert.equal(config.categories.comedy?.brand_profile.color_palette.muted, "#5C5151");
+
+    assert.equal(config.categories.history?.active_language, "en");
+    assert.equal(config.categories.history?.brand_profile.channel_name, "Buried Timeline");
+    assert.equal(config.categories.history?.brand_profile.handle, "@buriedtimeline_zero");
+    assert.equal(config.categories.history?.brand_profile.logo_path, "assets/shared/branding/buried-timeline.png");
+    assert.equal(config.categories.history?.brand_profile.burn_captions_16x9, true);
+    assert.equal(config.categories.history?.brand_profile.burn_captions_9x16, true);
+    assert.equal(config.categories.history?.brand_profile.color_palette.primary, "#E8B86D");
+    assert.equal(config.categories.history?.brand_profile.color_palette.secondary, "#F5EAD4");
+    assert.equal(config.categories.history?.brand_profile.color_palette.background, "#1C2522");
+    assert.equal(config.categories.history?.brand_profile.color_palette.muted, "#5E7574");
+
+    assert.equal(config.categories.dark_romance?.active_language, "en");
+    assert.equal(config.categories.dark_romance?.brand_profile.channel_name, "Midnight Alibi");
+    assert.equal(config.categories.dark_romance?.brand_profile.handle, "@midnight_alibi");
+    assert.equal(config.categories.dark_romance?.brand_profile.logo_path, "assets/shared/branding/midnight-alibi.png");
+    assert.equal(config.categories.dark_romance?.brand_profile.burn_captions_16x9, true);
+    assert.equal(config.categories.dark_romance?.brand_profile.burn_captions_9x16, true);
+    assert.equal(config.categories.dark_romance?.brand_profile.color_palette.primary, "#8B1E2D");
+    assert.equal(config.categories.dark_romance?.brand_profile.color_palette.secondary, "#C8CCD2");
+    assert.equal(config.categories.dark_romance?.brand_profile.color_palette.background, "#070709");
+    assert.equal(config.categories.dark_romance?.brand_profile.color_palette.surface, "#1C1E22");
+    assert.equal(config.categories.dark_romance?.brand_profile.color_palette.text, "#F2F4F7");
 
     assert.equal(config.categories.comedy?.format_presets.long_form.min_duration_minutes, 3);
     assert.equal(config.categories.comedy?.format_presets.long_form.max_duration_minutes, 6);
@@ -301,6 +340,27 @@ describe("studio_config.json & loader", () => {
       false,
     );
 
+    // watermark_opacity must stay inside [0.1, 0.6]
+    for (const badOpacity of [0.05, 0.75, 1.0]) {
+      assert.equal(
+        StudioConfigSchema.safeParse({
+          ...valid,
+          categories: {
+            ...valid.categories,
+            comedy: {
+              ...valid.categories.comedy,
+              brand_profile: {
+                ...valid.categories.comedy!.brand_profile,
+                watermark_opacity: badOpacity,
+              },
+            },
+          },
+        }).success,
+        false,
+        `expected watermark_opacity ${badOpacity} to be rejected`,
+      );
+    }
+
     assert.equal(
       StudioConfigSchema.safeParse({
         ...valid,
@@ -327,7 +387,13 @@ describe("studio_config.json & loader", () => {
     const config = loadStudioConfig(configPath);
     const snapshot = structuredClone(config);
 
-    const resolved = resolveCategoryConfig(config, "comedy", {
+    // Comedy stays caption-free even under an ad-hoc en override
+    const comedyEn = resolveCategoryConfig(config, "comedy", { language: "en" });
+    assert.equal(comedyEn.captionPreset.burn_captions_16x9, false);
+    assert.equal(comedyEn.captionPreset.burn_captions_9x16, false);
+    assert.equal(comedyEn.captionPreset.export_srt, true);
+
+    const resolved = resolveCategoryConfig(config, "history", {
       language: "hinglish",
       computeMode: "kaggle",
     });

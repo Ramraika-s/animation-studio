@@ -84,22 +84,22 @@ export function stageEpisodePublicAssets(options: {
     }
   }
 
-  let watermarkSrc: string | undefined;
-  const brandBase = options.workspaceRoot ?? sceneDir;
-  if (brandProfile.watermark.path.trim()) {
-    const wmCandidate = resolve(brandBase, brandProfile.watermark.path);
-    if (existsSync(wmCandidate)) {
-      const ext = extname(wmCandidate) || ".png";
-      watermarkSrc = stageOnce(wmCandidate, `brand/watermark${ext}`);
-    }
-  }
-
   let logoSrc: string | undefined;
+  const brandBase = options.workspaceRoot ?? sceneDir;
   if (brandProfile.logo_path && brandProfile.logo_path.trim()) {
     const logoCandidate = resolve(brandBase, brandProfile.logo_path);
     if (existsSync(logoCandidate)) {
       const ext = extname(logoCandidate) || ".png";
       logoSrc = stageOnce(logoCandidate, `brand/logo${ext}`);
+    }
+  }
+
+  let watermarkSrc: string | undefined;
+  if (brandProfile.watermark.path.trim()) {
+    const wmCandidate = resolve(brandBase, brandProfile.watermark.path);
+    if (existsSync(wmCandidate)) {
+      const ext = extname(wmCandidate) || ".png";
+      watermarkSrc = stageOnce(wmCandidate, `brand/watermark${ext}`);
     }
   }
 

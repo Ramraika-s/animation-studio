@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Audio, Img, OffthreadVideo } from "remotion";
+import { Audio, Img, Internals, OffthreadVideo } from "remotion";
 import { resolveAssetUrl } from "../engine/assets.js";
 import type { AspectRatio } from "../scene/schema.js";
 import { getGenreTypography } from "./fonts.js";
@@ -39,6 +39,51 @@ export function sanitizeBrandLabel(
     return trimmedFallback;
   }
   return "";
+}
+
+export interface CircularChannelAvatarProps {
+  src: string;
+  alt: string;
+  size: number;
+  borderColor?: string;
+  borderWidth?: number;
+}
+
+/**
+ * Renders any channel PFP/logo inside a strictly circular frame using
+ * `objectFit: "cover"` + `objectPosition: "center"` so non-square portraits
+ * (e.g., `midnight-alibi.png`) never stretch or distort.
+ */
+export function CircularChannelAvatar(props: CircularChannelAvatarProps): ReactNode {
+  const borderWidth = props.borderWidth ?? 2;
+  const hasVideoConfig = Boolean(Internals.useUnsafeVideoConfig());
+  const imgProps = {
+    src: resolveAssetUrl(props.src),
+    alt: props.alt,
+    style: {
+      width: "100%",
+      height: "100%",
+      objectFit: "cover" as const,
+      objectPosition: "center",
+      display: "block",
+    },
+  };
+  return (
+    <div
+      data-slot="channel-pfp"
+      style={{
+        width: props.size,
+        height: props.size,
+        borderRadius: "50%",
+        overflow: "hidden",
+        flexShrink: 0,
+        border: props.borderColor ? `${borderWidth}px solid ${props.borderColor}` : undefined,
+        boxSizing: "border-box",
+      }}
+    >
+      {hasVideoConfig ? <Img {...imgProps} /> : <img {...imgProps} />}
+    </div>
+  );
 }
 
 export interface BrandChromeTimingInput {
@@ -123,6 +168,7 @@ export interface IntroStingProps {
   stylePack: string;
   language?: string;
   channelName?: string;
+  handle?: string;
   title?: string;
   logoSrc?: string;
   introVideoSrc?: string;
@@ -131,6 +177,8 @@ export interface IntroStingProps {
   secondaryColor?: string;
   accentColor: string;
   backgroundColor?: string;
+  mutedColor?: string;
+  surfaceColor?: string;
   textColor?: string;
   progress: number;
 }
@@ -148,14 +196,26 @@ export function IntroSting(props: IntroStingProps): ReactNode {
         data-style-pack={props.stylePack}
         style={{ position: "absolute", inset: 0, zIndex: 45, opacity: fade, pointerEvents: "none" }}
       >
-        <OffthreadVideo src={resolveAssetUrl(props.introVideoSrc)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        <OffthreadVideo
+          src={resolveAssetUrl(props.introVideoSrc)}
+          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+        />
       </div>
     );
   }
 
   const isComic = props.stylePack === "rg_bucket_comic";
   const isHistory = props.stylePack === "oversimplified_vector";
-  const scale = isComic ? 0.85 + Math.min(1, p * 4) * 0.15 : isHistory ? 0.96 + p * 0.04 : 1 + p * 0.03;
+  const bg = props.backgroundColor ?? (isComic ? "#221D1D" : isHistory ? "#1C2522" : "#070709");
+  const primary = props.primaryColor ?? props.accentColor;
+  const secondary = props.secondaryColor ?? (isComic ? "#EFE3E3" : isHistory ? "#F5EAD4" : "#C8CCD2");
+  const surface = props.surfaceColor ?? props.mutedColor ?? bg;
+  const textCol = props.textColor ?? secondary;
+  const scale = isComic
+    ? 0.85 + Math.min(1, p * 4) * 0.15
+    : isHistory
+      ? 0.96 + p * 0.04
+      : 1 + p * 0.03;
 
   return (
     <div
@@ -171,13 +231,9 @@ export function IntroSting(props: IntroStingProps): ReactNode {
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        background: isComic
-          ? `radial-gradient(circle, ${props.secondaryColor ?? "#FFD166"}ee 0%, ${props.primaryColor ?? "#1E1E24"}f2 100%)`
-          : isHistory
-            ? `linear-gradient(135deg, ${props.backgroundColor ?? "#F4F1DE"}f5 0%, ${props.secondaryColor ?? "#E9C46A"}ee 100%)`
-            : `radial-gradient(ellipse at center, ${props.primaryColor ?? "#1A1025"}dd 0%, ${props.backgroundColor ?? "#0E0814"}fa 100%)`,
-        borderTop: `8px solid ${props.accentColor}`,
-        borderBottom: `8px solid ${props.accentColor}`,
+        background: `radial-gradient(ellipse at center, ${surface}ee 0%, ${bg}fa 100%)`,
+        borderTop: `8px solid ${primary}`,
+        borderBottom: `8px solid ${primary}`,
       }}
     >
       {props.introStingAudioSrc ? <Audio src={resolveAssetUrl(props.introStingAudioSrc)} /> : null}
@@ -188,21 +244,23 @@ export function IntroSting(props: IntroStingProps): ReactNode {
           flexDirection: "column",
           alignItems: "center",
           gap: 18,
-          padding: isHistory ? "26px 56px" : "20px 44px",
+          padding: isHistory ? "28px 58px" : "24px 48px",
           border: isHistory
-            ? `6px double ${props.primaryColor ?? "#264653"}`
+            ? `6px double ${primary}`
             : isComic
-              ? `6px solid ${props.primaryColor ?? "#1E1E24"}`
-              : `1px solid ${props.accentColor}99`,
-          backgroundColor: isComic ? "#FFFFFF" : isHistory ? "rgba(244,241,222,0.92)" : "rgba(14,8,20,0.45)",
-          boxShadow: isComic ? `10px 10px 0 ${props.primaryColor ?? "#1E1E24"}` : "0 18px 48px rgba(0,0,0,0.45)",
+              ? `6px solid ${secondary}`
+              : `1px solid ${primary}cc`,
+          backgroundColor: isComic ? `${bg}f0` : isHistory ? `${bg}ee` : `${surface}cc`,
+          boxShadow: isComic ? `10px 10px 0 ${primary}` : "0 20px 54px rgba(0,0,0,0.55)",
         }}
       >
         {props.logoSrc ? (
-          <Img
-            src={resolveAssetUrl(props.logoSrc)}
+          <CircularChannelAvatar
+            src={props.logoSrc}
             alt={label || "Brand"}
-            style={{ maxHeight: 120, maxWidth: 320, objectFit: "contain" }}
+            size={136}
+            borderColor={primary}
+            borderWidth={isComic ? 5 : 3}
           />
         ) : null}
         {label ? (
@@ -213,11 +271,24 @@ export function IntroSting(props: IntroStingProps): ReactNode {
               fontWeight: isComic ? 400 : 700,
               letterSpacing: isComic ? 3 : isHistory ? 5 : 4,
               textAlign: "center",
-              color: isComic ? (props.primaryColor ?? "#1E1E24") : isHistory ? (props.primaryColor ?? "#264653") : (props.textColor ?? "#F2E9E4"),
-              textShadow: isComic ? `4px 4px 0 ${props.accentColor}` : "none",
+              color: textCol,
+              textShadow: isComic ? `4px 4px 0 ${primary}` : "0 4px 20px rgba(0,0,0,0.5)",
             }}
           >
             {label}
+          </div>
+        ) : null}
+        {props.handle?.trim() ? (
+          <div
+            style={{
+              fontFamily: typo.bodyStack,
+              fontSize: 24,
+              letterSpacing: 1.5,
+              color: secondary,
+              opacity: 0.85,
+            }}
+          >
+            {props.handle.trim()}
           </div>
         ) : null}
       </div>
@@ -229,6 +300,8 @@ export interface OutroEndScreenProps {
   stylePack: string;
   language?: string;
   channelName?: string;
+  handle?: string;
+  logoSrc?: string;
   title?: string;
   nextEpisodeTease?: string;
   outroBgmSrc?: string;
@@ -236,14 +309,19 @@ export interface OutroEndScreenProps {
   secondaryColor?: string;
   accentColor: string;
   backgroundColor?: string;
+  mutedColor?: string;
+  surfaceColor?: string;
   textColor?: string;
 }
 
 export function OutroEndScreen(props: OutroEndScreenProps): ReactNode {
   const typo = getGenreTypography(props.stylePack, props.language);
   const label = sanitizeBrandLabel(props.channelName, props.title);
-  const isLight = props.stylePack === "rg_bucket_comic" || props.stylePack === "oversimplified_vector";
-  const fg = isLight ? (props.primaryColor ?? "#1E1E24") : (props.textColor ?? "#F2E9E4");
+  const bg = props.backgroundColor ?? "#070709";
+  const surface = props.surfaceColor ?? props.mutedColor ?? "#1C1E22";
+  const primary = props.primaryColor ?? props.accentColor;
+  const secondary = props.secondaryColor ?? "#C8CCD2";
+  const textCol = props.textColor ?? "#F2F4F7";
 
   return (
     <div
@@ -253,8 +331,8 @@ export function OutroEndScreen(props: OutroEndScreenProps): ReactNode {
         position: "absolute",
         inset: 0,
         zIndex: 50,
-        background: `linear-gradient(135deg, ${props.primaryColor ?? "#1A1025"} 0%, ${props.backgroundColor ?? "#0E0814"} 100%)`,
-        color: props.textColor ?? "#F2E9E4",
+        background: `radial-gradient(ellipse at top right, ${surface} 0%, ${bg} 72%)`,
+        color: textCol,
         fontFamily: typo.bodyStack,
       }}
     >
@@ -275,7 +353,14 @@ export function OutroEndScreen(props: OutroEndScreenProps): ReactNode {
         }}
       >
         {/* Heading / Optional Next Episode Tease */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", padding: "0 24px" }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            padding: "0 24px",
+          }}
+        >
           <div>
             <div
               style={{
@@ -283,49 +368,63 @@ export function OutroEndScreen(props: OutroEndScreenProps): ReactNode {
                 fontSize: 54,
                 fontWeight: 700,
                 letterSpacing: 2,
-                color: props.accentColor,
+                color: primary,
               }}
             >
               {props.nextEpisodeTease ? "NEXT EPISODE" : "KEEP WATCHING"}
             </div>
             {props.nextEpisodeTease ? (
-              <div style={{ fontSize: 30, marginTop: 6, color: props.textColor ?? "#F2E9E4" }}>
+              <div style={{ fontSize: 30, marginTop: 6, color: textCol }}>
                 {props.nextEpisodeTease}
               </div>
             ) : null}
           </div>
-          {label ? (
-            <div
-              style={{
-                fontFamily: typo.displayStack,
-                fontSize: 34,
-                color: props.secondaryColor ?? props.accentColor,
-                opacity: 0.92,
-              }}
-            >
-              {label}
+          {label || props.logoSrc ? (
+            <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+              {props.logoSrc ? (
+                <CircularChannelAvatar
+                  src={props.logoSrc}
+                  alt={label || "Brand"}
+                  size={64}
+                  borderColor={primary}
+                  borderWidth={2}
+                />
+              ) : null}
+              {label ? (
+                <div style={{ fontFamily: typo.displayStack, fontSize: 34, color: secondary }}>
+                  {label}
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>
 
         {/* Clickable YouTube End Screen Element Frames */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-around", width: "100%", flex: 1 }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-around",
+            width: "100%",
+            flex: 1,
+          }}
+        >
           <div
             data-slot="youtube-next-video-box"
             style={{
               width: YOUTUBE_END_SCREEN_VIDEO_BOX.width,
               height: YOUTUBE_END_SCREEN_VIDEO_BOX.height,
               borderRadius: 18,
-              border: `4px dashed ${props.accentColor}`,
-              backgroundColor: "rgba(0,0,0,0.28)",
-              boxShadow: `0 0 0 2px ${fg}22 inset`,
+              border: `4px dashed ${primary}`,
+              backgroundColor: `${surface}99`,
+              boxShadow: `0 0 0 2px ${secondary}22 inset`,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               fontSize: 24,
               letterSpacing: 2,
-              color: props.textColor ?? "#F2E9E4",
-              opacity: 0.85,
+              color: textCol,
+              opacity: 0.9,
             }}
           >
             {props.nextEpisodeTease ?? "WATCH NEXT"}
@@ -337,20 +436,32 @@ export function OutroEndScreen(props: OutroEndScreenProps): ReactNode {
               width: YOUTUBE_END_SCREEN_SUBSCRIBE_CIRCLE.diameter,
               height: YOUTUBE_END_SCREEN_SUBSCRIBE_CIRCLE.diameter,
               borderRadius: "50%",
-              border: `4px solid ${props.accentColor}`,
-              backgroundColor: "rgba(0,0,0,0.28)",
+              border: `4px solid ${primary}`,
+              backgroundColor: `${surface}99`,
               display: "flex",
+              flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
               textAlign: "center",
+              gap: 10,
               fontFamily: typo.displayStack,
               fontSize: 28,
               letterSpacing: 2,
-              color: props.textColor ?? "#F2E9E4",
+              color: textCol,
               padding: 20,
+              overflow: "hidden",
             }}
           >
-            {label ? `FOLLOW` : "SUBSCRIBE"}
+            {props.logoSrc ? (
+              <CircularChannelAvatar
+                src={props.logoSrc}
+                alt={label || "Subscribe"}
+                size={120}
+                borderColor={secondary}
+                borderWidth={2}
+              />
+            ) : null}
+            <span>{label ? "SUBSCRIBE" : "SUBSCRIBE"}</span>
           </div>
         </div>
       </div>
@@ -397,11 +508,13 @@ export interface BrandChromeProps {
   stylePack?: string;
   language?: string;
   channelName?: string;
+  handle?: string;
   title?: string;
   logoSrc?: string;
   watermarkSrc?: string;
   burnWatermark16x9?: boolean;
   burnWatermark9x16?: boolean;
+  watermarkOpacity?: number;
   position: "top_left" | "top_right" | "bottom_left" | "bottom_right";
   opacity: number;
   fontFamily: string;
@@ -409,6 +522,8 @@ export interface BrandChromeProps {
   secondaryColor?: string;
   accentColor: string;
   backgroundColor?: string;
+  mutedColor?: string;
+  surfaceColor?: string;
   textColor?: string;
   isIntro?: boolean;
   introProgress?: number;
@@ -422,7 +537,8 @@ export interface BrandChromeProps {
 
 function getWatermarkStyle(position: BrandChromeProps["position"], aspect: AspectRatio) {
   if (aspect === "9:16") {
-    // Keep anti-reupload watermark safely inside top-left Shorts safe zone
+    // Strictly inside top-left YouTube Shorts / Instagram Reels safe zone
+    // (clear of top status bars and right-side engagement buttons)
     return { top: 150, left: 60 };
   }
   const pad = 28;
@@ -444,51 +560,60 @@ export function BrandChrome(props: BrandChromeProps): ReactNode {
   const stylePack = props.stylePack ?? "oversimplified_vector";
   const typo = getGenreTypography(stylePack, props.language);
   const label = sanitizeBrandLabel(props.channelName, undefined);
+  const handleText = (props.handle ?? "").trim();
+  const watermarkText = handleText || label;
+  const avatarSrc = props.logoSrc || props.watermarkSrc;
+  const effectiveOpacity = props.watermarkOpacity ?? props.opacity ?? 0.3;
 
   const shouldRenderWatermark = isShort
     ? Boolean(props.burnWatermark9x16)
     : Boolean(props.burnWatermark16x9);
-  const hasWatermarkContent = Boolean(props.watermarkSrc || label);
+  const hasWatermarkContent = Boolean(avatarSrc || watermarkText);
 
   return (
     <>
       {shouldRenderWatermark && hasWatermarkContent ? (
         <div
           data-overlay="brand-watermark"
+          data-aspect={aspect}
           style={{
             position: "absolute",
             ...getWatermarkStyle(props.position, aspect),
-            opacity: props.opacity,
+            opacity: effectiveOpacity,
             zIndex: 40,
             pointerEvents: "none",
             display: "flex",
             alignItems: "center",
             gap: 10,
+            padding: isShort ? "5px 12px 5px 6px" : "4px 10px 4px 5px",
+            borderRadius: 999,
+            backgroundColor: "rgba(0, 0, 0, 0.32)",
           }}
         >
-          {props.watermarkSrc ? (
-            <Img
-              src={resolveAssetUrl(props.watermarkSrc)}
-              alt={label || "watermark"}
-              style={{ height: 42 }}
+          {avatarSrc ? (
+            <CircularChannelAvatar
+              src={avatarSrc}
+              alt={watermarkText || "watermark"}
+              size={isShort ? 36 : 38}
+              borderColor={props.secondaryColor ?? "#FFFFFF"}
+              borderWidth={1.5}
             />
-          ) : (
+          ) : null}
+          {watermarkText ? (
             <span
               style={{
-                fontFamily: typo.displayStack,
+                fontFamily: typo.bodyStack,
                 fontWeight: 700,
-                fontSize: 22,
-                letterSpacing: 1.5,
-                color: "#FFFFFF",
-                textShadow: "0 2px 6px rgba(0,0,0,0.75)",
-                padding: "4px 10px",
-                borderRadius: 6,
-                backgroundColor: "rgba(0,0,0,0.35)",
+                fontSize: isShort ? 20 : 22,
+                letterSpacing: 0.4,
+                color: props.textColor ?? "#FFFFFF",
+                textShadow: "0 1px 4px rgba(0,0,0,0.8)",
+                whiteSpace: "nowrap",
               }}
             >
-              {label}
+              {watermarkText}
             </span>
-          )}
+          ) : null}
         </div>
       ) : null}
 
@@ -497,6 +622,7 @@ export function BrandChrome(props: BrandChromeProps): ReactNode {
           stylePack={stylePack}
           {...(props.language ? { language: props.language } : {})}
           {...(props.channelName !== undefined ? { channelName: props.channelName } : {})}
+          {...(props.handle ? { handle: props.handle } : {})}
           {...(props.title ? { title: props.title } : {})}
           {...(props.logoSrc ? { logoSrc: props.logoSrc } : {})}
           {...(props.introVideoSrc ? { introVideoSrc: props.introVideoSrc } : {})}
@@ -505,6 +631,8 @@ export function BrandChrome(props: BrandChromeProps): ReactNode {
           {...(props.secondaryColor ? { secondaryColor: props.secondaryColor } : {})}
           accentColor={props.accentColor}
           {...(props.backgroundColor ? { backgroundColor: props.backgroundColor } : {})}
+          {...(props.mutedColor ? { mutedColor: props.mutedColor } : {})}
+          {...(props.surfaceColor ? { surfaceColor: props.surfaceColor } : {})}
           {...(props.textColor ? { textColor: props.textColor } : {})}
           progress={props.introProgress ?? 0.5}
         />
@@ -524,6 +652,8 @@ export function BrandChrome(props: BrandChromeProps): ReactNode {
           stylePack={stylePack}
           {...(props.language ? { language: props.language } : {})}
           {...(props.channelName !== undefined ? { channelName: props.channelName } : {})}
+          {...(props.handle ? { handle: props.handle } : {})}
+          {...(props.logoSrc ? { logoSrc: props.logoSrc } : {})}
           {...(props.title ? { title: props.title } : {})}
           {...(props.nextEpisodeTease ? { nextEpisodeTease: props.nextEpisodeTease } : {})}
           {...(props.outroBgmSrc ? { outroBgmSrc: props.outroBgmSrc } : {})}
@@ -531,6 +661,8 @@ export function BrandChrome(props: BrandChromeProps): ReactNode {
           {...(props.secondaryColor ? { secondaryColor: props.secondaryColor } : {})}
           accentColor={props.accentColor}
           {...(props.backgroundColor ? { backgroundColor: props.backgroundColor } : {})}
+          {...(props.mutedColor ? { mutedColor: props.mutedColor } : {})}
+          {...(props.surfaceColor ? { surfaceColor: props.surfaceColor } : {})}
           {...(props.textColor ? { textColor: props.textColor } : {})}
         />
       ) : null}
