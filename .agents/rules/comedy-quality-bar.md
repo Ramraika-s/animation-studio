@@ -1,23 +1,22 @@
 ---
 trigger: model_decision
-description: Apply when writing, storyboarding, designing assets, timing audio/cuts, or reviewing episodes and Shorts in the comedy category (rg_bucket_comic style pack).
+description: Apply when writing, storyboarding, designing SVG puppets/props, timing cuts/SFX, or reviewing episodes and Shorts in the comedy category (Zero Survival Skills / rg_bucket_comic style pack). Do NOT apply to history or dark_romance episodes.
 ---
 
 # Comedy Quality Bar (`rg_bucket_comic`)
 
-Comedy episodes (`3–6 min` standalone skits or episodic) and their `2–3` Shorts (`30–60s`) aim for punchy, relatable storytelling with the expressive handmade energy of classic indie sketch animation.
+Comedy episodes (`3–6 min`, standalone or episodic) and `2–3` native Shorts (`30–60s`) for **Zero Survival Skills** (`@zero_survivalskills`) deliver punchy, relatable indie-sketch energy.
 
-## Visual & Aesthetic Outcomes
-- **Expressive Ink & Line-Boil Feel:** Bold, slightly irregular ink outlines with subtle controlled line-boil accents where they add life. Characters remain clean and instantly readable against restrained, uncluttered backgrounds.
-- **Big Silhouette Reactions:** Favor exaggerated, instantly legible reaction poses, smear/impact frames, sweat drops, shocked zooms, and eyebrow/mouth swaps over subtle realistic motion.
-- **Consistent Category Brand:** Share the `comedy` `brand_profile` palette, font, watermark, and stings across all languages.
+## Brand & Format Anchors (`studio_config.json`)
+- **Default Language & Captions:** `hinglish` default (`en`/`hi` supported via override); burned captions stay **OFF** in both `16:9` and `9:16` across all languages (`.srt` exported).
+- **Packaging & Brand:** Share `brand_profile` across languages (`Bangers` display, `Fredoka` body, `Baloo 2` Devanagari, `#9E3E3F` / `#221D1D` / `#EFE3E3`), `8s` cold open -> `2s` intro sting, `mid_video_cta: none`, `10s` outro end screen, watermark `9:16`-only (`top_left`, `0.3` opacity).
 
-## Pacing & Comedic Craft Outcomes
-- **Audio-First Punchline Timing:** Cut and pose to the cadence of the voice performance. Land visual reveals, zoom punch-ins, and sound effects on the exact syllable or beat—never late.
-- **Purposeful Deadpan Holds:** Use deliberate silent beats and motionless stare holds to heighten absurdity, followed by sharp snap-cuts or explosive reaction frames.
-- **Visual Gag Density:** Layer secondary sight gags, ironic background details, freeze-frame labels, or quick cutaway exaggerations so dialogue is elevated visually rather than illustrated literally.
-- **Escalating Structure:** Hook the viewer within the first 5 seconds, build comedic escalation cleanly, and close on a memorable button gag or callback.
-- **Rhubarb Lip-Sync:** Drive spoken dialogue with crisp `rhubarb_mouth_flaps` matching `studio_config.json`, keeping mouth shapes bold and readable.
+## Visual & Comedic Craft Outcomes
+- **Expressive Ink & Line-Boil:** Bold, slightly irregular ink outlines with subtle controlled line-boil accents against clean, uncluttered backdrops.
+- **Big Silhouette Reactions:** Prioritize exaggerated reaction poses, smear/impact frames, sweat drops, shocked punch-ins, and bold eyebrow/mouth swaps over subtle realistic motion.
+- **Audio-First Punchline Timing:** Cut and pose to voice cadence. Land reveals, zoom punch-ins, and `assets/audio/sfx/comedy/` cues (whooshes, boings, record scratches, typing, crickets) on the exact beat—never late.
+- **Deadpan Holds & Escalation:** Hook within 5 seconds, layer secondary sight gags and ironic background details, use purposeful silent stare holds followed by snap-cuts, and end on a sharp button gag or callback.
+- **Rhubarb Lip-Sync:** Drive spoken dialogue with crisp `rhubarb_mouth_flaps` (`--recognizer phonetic` for `hi`/`hinglish`, `pocketSphinx` for `en`).
 
 ## Rejection Signals
-Flat literal line-by-line illustration with no visual gags, rushed punchlines with zero breathing room, sluggish fades instead of sharp comedic cuts, or inconsistent character designs between cuts.
+Literal line-by-line illustration with no sight gags, late SFX, sluggish fades instead of snap-cuts, burned subtitles enabled by mistake, or inconsistent character silhouettes between cuts.

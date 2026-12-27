@@ -1,23 +1,22 @@
 ---
 trigger: model_decision
-description: Apply when developing bibles, Contact Sheets, episodes, Shorts, continuity, or pacing in the dark_romance category (webtoon_2_5d_drama style pack).
+description: Apply when developing Character/Location Bibles, Contact Sheets, story_bible.json continuity, episodes, or Shorts in the dark_romance category (Midnight Alibi / webtoon_2_5d_drama style pack). Do NOT apply to comedy or history episodes.
 ---
 
 # Dark Romance Quality Bar (`webtoon_2_5d_drama`)
 
-Dark Romance episodes (`6–10 min` serialized, `10–12` episodes per season) and their `2–3` Shorts (`30–60s`) deliver cinematic 2.5D webtoon/manhwa motion-comic drama with moody atmosphere and tight multi-season continuity.
+Dark Romance episodes (`6–10 min` serialized, `10–12` episodes/season) and `2–3` native Shorts (`30–60s`) for **Midnight Alibi** (`@midnight_alibi`) deliver atmospheric 2.5D webtoon/manhwa drama with tight multi-season continuity.
 
-## Visual & Asset Outcomes
-- **2.5D Webtoon Atmosphere:** Layer high-resolution static art planes (foreground silhouettes, character plates, moody painted backgrounds, dust/rain/light-beam overlays) with restrained parallax, lighting shifts, dramatic zooms, and crisp panel-style cuts.
-- **Hybrid Static AI Bibles + Checkpoint 2 Gate:** Maintain reusable Character and Location Bibles per series. Before generating full episode visuals for any **new** character or location, produce a Contact Sheet PNG and stop for explicit human approval: Character sheets prove identity consistency (angles, expressions, wardrobe), and Location sheets cover key lighting/weather states (`day`, `night`, `rain`).
-- **Configurable Per-Show Lip-Sync:** Honor each show's selected lip-sync mode under `studio_config.json`'s `configurable_per_show` setting—either `mouth_flaps` (clean subtle mouth swaps) or `motion_comic_cuts` (expressive panel/reaction cuts synced to dialogue without forced flapping).
-- **Series Brand Consistency:** Use the shared `dark_romance` `brand_profile` palette, typography, watermark, and stings across all languages.
+## Brand & Format Anchors (`studio_config.json`)
+- **Default Language & Captions:** `en` default (burned captions **ON** in `16:9` & `9:16`); `hi`/`hinglish` overrides keep burned captions **OFF**; `.srt` always exported.
+- **Packaging & Brand:** Share `brand_profile` (`Playfair Display` display, `Plus Jakarta Sans` body, `Rozha One` / `Noto Sans Devanagari`, `#8B1E2D` / `#070709` / `#F2F4F7`), `8s` cold open -> `2s` intro sting, `mid_video_cta: none`, `10s` outro, watermark `9:16`-only.
+- **Configurable Per-Show Lip-Sync:** Default `motion_comic_cuts` (expressive panel/reaction cuts synced to dialogue without forced flapping); if a show selects `mouth_flaps`, every speaking Character Bible MUST define an approved `mouth_anchor`.
 
-## Serialization & Continuity Outcomes
-- **Multi-Season `story_bible.json`:** Track character arcs, relationships, secrets, timeline markers, wardrobe changes, and unresolved hooks across episodes and seasons so details never contradict prior releases.
-- **Auto "Previously on..." Recaps:** Open episodes after Episode 1 with a tight, atmospheric recap drawing only on established plot beats relevant to the current episode.
-- **Emotional Pacing & Tension:** Give confessions, betrayals, and reveals deliberate holds, subtle breath/heartbeat sound cues, eye close-ups, and strong contrast between quiet intimacy and dramatic turns.
-- **Earned Cliffhangers:** Close each episode on a sharp emotional reveal, reversal, or unanswered question that pulls viewers into the next episode.
+## Visual, Asset & Serialization Outcomes
+- **2.5D Webtoon Atmosphere:** Layer high-res static art planes (foreground silhouettes, character plates, moody painted locations, dust/rain/light-beam overlays) with restrained parallax, lighting shifts, dramatic zooms, and panel cuts.
+- **Checkpoint 2 Contact Sheet Gate:** For every **new** character or location, produce a Contact Sheet PNG via `forge-character` / `forge-location` and stop for human approval before episode assembly. Only `"approved"` expression and lighting (`day`, `night`, `rain`) slots may enter `scene.json`.
+- **Multi-Season Continuity:** Keep `story_bible.json` and `location_bible.json` synchronized across arcs, secrets, wardrobe changes, timeline markers, and unresolved hooks.
+- **Recaps, Emotional Pacing & Cliffhangers:** Open `S01E02+` with a tight ~15s `"Previously on..."` recap (`buildPreviouslyOnContext()`). Give confessions and reveals deliberate holds, `assets/audio/sfx/drama/` cues (heartbeat, rain, thunder, braams, doors), `dark_tension` / `romantic_melancholy` / `betrayal_cliffhanger` BGM, and an earned cliffhanger ending.
 
 ## Rejection Signals
-Unapproved characters/locations bypassing the Contact Sheet gate, changing faces/outfits mid-season, flat bright lighting lacking mood, robotic rushed dialogue with zero emotional pauses, or contradicting `story_bible.json`.
+Unapproved characters/locations bypassing Checkpoint 2, mid-season face/wardrobe drift, flat bright lighting, rushed dialogue with no emotional beats, or `story_bible.json` contradictions.
