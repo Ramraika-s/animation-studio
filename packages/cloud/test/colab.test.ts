@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import { promisify } from "node:util";
+import {
+  NbformatV4Schema,
+  createCharacterBible,
+  createInitialForgeJob,
+  generateColabForgeNotebook,
+  generateColabTtsNotebook,
+} from "../src/index.js";
+
+const execFileAsync = promisify(execFile);
+
+function stripColabMagics(source: string): string {
+  return source
+    .split("\n")
+    .map((line) => (line.trimStart().startsWith("!") || line.trimStart().startsWith("%") ? "pass" : line))
+    .join("\n");
+}
+
+async function assertAllCodeCellsParseAsPython(cells: ReadonlyArray<{ cell_type: string; source: string[] }>) {
+  for (let i = 0; i < cells.length; i += 1) {
+    const cell = cells[i]!;
+    if (cell.cell_type !== "code") continue;
+    const cleaned = stripColabMagics(cell.source.join(""));
+    await execFileAsync("python3", [
+      "-c",
+      `import ast, json; ast.parse(json.loads(${JSON.stringify(JSON.stringify(cleaned))}))`,
+    ]).catch((err) => {
+      throw new Error(`Cell ${i} failed ast.parse: ${String(err)}`);
+    });
+  }
+}
+
+describe("Google Colab nbformat v4 fallback notebook generator", () => {
+  it("generates AST-valid, zero-local-path-leakage TTS and Forge .ipynb notebooks", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-colab-"));
+    try {
+      const ttsJobPath = join(dir, "dialogue_job.json");
+      writeFileSync(
+        ttsJobPath,
+        JSON.stringify({
+          schema_version: "1.0.0",
+          job_id: "tts_colab_01",
+          episode_id: "ep_01",
+          category: "comedy",
+          language: "hinglish",
+          compute_target: "colab_fallback",
+          created_at: "2026-12-27T00:00:00.000Z",
+          total_lines: 1,
+          cached_lines: 0,
+          pending_lines: 1,
+          lines: [
+            {
+              hash: "c".repeat(64),
+              line_id: "l1",
+              character_id: "hero",
+              engine: "maya2_native",
+              model: "Maya 2 Native (Maya3)",
+              license: "Apache-2.0",
+              voice_id: "maya_hinglish_default",
+              language: "hinglish",
+              emotion_tag: null,
+              speed: 1.0,
+              pause_after_ms: 250,
+              text: "Arre bhai suno!",
+              subtitle_text: "Arre bhai suno!",
+              rhubarb_text: "Arre bhai suno!",
+              output_relative_path: `${"c".repeat(64)}/audio.wav`,
+            },
+          ],
+        }),
+      );
+
+      const ttsNbPath = join(dir, "tts.ipynb");
+      const ttsNb = generateColabTtsNotebook(ttsJobPath, ttsNbPath, { enableAlignment: true });
+      const parsedTts = NbformatV4Schema.parse(JSON.parse(readFileSync(ttsNbPath, "utf8")));
+      assert.equal(parsedTts.nbformat, 4);
+      assert.equal(parsedTts.metadata.accelerator, "GPU");
+      const ttsRaw = readFileSync(ttsNbPath, "utf8");
+      assert.doesNotMatch(ttsRaw, /\/home\//);
+      assert.doesNotMatch(ttsRaw, /\/Users\//);
+      await assertAllCodeCellsParseAsPython(ttsNb.cells);
+
+      // Forge notebook with a local absolute master_image_path — must NOT leak /home/... into .ipynb!
+      const biblePath = join(dir, "character.json");
+      const bible = createCharacterBible({
+        characterId: "kael",
+        seriesId: "crimson_vows",
+        name: "Kael",
+        stylePrompt: "Dark romance webtoon manhwa portrait, dramatic lighting",
+        masterSeed: 4242,
+        outputPath: biblePath,
+      });
+      bible.master_image_path = "/home/shivam/secret_local/master.png";
+      writeFileSync(biblePath, JSON.stringify(bible, null, 2));
+
+      const forgeJobPath = join(dir, "forge_job.json");
+      createInitialForgeJob(biblePath, { jobId: "forge_kael_01", outputPath: forgeJobPath });
+
+      const forgeNbPath = join(dir, "forge.ipynb");
+      const forgeNb = generateColabForgeNotebook(forgeJobPath, forgeNbPath);
+      const parsedForge = NbformatV4Schema.parse(JSON.parse(readFileSync(forgeNbPath, "utf8")));
+      assert.equal(parsedForge.nbformat, 4);
+      const forgeRaw = readFileSync(forgeNbPath, "utf8");
+      assert.doesNotMatch(forgeRaw, /\/home\//);
+      assert.doesNotMatch(forgeRaw, /\/Users\//);
+      assert.doesNotMatch(forgeRaw, /C:\\\\/);
+      assert.match(forgeRaw, /FLUX\.2 Klein 4B/);
+      assert.match(forgeRaw, /Qwen-Image-Edit/);
+      assert.match(forgeRaw, /files\.download/);
+      await assertAllCodeCellsParseAsPython(forgeNb.cells);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

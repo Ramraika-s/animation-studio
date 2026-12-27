@@ -1,0 +1,317 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import {
+  CharacterBibleSchema,
+  ForgeJobSchema,
+  approveBibleSlots,
+  composeBibleContactSheet,
+  composeContactSheet,
+  createCharacterBible,
+  createInitialForgeJob,
+  createLocationBible,
+  createSurgicalRegenJob,
+  ingestForgeOutput,
+  loadCharacterBible,
+} from "../src/index.js";
+
+const execFileAsync = promisify(execFile);
+const THIS_DIR = dirname(fileURLToPath(import.meta.url));
+const FORGE_WORKER_PY = resolve(THIS_DIR, "..", "python", "kaggle_forge_worker.py");
+
+async function writeSolidPng(filePath: string, colorHex: string, size: string): Promise<void> {
+  mkdirSync(dirname(filePath), { recursive: true });
+  await execFileAsync("ffmpeg", [
+    "-y",
+    "-f",
+    "lavfi",
+    "-i",
+    `color=c=${colorHex}:s=${size}:d=1`,
+    "-frames:v",
+    "1",
+    "-update",
+    "1",
+    filePath,
+  ]);
+}
+
+async function writeTransparentRgbaPng(filePath: string, size: string): Promise<void> {
+  mkdirSync(dirname(filePath), { recursive: true });
+  // Create a semi-transparent RGBA cutout PNG (dark ink circle on transparent background)
+  await execFileAsync("ffmpeg", [
+    "-y",
+    "-f",
+    "lavfi",
+    "-i",
+    `color=c=0x000000@0.0:s=${size}:d=1,format=rgba`,
+    "-vf",
+    "drawbox=x=40:y=40:w=120:h=220:color=0x111111@1.0:t=fill",
+    "-frames:v",
+    "1",
+    "-update",
+    "1",
+    filePath,
+  ]);
+}
+
+async function probeDimensions(pngPath: string): Promise<string> {
+  const { stdout } = await execFileAsync("ffprobe", [
+    "-v",
+    "error",
+    "-select_streams",
+    "v:0",
+    "-show_entries",
+    "stream=width,height",
+    "-of",
+    "csv=p=0",
+    pngPath,
+  ]);
+  return stdout.trim();
+}
+
+function isPngHeader(filePath: string): boolean {
+  const bytes = readFileSync(filePath).subarray(0, 8);
+  return bytes.equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+}
+
+describe("Dark Romance Character/Location Forge, Contact Sheet PNG, surgical regen & Python worker", () => {
+  it("validates Bible schemas, rejects banned models, and enforces valid slot selectors", () => {
+    const validChar = createCharacterBible({
+      characterId: "seraphina",
+      seriesId: "midnight_heir",
+      name: "Seraphina",
+      stylePrompt: "2.5D webtoon manhwa illustration, gothic chandelier lighting",
+      masterSeed: 1001,
+      voiceLock: { engine: "chatterbox_multilingual", voice_id: "sera_v1", speed: 0.98 },
+    });
+    assert.equal(Object.keys(validChar.expressions).length, 8);
+    assert.equal(validChar.mouth_anchor, undefined);
+
+    for (const badVoice of ["coqui/XTTS-v2", "Kokoro-82M"]) {
+      assert.throws(() =>
+        createCharacterBible({
+          characterId: "bad",
+          seriesId: "s1",
+          name: "Bad",
+          stylePrompt: "Normal style",
+          masterSeed: 1,
+          voiceLock: { engine: "orpheus_3b", model: badVoice, voice_id: "x", speed: 1.0 },
+        }),
+      );
+    }
+
+    assert.equal(
+      ForgeJobSchema.safeParse({
+        schema_version: "1.0.0",
+        job_id: "bad_forge",
+        entity_kind: "character",
+        entity_id: "seraphina",
+        series_id: "midnight_heir",
+        style_prompt: "Gothic portrait",
+        master_model: "FLUX.2 Klein 9B",
+        edit_model: "Qwen-Image-Edit",
+        master_seed: 1,
+        canvas_width: 768,
+        canvas_height: 1024,
+        created_at: "2026-12-27T00:00:00.000Z",
+        target_slots: [{ slot_number: 1, slot_name: "neutral", prompt_hint: "neutral" }],
+      }).success,
+      false,
+    );
+
+    assert.equal(
+      CharacterBibleSchema.safeParse({
+        ...validChar,
+        style_prompt: "Generated with FLUX.2 Klein 9B",
+      }).success,
+      false,
+    );
+
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-forge-sel-"));
+    try {
+      const bp = join(dir, "character.json");
+      createCharacterBible({
+        characterId: "aria",
+        seriesId: "s1",
+        name: "Aria",
+        stylePrompt: "Webtoon portrait",
+        masterSeed: 10,
+        outputPath: bp,
+      });
+      assert.throws(() => createSurgicalRegenJob(bp, { "0": "bad" }), /Unknown slot/);
+      assert.throws(() => createSurgicalRegenJob(bp, { "#99": "bad" }), /Unknown slot/);
+      assert.throws(() => createSurgicalRegenJob(bp, { nonexistent: "bad" }), /Unknown slot/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("handles special characters, transparent PNGs, non-square aspect ratios, and odd grids cleanly", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-sheet-edge-"));
+    try {
+      const alphaPng = join(dir, "cutout.png");
+      await writeTransparentRgbaPng(alphaPng, "200x320");
+
+      // Special characters: single quote, colon, percent, brackets
+      const specialSheet = await composeContactSheet({
+        title: "Aria O'Connor — Act 1: Penthouse [100%]",
+        slots: [
+          { slotNumber: 1, slotName: "O'Connor neutral: 100%", status: "approved", imagePath: alphaPng },
+        ],
+        outputPath: join(dir, "grid_1x1.png"),
+        cellWidth: 320,
+        cellHeight: 400,
+      });
+      assert.equal(isPngHeader(specialSheet.outputPath), true);
+      assert.equal(await probeDimensions(specialSheet.outputPath), "320,500");
+
+      // 4 location variants -> 2x2 grid
+      const loc4Path = join(dir, "loc4", "location.json");
+      createLocationBible({
+        locationId: "penthouse",
+        seriesId: "act1",
+        name: "Act 1: Penthouse",
+        stylePrompt: "Moody penthouse",
+        masterSeed: 5,
+        variants: ["day", "night", "rain", "storm"],
+        outputPath: loc4Path,
+      });
+      const sheet4 = await composeBibleContactSheet(loc4Path);
+      assert.equal(await probeDimensions(sheet4.outputPath), "960,684"); // 2x480, 2x(270+44)+56
+
+      // 5 character expressions -> 2x3 grid with 1 empty trailing cell
+      const char5Path = join(dir, "char5", "character.json");
+      createCharacterBible({
+        characterId: "v",
+        seriesId: "act1",
+        name: "V's Rival",
+        stylePrompt: "Webtoon portrait",
+        masterSeed: 9,
+        customExpressions: ["neutral", "cold_smirk", "vulnerable", "shocked", "guarded"],
+        outputPath: char5Path,
+      });
+      const sheet5 = await composeBibleContactSheet(char5Path);
+      assert.equal(await probeDimensions(sheet5.outputPath), "960,944"); // 3x320, 2x(400+44)+56
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("runs real python kaggle_forge_worker.py (master skip, surgical regen, cutoff) and preserves approved slots on ingest", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-forge-e2e-"));
+    try {
+      const charDir = join(dir, "char_kael");
+      const charBiblePath = join(charDir, "character.json");
+      const voiceLock = { engine: "chatterbox_multilingual" as const, voice_id: "kael_v1", speed: 0.98 };
+      const mouthAnchor = { x: 384, y: 520, scale: 1.0, rotation: 0 };
+
+      createCharacterBible({
+        characterId: "kael",
+        seriesId: "crimson_vows",
+        name: "Kael O'Connor",
+        stylePrompt: "Dark romance manhwa nobleman, sharp jawline, crimson shadows",
+        masterSeed: 777,
+        voiceLock,
+        mouthAnchor,
+        outputPath: charBiblePath,
+      });
+
+      // Initial job + python mock run across 2 spawned GPUs
+      const initJobPath = join(dir, "forge_init.json");
+      const initOut = join(dir, "init_out");
+      createInitialForgeJob(charBiblePath, { jobId: "forge_init_kael", outputPath: initJobPath });
+
+      await execFileAsync("python3", [
+        FORGE_WORKER_PY,
+        "--job",
+        initJobPath,
+        "--output-dir",
+        initOut,
+        "--devices",
+        "2",
+        "--mock-backend",
+      ]);
+
+      const initManifest = JSON.parse(readFileSync(join(initOut, "forge_output_manifest.json"), "utf8")) as {
+        master_regenerated: boolean;
+        items: unknown[];
+      };
+      assert.equal(initManifest.master_regenerated, true);
+      assert.equal(initManifest.items.length, 8);
+
+      const ingest1 = await ingestForgeOutput({ biblePath: charBiblePath, outputDirOrZip: initOut });
+      assert.equal(ingest1.updatedSlots.length, 8);
+      assert.ok(ingest1.contactSheetPath && isPngHeader(ingest1.contactSheetPath));
+
+      // Lock an existing master.png and approve 7 slots
+      const masterPath = join(charDir, "master.png");
+      await writeSolidPng(masterPath, "0x443355", "200x250");
+      const b = loadCharacterBible(charBiblePath);
+      b.master_image_path = masterPath;
+      writeFileSync(charBiblePath, JSON.stringify(b, null, 2));
+
+      approveBibleSlots(charBiblePath, [1, 2, 3, 5, 6, 7, 8]);
+      const originalNeutralBytes = readFileSync(join(charDir, "expressions", "neutral.png"));
+
+      // Surgical regen ONLY #4 using locked master_image_path
+      const regenJobPath = join(dir, "forge_regen.json");
+      const regenOut = join(dir, "regen_out");
+      const { job: regenJob } = createSurgicalRegenJob(
+        charBiblePath,
+        { "#4": "make #4 softer with subtle tears" },
+        { jobId: "forge_regen_kael_04", outputPath: regenJobPath },
+      );
+      assert.equal(regenJob.is_surgical_regen, true);
+      assert.equal(regenJob.target_slots.length, 1);
+
+      await execFileAsync("python3", [
+        FORGE_WORKER_PY,
+        "--job",
+        regenJobPath,
+        "--output-dir",
+        regenOut,
+        "--devices",
+        "2",
+        "--mock-backend",
+      ]);
+
+      const regenManifest = JSON.parse(readFileSync(join(regenOut, "forge_output_manifest.json"), "utf8")) as {
+        master_regenerated: boolean;
+        items: Array<{ slot_name: string }>;
+      };
+      assert.equal(regenManifest.master_regenerated, false, "must skip regenerating existing master");
+      assert.deepEqual(
+        regenManifest.items.map((i) => i.slot_name),
+        ["vulnerable"],
+      );
+
+      const ingest2 = await ingestForgeOutput({ biblePath: charBiblePath, outputDirOrZip: regenOut });
+      assert.deepEqual(ingest2.updatedSlots, ["vulnerable"]);
+      assert.equal(ingest2.preservedApprovedSlots.length, 7);
+      assert.equal(readFileSync(join(charDir, "expressions", "neutral.png")).equals(originalNeutralBytes), true);
+
+      const reloaded = loadCharacterBible(charBiblePath);
+      assert.deepEqual(reloaded.mouth_anchor, mouthAnchor);
+      assert.deepEqual(reloaded.voice_lock, voiceLock);
+      assert.equal(reloaded.master_seed, 777);
+      assert.equal(reloaded.expressions.vulnerable?.revision, 2);
+      assert.equal(reloaded.expressions.neutral?.status, "approved");
+
+      // Defense-in-depth: Python forge worker rejects tampered FLUX.2 Klein 9B JSON
+      const badJobPath = join(dir, "bad_forge.json");
+      const tampered = JSON.parse(readFileSync(regenJobPath, "utf8")) as { master_model: string };
+      tampered.master_model = "FLUX.2 Klein 9B";
+      writeFileSync(badJobPath, JSON.stringify(tampered));
+      await assert.rejects(() =>
+        execFileAsync("python3", [FORGE_WORKER_PY, "--job", badJobPath, "--output-dir", regenOut, "--dry-run"]),
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

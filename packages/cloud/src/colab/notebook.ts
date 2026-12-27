@@ -1,0 +1,213 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { DialogueJobSchema } from "@animation-studio/audio";
+import { z } from "zod";
+import { ForgeJobSchema } from "../forge/schema.js";
+
+export const NotebookCellSchema = z.strictObject({
+  cell_type: z.enum(["markdown", "code"]),
+  metadata: z.record(z.string(), z.unknown()).default({}),
+  source: z.array(z.string()),
+  execution_count: z.null().optional(),
+  outputs: z.array(z.unknown()).optional(),
+});
+
+export const NbformatV4Schema = z.strictObject({
+  nbformat: z.literal(4),
+  nbformat_minor: z.number().int().min(0).max(5),
+  metadata: z.strictObject({
+    kernelspec: z.strictObject({
+      display_name: z.string(),
+      language: z.string(),
+      name: z.string(),
+    }),
+    language_info: z.strictObject({
+      name: z.string(),
+    }),
+    accelerator: z.literal("GPU"),
+    colab: z.strictObject({
+      name: z.string(),
+      provenance: z.array(z.unknown()),
+      gpuType: z.string(),
+    }),
+  }),
+  cells: z.array(NotebookCellSchema).min(1),
+});
+export type NbformatV4 = z.infer<typeof NbformatV4Schema>;
+
+function toSourceLines(text: string): string[] {
+  const lines = text.split("\n");
+  return lines.map((line, idx) => (idx < lines.length - 1 ? `${line}\n` : line));
+}
+
+function makeMarkdownCell(text: string) {
+  return { cell_type: "markdown" as const, metadata: {}, source: toSourceLines(text) };
+}
+
+function makeCodeCell(text: string) {
+  return {
+    cell_type: "code" as const,
+    metadata: {},
+    execution_count: null,
+    outputs: [],
+    source: toSourceLines(text),
+  };
+}
+
+function resolveWorkerScript(filename: string): string {
+  const here = dirname(fileURLToPath(import.meta.url));
+  return join(here, "..", "..", "python", filename);
+}
+
+function buildNotebookEnvelope(name: string, cells: Array<ReturnType<typeof makeMarkdownCell> | ReturnType<typeof makeCodeCell>>): NbformatV4 {
+  return NbformatV4Schema.parse({
+    nbformat: 4,
+    nbformat_minor: 5,
+    metadata: {
+      kernelspec: {
+        display_name: "Python 3",
+        language: "python",
+        name: "python3",
+      },
+      language_info: {
+        name: "python",
+      },
+      accelerator: "GPU",
+      colab: {
+        name,
+        provenance: [],
+        gpuType: "T4",
+      },
+    },
+    cells,
+  });
+}
+
+export function generateColabTtsNotebook(
+  jobPath: string,
+  outPath: string,
+  options?: { maxWallClockSec?: number; enableAlignment?: boolean },
+): NbformatV4 {
+  const rawJob = JSON.parse(readFileSync(resolve(jobPath), "utf8")) as unknown;
+  const job = DialogueJobSchema.parse(rawJob);
+  const workerCode = readFileSync(resolveWorkerScript("kaggle_tts_worker.py"), "utf8");
+  const maxWallClock = options?.maxWallClockSec ?? 1800;
+  const alignFlag = options?.enableAlignment ? " --align" : "";
+  const notebookName = `colab_tts_${job.job_id}.ipynb`;
+
+  const notebook = buildNotebookEnvelope(notebookName, [
+    makeMarkdownCell(
+      `# Animation Studio — Colab TTS Fallback (\`${job.job_id}\`)\n\n` +
+        `Runs **${job.pending_lines}** uncached dialogue line(s) for \`${job.episode_id}\` ` +
+        `(\`${job.category}\` / \`${job.language}\`) using strictly commercial-safe models ` +
+        `(Maya 2 Native / Orpheus 3B / Chatterbox Multilingual).\n\n` +
+        `Click **Runtime → Change runtime type → T4 GPU**, then **Runtime → Run all**.`,
+    ),
+    makeCodeCell(
+      `# 1. Verify GPU availability\n!nvidia-smi`,
+    ),
+    makeCodeCell(
+      `# 2. Install commercial-safe runtime dependencies\n` +
+        `!pip install -q torch torchaudio soundfile faster-whisper`,
+    ),
+    makeCodeCell(
+      `# 3. Write dialogue_job.json and commercial-safe TTS worker\n` +
+        `from pathlib import Path\n` +
+        `JOB_JSON = ${JSON.stringify(JSON.stringify(job, null, 2))}\n` +
+        `WORKER_PY = ${JSON.stringify(workerCode)}\n` +
+        `Path("dialogue_job.json").write_text(JOB_JSON, encoding="utf-8")\n` +
+        `Path("kaggle_tts_worker.py").write_text(WORKER_PY, encoding="utf-8")\n` +
+        `print("Prepared dialogue_job.json and kaggle_tts_worker.py")`,
+    ),
+    makeCodeCell(
+      `# 4. Run TTS worker (auto-adapts to single T4 GPU on Colab)\n` +
+        `!python3 kaggle_tts_worker.py --job dialogue_job.json --output-dir tts_output --compute-backend colab_fallback --max-wall-clock-sec ${maxWallClock}${alignFlag}`,
+    ),
+    makeCodeCell(
+      `# 5. Zip outputs + output_manifest.json and trigger 1-click download\n` +
+        `import shutil\n` +
+        `zip_path = shutil.make_archive("tts_output_${job.job_id}", "zip", "tts_output")\n` +
+        `print("Packaged:", zip_path)\n` +
+        `try:\n` +
+        `    from google.colab import files\n` +
+        `    files.download(zip_path)\n` +
+        `except ImportError:\n` +
+        `    print("Download manually from:", zip_path)`,
+    ),
+  ]);
+
+  const fullOut = resolve(outPath);
+  mkdirSync(dirname(fullOut), { recursive: true });
+  writeFileSync(fullOut, `${JSON.stringify(notebook, null, 2)}\n`, "utf8");
+  return notebook;
+}
+
+export function generateColabForgeNotebook(
+  forgeJobPath: string,
+  outPath: string,
+  options?: { maxWallClockSec?: number },
+): NbformatV4 {
+  const rawJob = JSON.parse(readFileSync(resolve(forgeJobPath), "utf8")) as unknown;
+  const parsedJob = ForgeJobSchema.parse(rawJob);
+  // Strip any local machine absolute path before embedding into the portable Colab notebook.
+  const sanitizedMaster = parsedJob.master_image_path
+    ? parsedJob.master_image_path.replace(/\\/g, "/").match(/^(\/|[a-zA-Z]:\/)/)
+      ? parsedJob.master_image_path.replace(/\\/g, "/").split("/").pop() ?? null
+      : parsedJob.master_image_path
+    : null;
+  const job = {
+    ...parsedJob,
+    master_image_path: sanitizedMaster,
+  };
+  const workerCode = readFileSync(resolveWorkerScript("kaggle_forge_worker.py"), "utf8");
+  const maxWallClock = options?.maxWallClockSec ?? 1800;
+  const notebookName = `colab_forge_${job.job_id}.ipynb`;
+
+  const notebook = buildNotebookEnvelope(notebookName, [
+    makeMarkdownCell(
+      `# Animation Studio — Colab Dark Romance Forge Fallback (\`${job.job_id}\`)\n\n` +
+        `Entity: **${job.entity_kind} / \`${job.entity_id}\`** (series \`${job.series_id}\`)\n` +
+        `Slots: **${job.target_slots.map((s) => `#${s.slot_number} ${s.slot_name}`).join(", ")}**\n` +
+        `Models: \`${job.master_model}\` (Apache-2.0) + \`${job.edit_model}\` (Apache-2.0)` +
+        `${job.entity_kind === "character" ? " + `rembg` (MIT)" : ""}.\n\n` +
+        `Click **Runtime → Change runtime type → T4 GPU**, then **Runtime → Run all**.`,
+    ),
+    makeCodeCell(
+      `# 1. Verify GPU availability\n!nvidia-smi`,
+    ),
+    makeCodeCell(
+      `# 2. Install commercial-safe Forge dependencies\n` +
+        `!pip install -q torch diffusers transformers accelerate pillow rembg`,
+    ),
+    makeCodeCell(
+      `# 3. Write forge_job.json and commercial-safe Forge worker\n` +
+        `from pathlib import Path\n` +
+        `JOB_JSON = ${JSON.stringify(JSON.stringify(job, null, 2))}\n` +
+        `WORKER_PY = ${JSON.stringify(workerCode)}\n` +
+        `Path("forge_job.json").write_text(JOB_JSON, encoding="utf-8")\n` +
+        `Path("kaggle_forge_worker.py").write_text(WORKER_PY, encoding="utf-8")\n` +
+        `print("Prepared forge_job.json and kaggle_forge_worker.py")`,
+    ),
+    makeCodeCell(
+      `# 4. Run Forge worker (single T4 GPU with CPU offload)\n` +
+        `!python3 kaggle_forge_worker.py --job forge_job.json --output-dir forge_output --compute-backend colab_fallback --max-wall-clock-sec ${maxWallClock}`,
+    ),
+    makeCodeCell(
+      `# 5. Zip outputs + forge_output_manifest.json and trigger 1-click download\n` +
+        `import shutil\n` +
+        `zip_path = shutil.make_archive("forge_output_${job.job_id}", "zip", "forge_output")\n` +
+        `print("Packaged:", zip_path)\n` +
+        `try:\n` +
+        `    from google.colab import files\n` +
+        `    files.download(zip_path)\n` +
+        `except ImportError:\n` +
+        `    print("Download manually from:", zip_path)`,
+    ),
+  ]);
+
+  const fullOut = resolve(outPath);
+  mkdirSync(dirname(fullOut), { recursive: true });
+  writeFileSync(fullOut, `${JSON.stringify(notebook, null, 2)}\n`, "utf8");
+  return notebook;
+}

@@ -19,6 +19,8 @@
     "packages/core/src/**/*.ts",
     "packages/core/test/**/*.ts",
     "packages/audio/src/**/*.ts",
-    "packages/audio/test/**/*.ts"
+    "packages/audio/test/**/*.ts",
+    "packages/cloud/src/**/*.ts",
+    "packages/cloud/test/**/*.ts"
   ]
 }
