@@ -73,8 +73,8 @@ describe("license ledger security", () => {
     );
   });
 
-  it("blocks all 7 banned models across mixed casing, separators, and repo prefixes", () => {
-    assert.equal(BANNED_NON_COMMERCIAL_MODELS.length, 7);
+  it("blocks all 8 banned models across mixed casing, separators, and repo prefixes", () => {
+    assert.equal(BANNED_NON_COMMERCIAL_MODELS.length, 8);
 
     const bannedVariants = [
       "XTTS-v2",
@@ -98,12 +98,24 @@ describe("license ledger security", () => {
       "edge-tts",
       "rany2/edge-tts",
       "Edge_TTS",
+      "bria-rmbg",
+      "bria_rmbg",
+      "briaai/RMBG",
+      "briaai/RMBG-1.4",
+      "briaai/RMBG-2.0",
+      "rmbg-1.4",
+      "rmbg-2.0",
     ];
 
     for (const name of bannedVariants) {
       assert.equal(isBannedModelName(name), true, `expected "${name}" to be flagged as banned`);
       const entryResult = LicenseEntrySchema.safeParse(baseEntry({ name }));
       assert.equal(entryResult.success, false, `entry "${name}" must fail validation`);
+    }
+
+    // Commercial-safe rembg ONNX weights must NOT be flagged
+    for (const safeName of ["rembg", "birefnet-general", "u2net", "isnet-general-use"]) {
+      assert.equal(isBannedModelName(safeName), false, `expected "${safeName}" to be allowed`);
     }
 
     // Banned model smuggled inside source_url
@@ -114,6 +126,16 @@ describe("license ledger security", () => {
       }),
     );
     assert.equal(urlResult.success, false, "banned model in source_url must be rejected");
+
+    const briaUrlResult = LicenseEntrySchema.safeParse(
+      baseEntry({
+        name: "Cutout Alias",
+        kind: "other",
+        license: "MIT",
+        source_url: "https://huggingface.co/briaai/RMBG-2.0",
+      }),
+    );
+    assert.equal(briaUrlResult.success, false, "bria-rmbg in source_url must be rejected");
   });
 
   it("validates all 5 approved commercial-safe voice models", () => {

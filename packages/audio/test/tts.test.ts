@@ -68,6 +68,8 @@ describe("TTS router, normalizer, cache, Python worker, and job exporter", () =>
       { config, language: "en", computeTarget: "kaggle", characterVoiceLocks: locks },
     );
     assert.equal(enKaggle.engine, "orpheus_3b");
+    assert.equal(enKaggle.repoId, "canopylabs/orpheus-3b-0.1-ft");
+    assert.equal(enKaggle.repoUrl, "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft");
     assert.equal(enKaggle.license, "Apache-2.0");
 
     const hiKaggle = resolveVoiceForLine(
@@ -75,6 +77,7 @@ describe("TTS router, normalizer, cache, Python worker, and job exporter", () =>
       { config, language: "hinglish", computeTarget: "kaggle", characterVoiceLocks: locks },
     );
     assert.equal(hiKaggle.engine, "maya2_native");
+    assert.equal(hiKaggle.repoId, "maya-research/maya2-native");
     assert.equal(hiKaggle.license, "Apache-2.0");
 
     const hiLocal = resolveVoiceForLine(
@@ -82,6 +85,7 @@ describe("TTS router, normalizer, cache, Python worker, and job exporter", () =>
       { config, language: "hi", computeTarget: "local", characterVoiceLocks: locks },
     );
     assert.equal(hiLocal.engine, "indic_f5");
+    assert.equal(hiLocal.repoId, "ai4bharat/IndicF5");
     assert.equal(hiLocal.license, "MIT");
 
     const hinglishLocal = resolveVoiceForLine(
@@ -89,6 +93,7 @@ describe("TTS router, normalizer, cache, Python worker, and job exporter", () =>
       { config, language: "hinglish", computeTarget: "local", characterVoiceLocks: locks },
     );
     assert.equal(hinglishLocal.engine, "indic_parler_tts");
+    assert.equal(hinglishLocal.repoId, "ai4bharat/indic-parler-tts");
     assert.equal(hinglishLocal.license, "Apache-2.0");
 
     const locked = resolveVoiceForLine(
@@ -97,6 +102,7 @@ describe("TTS router, normalizer, cache, Python worker, and job exporter", () =>
     );
     assert.equal(locked.source, "character_bible_lock");
     assert.equal(locked.engine, "chatterbox_multilingual");
+    assert.equal(locked.repoId, "ResembleAI/chatterbox");
     assert.equal(locked.license, "MIT");
 
     const licenseEntries = buildVoiceLicenseEntries([
@@ -106,6 +112,7 @@ describe("TTS router, normalizer, cache, Python worker, and job exporter", () =>
       hinglishLocal,
       locked,
     ]);
+    assert.ok(licenseEntries.every((e) => typeof e.source_url === "string" && e.source_url.startsWith("https://")));
     const manifest = createEpisodeLicenseManifest({
       episode_id: "ep_all_5_voices",
       category: "comedy",
@@ -308,13 +315,16 @@ describe("TTS router, normalizer, cache, Python worker, and job exporter", () =>
         job.lines.map((l) => l.line_id),
         ["l2", "l4"],
       );
+      assert.equal(job.lines[0]?.repo_id, "canopylabs/orpheus-3b-0.1-ft");
+      assert.equal(job.lines[0]?.repo_url, "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("checks all 4 local engines via python tts_worker.py --check with actionable output", async () => {
+  it("checks all 4 local engines via python tts_worker.py --check with actionable output and zero HF_TOKEN leak", async () => {
     const worker = defaultPythonWorkerPath();
+    const dummySecret = "hf_test_secret_12345";
     for (const engine of [
       "orpheus_3b",
       "chatterbox_multilingual",
@@ -322,12 +332,19 @@ describe("TTS router, normalizer, cache, Python worker, and job exporter", () =>
       "indic_parler_tts",
     ]) {
       try {
-        const { stdout } = await execFileAsync("python3", [worker, "--engine", engine, "--check"]);
+        const { stdout } = await execFileAsync(
+          "python3",
+          [worker, "--engine", engine, "--check"],
+          { env: { ...process.env, HF_TOKEN: dummySecret } },
+        );
         assert.match(stdout, /\[OK\]/);
+        assert.equal(stdout.includes(dummySecret), false);
       } catch (error) {
-        const err = error as { code?: number; stderr?: string };
+        const err = error as { code?: number; stderr?: string; stdout?: string };
         assert.equal(err.code, 1, `unexpected exit code for ${engine}: ${String(err.code)}`);
         assert.match(err.stderr ?? "", /Setup:/);
+        assert.equal((err.stdout ?? "").includes(dummySecret), false);
+        assert.equal((err.stderr ?? "").includes(dummySecret), false);
       }
     }
   });

@@ -159,6 +159,38 @@ export function resolveRhubarbBinary(options: {
   return { bin: candidate.value, source: candidate.source };
 }
 
+export interface HfTokenStatus {
+  present: boolean;
+  validPrefix: boolean;
+  source: "HF_TOKEN" | "HUGGING_FACE_HUB_TOKEN" | "none";
+  redacted: "hf_***" | "***" | null;
+}
+
+export function detectHfToken(env: NodeJS.ProcessEnv = process.env): HfTokenStatus {
+  const hfRaw = env.HF_TOKEN?.trim() ?? "";
+  const hubRaw = env.HUGGING_FACE_HUB_TOKEN?.trim() ?? "";
+  const source: HfTokenStatus["source"] = hfRaw
+    ? "HF_TOKEN"
+    : hubRaw
+      ? "HUGGING_FACE_HUB_TOKEN"
+      : "none";
+  const token = hfRaw || hubRaw;
+  const present = token.length > 0;
+  const validPrefix = /^hf_\S+/.test(token);
+  const redacted: HfTokenStatus["redacted"] = validPrefix
+    ? "hf_***"
+    : present
+      ? "***"
+      : null;
+
+  return {
+    present,
+    validPrefix,
+    source,
+    redacted,
+  };
+}
+
 export interface KaggleCredentialStatus {
   hasApiToken: boolean;
   hasValidKgatToken: boolean;

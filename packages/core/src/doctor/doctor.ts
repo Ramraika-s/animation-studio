@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { accessSync, constants as fsConstants, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
+  detectHfToken,
   detectKaggleCredentials,
   loadStudioEnv,
   resolveRhubarbBinary,
@@ -416,6 +417,32 @@ function checkLipSyncAndCloud(
         ? `Kaggle CLI installed (${kaggleRes.stdout}), credentials missing`
         : "kaggle CLI not installed and no credentials configured (optional; Kaggle MCP supported)",
       hint: "Set KAGGLE_API_TOKEN=KGAT_... and KAGGLE_USERNAME=... in root .env, place ~/.kaggle/kaggle.json, or configure Kaggle MCP (https://www.kaggle.com/mcp).",
+    });
+  }
+
+  const hf = detectHfToken(env);
+  if (hf.validPrefix) {
+    checks.push({
+      id: "env.hf_token",
+      section: "Lip-Sync & Cloud",
+      status: "PASS",
+      summary: "Hugging Face token configured (hf_***) for gated models (Orpheus 3B, IndicF5, Indic Parler-TTS)",
+    });
+  } else if (hf.present) {
+    checks.push({
+      id: "env.hf_token",
+      section: "Lip-Sync & Cloud",
+      status: "WARN",
+      summary: "HF_TOKEN is set but missing required 'hf_' prefix (redacted)",
+      hint: "Create a free Read-only token at https://huggingface.co/settings/tokens (must start with hf_), set HF_TOKEN=hf_... in root .env, and accept gated license on canopylabs/orpheus-3b-0.1-ft.",
+    });
+  } else {
+    checks.push({
+      id: "env.hf_token",
+      section: "Lip-Sync & Cloud",
+      status: "WARN",
+      summary: "HF_TOKEN not configured (optional for ungated models; required for gated Orpheus 3B / IndicF5 / Indic Parler-TTS)",
+      hint: "Create a free Read-only token at https://huggingface.co/settings/tokens, set HF_TOKEN=hf_... in root .env, and accept gated repo license on canopylabs/orpheus-3b-0.1-ft.",
     });
   }
 

@@ -3,6 +3,10 @@ import { mkdirSync } from "node:fs";
 import { promisify } from "node:util";
 import { loadStudioEnv, type StudioConfig } from "@animation-studio/core";
 import type { KaggleQuotaGatekeeper, QuotaGateEvaluation } from "../quota/guard.js";
+import {
+  assertNoPublicDatasetFlags,
+  syncHfTokenToPrivateKaggleDataset,
+} from "./secrets.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -58,6 +62,7 @@ export async function pushDataset(
         "--dir-mode",
         "zip",
       ];
+  assertNoPublicDatasetFlags(args);
 
   try {
     return await run(bin, args, { timeout, maxBuffer: 8 * 1024 * 1024 });
@@ -133,6 +138,8 @@ export interface RunKaggleJobOptions extends KaggleCliBaseOptions {
   kernelDir: string;
   kernelSlug: string;
   outputDir: string;
+  syncHfSecrets?: boolean;
+  secretsDatasetSlug?: string;
   maxPollAttempts?: number;
   pollIntervalMs?: number;
 }
@@ -162,6 +169,18 @@ export async function runKaggleJob(options: RunKaggleJobOptions): Promise<RunKag
   );
   if (!quotaGate.allowed) {
     return { pushed: false, quotaGate };
+  }
+
+  if (options.syncHfSecrets) {
+    const owner = options.kernelSlug.split("/")[0];
+    await syncHfTokenToPrivateKaggleDataset({
+      config: options.config,
+      ...(owner ? { username: owner } : {}),
+      ...(options.secretsDatasetSlug ? { secretsDatasetSlug: options.secretsDatasetSlug } : {}),
+      ...(options.kagglePath ? { kagglePath: options.kagglePath } : {}),
+      ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
+      ...(options.execFileFn ? { execFileFn: options.execFileFn } : {}),
+    });
   }
 
   if (options.datasetDir) {

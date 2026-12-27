@@ -15,13 +15,89 @@
         "local"
       ]
     },
+    "kaggle": {
+      "secrets_dataset_slug": "animation-studio-secrets"
+    },
     "strict_commercial_licenses": true
+  },
+  "model_registry": {
+    "voice": {
+      "maya2_native": {
+        "repo_id": "maya-research/maya2-native",
+        "repo_url": "https://huggingface.co/maya-research/maya2-native",
+        "license": "Apache-2.0",
+        "gated": false
+      },
+      "orpheus_3b": {
+        "repo_id": "canopylabs/orpheus-3b-0.1-ft",
+        "repo_url": "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft",
+        "license": "Apache-2.0",
+        "gated": true
+      },
+      "chatterbox_multilingual": {
+        "repo_id": "ResembleAI/chatterbox",
+        "repo_url": "https://huggingface.co/ResembleAI/chatterbox",
+        "license": "MIT",
+        "gated": false
+      },
+      "indic_f5": {
+        "repo_id": "ai4bharat/IndicF5",
+        "repo_url": "https://huggingface.co/ai4bharat/IndicF5",
+        "license": "MIT",
+        "gated": true
+      },
+      "indic_parler_tts": {
+        "repo_id": "ai4bharat/indic-parler-tts",
+        "repo_url": "https://huggingface.co/ai4bharat/indic-parler-tts",
+        "license": "Apache-2.0",
+        "gated": true
+      }
+    },
+    "alignment": {
+      "maya_transcribe": {
+        "repo_id": "maya-research/maya-transcribe",
+        "repo_url": "https://huggingface.co/maya-research/maya-transcribe",
+        "license": "Apache-2.0",
+        "note": "Hinglish/Hindi text accuracy (<30s clips); pair with faster-whisper or proportional aligner for word timestamps"
+      },
+      "faster_whisper": {
+        "repo_id": "SYSTRAN/faster-whisper",
+        "repo_url": "https://github.com/SYSTRAN/faster-whisper",
+        "license": "MIT"
+      }
+    },
+    "forge": {
+      "flux2_klein_4b": {
+        "repo_id": "black-forest-labs/FLUX.2-klein-4B",
+        "repo_url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B",
+        "license": "Apache-2.0",
+        "gated": false
+      },
+      "qwen_image_edit": {
+        "repo_id": "Qwen/Qwen-Image-Edit",
+        "repo_url": "https://huggingface.co/Qwen/Qwen-Image-Edit",
+        "license": "Apache-2.0",
+        "gated": false
+      },
+      "rembg": {
+        "repo_url": "https://github.com/danielgatis/rembg",
+        "license": "MIT",
+        "default_model": "birefnet-general",
+        "allowed_models": [
+          "birefnet-general",
+          "u2net",
+          "isnet-general-use"
+        ]
+      }
+    }
   },
   "voice_routing": {
     "kaggle": {
       "en": {
         "engine": "orpheus_3b",
         "model": "Orpheus 3B",
+        "repo_id": "canopylabs/orpheus-3b-0.1-ft",
+        "repo_url": "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft",
         "license": "Apache-2.0",
         "default_voice_id": "tara",
         "supports_emotion_tags": true,
@@ -32,6 +108,8 @@
       "hi": {
         "engine": "maya2_native",
         "model": "Maya 2 Native (Maya3)",
+        "repo_id": "maya-research/maya2-native",
+        "repo_url": "https://huggingface.co/maya-research/maya2-native",
         "license": "Apache-2.0",
         "default_voice_id": "maya_hi_default",
         "supports_emotion_tags": true,
@@ -43,6 +121,8 @@
       "hinglish": {
         "engine": "maya2_native",
         "model": "Maya 2 Native (Maya3)",
+        "repo_id": "maya-research/maya2-native",
+        "repo_url": "https://huggingface.co/maya-research/maya2-native",
         "license": "Apache-2.0",
         "default_voice_id": "maya_hinglish_default",
         "supports_emotion_tags": true,
@@ -56,6 +136,8 @@
       "en": {
         "engine": "orpheus_3b",
         "model": "Orpheus 3B",
+        "repo_id": "canopylabs/orpheus-3b-0.1-ft",
+        "repo_url": "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft",
         "license": "Apache-2.0",
         "default_voice_id": "tara",
         "supports_emotion_tags": true,
@@ -66,6 +148,8 @@
       "hi": {
         "engine": "indic_f5",
         "model": "IndicF5",
+        "repo_id": "ai4bharat/IndicF5",
+        "repo_url": "https://huggingface.co/ai4bharat/IndicF5",
         "license": "MIT",
         "default_voice_id": "indic_f5_default",
         "supports_emotion_tags": false,
@@ -77,6 +161,8 @@
       "hinglish": {
         "engine": "indic_parler_tts",
         "model": "Indic Parler-TTS",
+        "repo_id": "ai4bharat/indic-parler-tts",
+        "repo_url": "https://huggingface.co/ai4bharat/indic-parler-tts",
         "license": "Apache-2.0",
         "default_voice_id": "indic_parler_default",
         "supports_emotion_tags": false,

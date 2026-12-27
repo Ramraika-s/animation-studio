@@ -82,6 +82,25 @@
           "additionalProperties": false,
           "description": "Safety guardrails for free Kaggle weekly GPU quota usage."
         },
+        "kaggle": {
+          "default": {
+            "secrets_dataset_slug": "animation-studio-secrets"
+          },
+          "description": "Kaggle cloud integration settings.",
+          "type": "object",
+          "properties": {
+            "secrets_dataset_slug": {
+              "default": "animation-studio-secrets",
+              "description": "Private Kaggle dataset slug storing hf_token.txt (<username>/<slug>).",
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            }
+          },
+          "required": [
+            "secrets_dataset_slug"
+          ],
+          "additionalProperties": false
+        },
         "strict_commercial_licenses": {
           "type": "boolean",
           "const": true,
@@ -94,9 +113,366 @@
         "audio_loudness_target_lufs",
         "compute_mode",
         "kaggle_quota_guard",
+        "kaggle",
         "strict_commercial_licenses"
       ],
       "additionalProperties": false
+    },
+    "model_registry": {
+      "type": "object",
+      "properties": {
+        "voice": {
+          "type": "object",
+          "properties": {
+            "maya2_native": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "gated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license",
+                "gated"
+              ],
+              "additionalProperties": false
+            },
+            "orpheus_3b": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "gated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license",
+                "gated"
+              ],
+              "additionalProperties": false
+            },
+            "chatterbox_multilingual": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "gated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license",
+                "gated"
+              ],
+              "additionalProperties": false
+            },
+            "indic_f5": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "gated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license",
+                "gated"
+              ],
+              "additionalProperties": false
+            },
+            "indic_parler_tts": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "gated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license",
+                "gated"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "maya2_native",
+            "orpheus_3b",
+            "chatterbox_multilingual",
+            "indic_f5",
+            "indic_parler_tts"
+          ],
+          "additionalProperties": false
+        },
+        "alignment": {
+          "type": "object",
+          "properties": {
+            "maya_transcribe": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "note": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license"
+              ],
+              "additionalProperties": false
+            },
+            "faster_whisper": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "note": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "maya_transcribe",
+            "faster_whisper"
+          ],
+          "additionalProperties": false
+        },
+        "forge": {
+          "type": "object",
+          "properties": {
+            "flux2_klein_4b": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "gated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license",
+                "gated"
+              ],
+              "additionalProperties": false
+            },
+            "qwen_image_edit": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "gated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license",
+                "gated"
+              ],
+              "additionalProperties": false
+            },
+            "rembg": {
+              "type": "object",
+              "properties": {
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "const": "MIT"
+                },
+                "default_model": {
+                  "type": "string",
+                  "enum": [
+                    "birefnet-general",
+                    "u2net",
+                    "isnet-general-use"
+                  ]
+                },
+                "allowed_models": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "birefnet-general",
+                      "u2net",
+                      "isnet-general-use"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "repo_url",
+                "license",
+                "default_model",
+                "allowed_models"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "flux2_klein_4b",
+            "qwen_image_edit",
+            "rembg"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "voice",
+        "alignment",
+        "forge"
+      ],
+      "additionalProperties": false,
+      "description": "Verified commercial-safe model repository IDs, URLs, licenses, and gating metadata."
     },
     "voice_routing": {
       "type": "object",
@@ -121,6 +497,14 @@
                   "type": "string",
                   "minLength": 1
                 },
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
                 "license": {
                   "type": "string",
                   "enum": [
@@ -153,6 +537,8 @@
               "required": [
                 "engine",
                 "model",
+                "repo_id",
+                "repo_url",
                 "license",
                 "default_voice_id",
                 "supports_emotion_tags",
@@ -177,6 +563,14 @@
                   "type": "string",
                   "minLength": 1
                 },
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
                 "license": {
                   "type": "string",
                   "enum": [
@@ -209,6 +603,8 @@
               "required": [
                 "engine",
                 "model",
+                "repo_id",
+                "repo_url",
                 "license",
                 "default_voice_id",
                 "supports_emotion_tags",
@@ -233,6 +629,14 @@
                   "type": "string",
                   "minLength": 1
                 },
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
                 "license": {
                   "type": "string",
                   "enum": [
@@ -265,6 +669,8 @@
               "required": [
                 "engine",
                 "model",
+                "repo_id",
+                "repo_url",
                 "license",
                 "default_voice_id",
                 "supports_emotion_tags",
@@ -300,6 +706,14 @@
                   "type": "string",
                   "minLength": 1
                 },
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
                 "license": {
                   "type": "string",
                   "enum": [
@@ -332,6 +746,8 @@
               "required": [
                 "engine",
                 "model",
+                "repo_id",
+                "repo_url",
                 "license",
                 "default_voice_id",
                 "supports_emotion_tags",
@@ -356,6 +772,14 @@
                   "type": "string",
                   "minLength": 1
                 },
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
                 "license": {
                   "type": "string",
                   "enum": [
@@ -388,6 +812,8 @@
               "required": [
                 "engine",
                 "model",
+                "repo_id",
+                "repo_url",
                 "license",
                 "default_voice_id",
                 "supports_emotion_tags",
@@ -412,6 +838,14 @@
                   "type": "string",
                   "minLength": 1
                 },
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
                 "license": {
                   "type": "string",
                   "enum": [
@@ -444,6 +878,8 @@
               "required": [
                 "engine",
                 "model",
+                "repo_id",
+                "repo_url",
                 "license",
                 "default_voice_id",
                 "supports_emotion_tags",
@@ -807,6 +1243,7 @@
   "required": [
     "schema_version",
     "global",
+    "model_registry",
     "voice_routing",
     "categories"
   ],

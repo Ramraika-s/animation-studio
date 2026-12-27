@@ -1,6 +1,20 @@
 import { CharacterVoiceLockSchema } from "@animation-studio/audio";
-import { LicenseEntrySchema, isBannedModelName } from "@animation-studio/core";
+import {
+  APPROVED_REMBG_MODELS,
+  ApprovedRembgModelSchema,
+  DEFAULT_REMBG_MODEL,
+  LicenseEntrySchema,
+  isBannedModelName,
+  type ApprovedRembgModel,
+} from "@animation-studio/core";
 import { z } from "zod";
+
+export {
+  APPROVED_REMBG_MODELS,
+  ApprovedRembgModelSchema,
+  DEFAULT_REMBG_MODEL,
+  type ApprovedRembgModel,
+};
 
 export const DEFAULT_CHARACTER_EXPRESSION_SLOTS = [
   "neutral",
@@ -17,6 +31,8 @@ export const DEFAULT_LOCATION_VARIANT_SLOTS = ["day", "night", "rain"] as const;
 
 export const APPROVED_FORGE_MASTER_MODEL = "FLUX.2 Klein 4B" as const;
 export const APPROVED_FORGE_EDIT_MODEL = "Qwen-Image-Edit" as const;
+export const APPROVED_FORGE_MASTER_REPO_ID = "black-forest-labs/FLUX.2-klein-4B" as const;
+export const APPROVED_FORGE_EDIT_REPO_ID = "Qwen/Qwen-Image-Edit" as const;
 
 export const SlotStatusSchema = z.enum(["pending", "approved", "needs_regen"]);
 export type SlotStatus = z.infer<typeof SlotStatusSchema>;
@@ -116,7 +132,10 @@ export const ForgeJobSchema = z.strictObject({
     .min(1)
     .refine((s) => !isBannedModelName(s), "style_prompt references a banned model"),
   master_model: z.literal(APPROVED_FORGE_MASTER_MODEL),
+  master_repo_id: z.literal(APPROVED_FORGE_MASTER_REPO_ID).default(APPROVED_FORGE_MASTER_REPO_ID),
   edit_model: z.literal(APPROVED_FORGE_EDIT_MODEL),
+  edit_repo_id: z.literal(APPROVED_FORGE_EDIT_REPO_ID).default(APPROVED_FORGE_EDIT_REPO_ID),
+  rembg_model: ApprovedRembgModelSchema.default(DEFAULT_REMBG_MODEL),
   master_seed: z.number().int().nonnegative(),
   master_image_path: z.string().min(1).nullable().default(null),
   canvas_width: z.number().int().positive(),

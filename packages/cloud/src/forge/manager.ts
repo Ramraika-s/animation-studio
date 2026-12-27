@@ -3,12 +3,16 @@ import { dirname, resolve } from "node:path";
 import type { CharacterVoiceLock } from "@animation-studio/audio";
 import {
   APPROVED_FORGE_EDIT_MODEL,
+  APPROVED_FORGE_EDIT_REPO_ID,
   APPROVED_FORGE_MASTER_MODEL,
+  APPROVED_FORGE_MASTER_REPO_ID,
   CharacterBibleSchema,
   DEFAULT_CHARACTER_EXPRESSION_SLOTS,
   DEFAULT_LOCATION_VARIANT_SLOTS,
+  DEFAULT_REMBG_MODEL,
   ForgeJobSchema,
   LocationBibleSchema,
+  type ApprovedRembgModel,
   type CharacterBible,
   type ForgeBible,
   type ForgeJob,
@@ -190,7 +194,7 @@ export function approveBibleSlots(
 
 export function createInitialForgeJob(
   biblePath: string,
-  options?: { jobId?: string; outputPath?: string },
+  options?: { jobId?: string; outputPath?: string; rembgModel?: ApprovedRembgModel },
 ): ForgeJob {
   const bible = loadForgeBible(biblePath);
   const slotMap = bible.entity_kind === "character" ? bible.expressions : bible.variants;
@@ -215,7 +219,10 @@ export function createInitialForgeJob(
     series_id: bible.series_id,
     style_prompt: bible.style_prompt,
     master_model: APPROVED_FORGE_MASTER_MODEL,
+    master_repo_id: APPROVED_FORGE_MASTER_REPO_ID,
     edit_model: APPROVED_FORGE_EDIT_MODEL,
+    edit_repo_id: APPROVED_FORGE_EDIT_REPO_ID,
+    rembg_model: options?.rembgModel ?? DEFAULT_REMBG_MODEL,
     master_seed: bible.master_seed,
     master_image_path: bible.master_image_path,
     canvas_width: bible.canvas_width,
@@ -241,7 +248,7 @@ export function createInitialForgeJob(
 export function createSurgicalRegenJob(
   biblePath: string,
   slotOverrides: Record<string, string>,
-  options?: { jobId?: string; outputPath?: string },
+  options?: { jobId?: string; outputPath?: string; rembgModel?: ApprovedRembgModel },
 ): { job: ForgeJob; updatedBible: ForgeBible } {
   const entries = Object.entries(slotOverrides);
   if (entries.length === 0) {
@@ -276,7 +283,10 @@ export function createSurgicalRegenJob(
     series_id: bible.series_id,
     style_prompt: bible.style_prompt,
     master_model: APPROVED_FORGE_MASTER_MODEL,
+    master_repo_id: APPROVED_FORGE_MASTER_REPO_ID,
     edit_model: APPROVED_FORGE_EDIT_MODEL,
+    edit_repo_id: APPROVED_FORGE_EDIT_REPO_ID,
+    rembg_model: options?.rembgModel ?? DEFAULT_REMBG_MODEL,
     master_seed: bible.master_seed,
     master_image_path: bible.master_image_path,
     canvas_width: bible.canvas_width,

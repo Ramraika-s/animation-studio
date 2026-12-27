@@ -36,8 +36,32 @@ assert.equal(config.voice_routing.kaggle.hinglish.engine, "maya2_native");
 assert.equal(config.voice_routing.local.en.engine, "orpheus_3b");
 assert.equal(config.voice_routing.local.hi.engine, "indic_f5");
 assert.equal(config.voice_routing.local.hinglish.engine, "indic_parler_tts");
+assert.equal(config.global.kaggle.secrets_dataset_slug, "animation-studio-secrets");
+assert.equal(config.model_registry.voice.maya2_native.repo_id, "maya-research/maya2-native");
+assert.equal(config.model_registry.voice.orpheus_3b.repo_id, "canopylabs/orpheus-3b-0.1-ft");
+assert.equal(config.model_registry.voice.chatterbox_multilingual.repo_id, "ResembleAI/chatterbox");
+assert.equal(config.model_registry.voice.indic_f5.repo_id, "ai4bharat/IndicF5");
+assert.equal(config.model_registry.voice.indic_parler_tts.repo_id, "ai4bharat/indic-parler-tts");
+assert.equal(config.model_registry.alignment.maya_transcribe.repo_id, "maya-research/maya-transcribe");
+assert.equal(config.model_registry.alignment.faster_whisper.repo_id, "SYSTRAN/faster-whisper");
+assert.equal(config.model_registry.forge.flux2_klein_4b.repo_id, "black-forest-labs/FLUX.2-klein-4B");
+assert.equal(config.model_registry.forge.qwen_image_edit.repo_id, "Qwen/Qwen-Image-Edit");
+assert.equal(config.model_registry.forge.rembg.default_model, "birefnet-general");
+assert.deepEqual(config.model_registry.forge.rembg.allowed_models, [
+  "birefnet-general",
+  "u2net",
+  "isnet-general-use",
+]);
+for (const bucket of ["kaggle", "local"] as const) {
+  for (const lang of ["en", "hi", "hinglish"] as const) {
+    const route = config.voice_routing[bucket][lang];
+    const reg = config.model_registry.voice[route.engine];
+    assert.equal(route.repo_id, reg.repo_id);
+    assert.equal(route.repo_url, reg.repo_url);
+  }
+}
 assert.equal(config.global.strict_commercial_licenses, true);
-console.log("[PASS] studio_config.json validated against StudioConfigSchema (incl. voice_routing & quota guard)");
+console.log("[PASS] studio_config.json validated against StudioConfigSchema (incl. model_registry, voice_routing & quota guard)");
 
 // 2. Verify studio_config.schema.json is present and up to date
 assert.ok(existsSync(schemaPath), `Missing ${schemaPath} — run npm run generate:schema`);

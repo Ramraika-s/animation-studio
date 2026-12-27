@@ -55,6 +55,43 @@ function makeCodeCell(text: string) {
   };
 }
 
+function makeHfTokenSetupCell() {
+  return makeCodeCell(
+    `# Configure Hugging Face read-only token securely (NEVER embedded in notebook)\n` +
+      `import getpass, os\n` +
+      `_hf_token = (os.environ.get("HF_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN") or "").strip()\n` +
+      `if not _hf_token:\n` +
+      `    try:\n` +
+      `        from google.colab import userdata\n` +
+      `        _hf_token = (userdata.get("HF_TOKEN") or "").strip()\n` +
+      `    except Exception:\n` +
+      `        _hf_token = ""\n` +
+      `if not _hf_token:\n` +
+      `    try:\n` +
+      `        _hf_token = getpass.getpass("Enter HF_TOKEN (read-only): ").strip()\n` +
+      `    except Exception:\n` +
+      `        _hf_token = ""\n` +
+      `if _hf_token:\n` +
+      `    os.environ["HF_TOKEN"] = _hf_token\n` +
+      `    os.environ["HUGGING_FACE_HUB_TOKEN"] = _hf_token\n` +
+      `    print("HF_TOKEN configured in environment (redacted).")\n` +
+      `else:\n` +
+      `    print("No HF_TOKEN set (OK for ungated models; required for Orpheus 3B / IndicF5 / Indic Parler-TTS).")\n` +
+      `del _hf_token`,
+  );
+}
+
+function serializeNotebookSafely(notebook: NbformatV4): string {
+  const serialized = `${JSON.stringify(notebook, null, 2)}\n`;
+  const envToken = process.env.HF_TOKEN?.trim() || process.env.HUGGING_FACE_HUB_TOKEN?.trim() || "";
+  if (envToken && serialized.includes(envToken)) {
+    throw new Error(
+      "Refusing to write Colab notebook: detected raw HF_TOKEN inside generated .ipynb content.",
+    );
+  }
+  return serialized;
+}
+
 function resolveWorkerScript(filename: string): string {
   const here = dirname(fileURLToPath(import.meta.url));
   return join(here, "..", "..", "python", filename);
@@ -111,6 +148,7 @@ export function generateColabTtsNotebook(
       `# 2. Install commercial-safe runtime dependencies\n` +
         `!pip install -q torch torchaudio soundfile faster-whisper`,
     ),
+    makeHfTokenSetupCell(),
     makeCodeCell(
       `# 3. Write dialogue_job.json and commercial-safe TTS worker\n` +
         `from pathlib import Path\n` +
@@ -139,7 +177,7 @@ export function generateColabTtsNotebook(
 
   const fullOut = resolve(outPath);
   mkdirSync(dirname(fullOut), { recursive: true });
-  writeFileSync(fullOut, `${JSON.stringify(notebook, null, 2)}\n`, "utf8");
+  writeFileSync(fullOut, serializeNotebookSafely(notebook), "utf8");
   return notebook;
 }
 
@@ -180,6 +218,7 @@ export function generateColabForgeNotebook(
       `# 2. Install commercial-safe Forge dependencies\n` +
         `!pip install -q torch diffusers transformers accelerate pillow rembg`,
     ),
+    makeHfTokenSetupCell(),
     makeCodeCell(
       `# 3. Write forge_job.json and commercial-safe Forge worker\n` +
         `from pathlib import Path\n` +
@@ -208,6 +247,6 @@ export function generateColabForgeNotebook(
 
   const fullOut = resolve(outPath);
   mkdirSync(dirname(fullOut), { recursive: true });
-  writeFileSync(fullOut, `${JSON.stringify(notebook, null, 2)}\n`, "utf8");
+  writeFileSync(fullOut, serializeNotebookSafely(notebook), "utf8");
   return notebook;
 }

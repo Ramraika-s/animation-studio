@@ -18,8 +18,19 @@ export type ApprovedVoiceEngine = z.infer<typeof ApprovedVoiceEngineSchema>;
 export const QuotaExceededChoiceSchema = z.enum(["colab_fallback", "local"]);
 export type QuotaExceededChoice = z.infer<typeof QuotaExceededChoiceSchema>;
 
-const DISALLOWED_MODEL_PATTERN = /kokoro|xtts|mms.?tts|dia2|vibevoice|fish.*s2.?pro|klein.?9b|edge.?tts/i;
+const DISALLOWED_MODEL_PATTERN =
+  /kokoro|xtts|mms.?tts|dia2|vibevoice|fish.*s2.?pro|klein.?9b|edge.?tts|bria.?rmbg|briaai\/?rmbg|rmbg.?1\.?4|rmbg.?2\.?0/i;
 const RESERVED_CATEGORY_IDS = new Set(["__proto__", "constructor", "prototype"]);
+
+export const APPROVED_REMBG_MODELS = [
+  "birefnet-general",
+  "u2net",
+  "isnet-general-use",
+] as const;
+export const ApprovedRembgModelSchema = z.enum(APPROVED_REMBG_MODELS);
+export type ApprovedRembgModel = z.infer<typeof ApprovedRembgModelSchema>;
+export const DEFAULT_REMBG_MODEL: ApprovedRembgModel = "birefnet-general";
+export const DEFAULT_SECRETS_DATASET_SLUG = "animation-studio-secrets";
 
 export const VoiceModelRouteSchema = z.strictObject({
   engine: ApprovedVoiceEngineSchema,
@@ -29,6 +40,19 @@ export const VoiceModelRouteSchema = z.strictObject({
     .refine(
       (m) => !DISALLOWED_MODEL_PATTERN.test(m),
       "Disallowed non-commercial or removed voice model is not allowed in voice_routing",
+    ),
+  repo_id: z
+    .string()
+    .min(1)
+    .refine(
+      (v) => !DISALLOWED_MODEL_PATTERN.test(v),
+      "Disallowed non-commercial or removed voice model repo_id",
+    ),
+  repo_url: z
+    .url()
+    .refine(
+      (v) => !DISALLOWED_MODEL_PATTERN.test(v),
+      "Disallowed non-commercial or removed voice model repo_url",
     ),
   license: z.enum(["Apache-2.0", "MIT"]),
   default_voice_id: z.string().min(1),
@@ -133,6 +157,16 @@ export const GlobalSettingsSchema = z
           .describe("Valid fallback choices presented to the user when Kaggle quota exceeds max_weekly_quota_percent."),
       })
       .describe("Safety guardrails for free Kaggle weekly GPU quota usage."),
+    kaggle: z
+      .strictObject({
+        secrets_dataset_slug: z
+          .string()
+          .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "secrets_dataset_slug must be lowercase hyphenated")
+          .default(DEFAULT_SECRETS_DATASET_SLUG)
+          .describe("Private Kaggle dataset slug storing hf_token.txt (<username>/<slug>)."),
+      })
+      .default({ secrets_dataset_slug: DEFAULT_SECRETS_DATASET_SLUG })
+      .describe("Kaggle cloud integration settings."),
     strict_commercial_licenses: z
       .literal(true)
       .describe("Enforces commercial-safe licenses only across all models, voices, and assets."),
@@ -284,15 +318,154 @@ export const CategoryConfigSchema = z
   });
 export type CategoryConfig = z.infer<typeof CategoryConfigSchema>;
 
-export const StudioConfigSchema = z.strictObject({
-  $schema: z.string().optional(),
-  schema_version: z.literal("1.0.0"),
-  global: GlobalSettingsSchema,
-  voice_routing: VoiceRoutingSchema,
-  categories: z
-    .record(CategoryIdSchema, CategoryConfigSchema)
-    .refine((c) => Object.keys(c).length > 0, "At least one category must be configured"),
+export const VoiceModelRegistryEntrySchema = z.strictObject({
+  repo_id: z
+    .string()
+    .min(1)
+    .refine(
+      (v) => !DISALLOWED_MODEL_PATTERN.test(v),
+      "Disallowed non-commercial or removed voice model repo_id",
+    ),
+  repo_url: z
+    .url()
+    .refine(
+      (v) => !DISALLOWED_MODEL_PATTERN.test(v),
+      "Disallowed non-commercial or removed voice model repo_url",
+    ),
+  license: z.enum(["Apache-2.0", "MIT"]),
+  gated: z.boolean(),
 });
+export type VoiceModelRegistryEntry = z.infer<typeof VoiceModelRegistryEntrySchema>;
+
+export const AlignmentModelRegistryEntrySchema = z.strictObject({
+  repo_id: z
+    .string()
+    .min(1)
+    .refine(
+      (v) => !DISALLOWED_MODEL_PATTERN.test(v),
+      "Disallowed non-commercial or removed alignment model repo_id",
+    ),
+  repo_url: z
+    .url()
+    .refine(
+      (v) => !DISALLOWED_MODEL_PATTERN.test(v),
+      "Disallowed non-commercial or removed alignment model repo_url",
+    ),
+  license: z.enum(["Apache-2.0", "MIT"]),
+  note: z.string().min(1).optional(),
+});
+export type AlignmentModelRegistryEntry = z.infer<typeof AlignmentModelRegistryEntrySchema>;
+
+export const ForgeModelRegistryEntrySchema = z.strictObject({
+  repo_id: z
+    .string()
+    .min(1)
+    .refine(
+      (v) => !DISALLOWED_MODEL_PATTERN.test(v),
+      "Disallowed non-commercial or removed forge model repo_id",
+    ),
+  repo_url: z
+    .url()
+    .refine(
+      (v) => !DISALLOWED_MODEL_PATTERN.test(v),
+      "Disallowed non-commercial or removed forge model repo_url",
+    ),
+  license: z.enum(["Apache-2.0", "MIT"]),
+  gated: z.boolean(),
+});
+export type ForgeModelRegistryEntry = z.infer<typeof ForgeModelRegistryEntrySchema>;
+
+export const RembgModelRegistryEntrySchema = z
+  .strictObject({
+    repo_url: z
+      .url()
+      .refine(
+        (v) => !DISALLOWED_MODEL_PATTERN.test(v),
+        "Disallowed non-commercial rembg repo_url",
+      ),
+    license: z.literal("MIT"),
+    default_model: ApprovedRembgModelSchema,
+    allowed_models: z
+      .array(ApprovedRembgModelSchema)
+      .min(1)
+      .refine(
+        (arr) => new Set(arr).size === arr.length,
+        "allowed_models must contain unique entries",
+      ),
+  })
+  .superRefine((val, ctx) => {
+    if (!val.allowed_models.includes(val.default_model)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["default_model"],
+        message: "default_model must be included in allowed_models",
+      });
+    }
+  });
+export type RembgModelRegistryEntry = z.infer<typeof RembgModelRegistryEntrySchema>;
+
+export const ModelRegistrySchema = z
+  .strictObject({
+    voice: z.strictObject({
+      maya2_native: VoiceModelRegistryEntrySchema,
+      orpheus_3b: VoiceModelRegistryEntrySchema,
+      chatterbox_multilingual: VoiceModelRegistryEntrySchema,
+      indic_f5: VoiceModelRegistryEntrySchema,
+      indic_parler_tts: VoiceModelRegistryEntrySchema,
+    }),
+    alignment: z.strictObject({
+      maya_transcribe: AlignmentModelRegistryEntrySchema,
+      faster_whisper: AlignmentModelRegistryEntrySchema,
+    }),
+    forge: z.strictObject({
+      flux2_klein_4b: ForgeModelRegistryEntrySchema,
+      qwen_image_edit: ForgeModelRegistryEntrySchema,
+      rembg: RembgModelRegistryEntrySchema,
+    }),
+  })
+  .describe("Verified commercial-safe model repository IDs, URLs, licenses, and gating metadata.");
+export type ModelRegistry = z.infer<typeof ModelRegistrySchema>;
+
+export const StudioConfigSchema = z
+  .strictObject({
+    $schema: z.string().optional(),
+    schema_version: z.literal("1.0.0"),
+    global: GlobalSettingsSchema,
+    model_registry: ModelRegistrySchema,
+    voice_routing: VoiceRoutingSchema,
+    categories: z
+      .record(CategoryIdSchema, CategoryConfigSchema)
+      .refine((c) => Object.keys(c).length > 0, "At least one category must be configured"),
+  })
+  .superRefine((val, ctx) => {
+    for (const bucket of ["kaggle", "local"] as const) {
+      for (const lang of ["en", "hi", "hinglish"] as const) {
+        const route = val.voice_routing[bucket][lang];
+        const reg = val.model_registry.voice[route.engine];
+        if (route.repo_id !== reg.repo_id) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["voice_routing", bucket, lang, "repo_id"],
+            message: `repo_id "${route.repo_id}" does not match model_registry.voice.${route.engine}.repo_id ("${reg.repo_id}")`,
+          });
+        }
+        if (route.repo_url !== reg.repo_url) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["voice_routing", bucket, lang, "repo_url"],
+            message: `repo_url "${route.repo_url}" does not match model_registry.voice.${route.engine}.repo_url ("${reg.repo_url}")`,
+          });
+        }
+        if (route.license !== reg.license) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["voice_routing", bucket, lang, "license"],
+            message: `license "${route.license}" does not match model_registry.voice.${route.engine}.license ("${reg.license}")`,
+          });
+        }
+      }
+    }
+  });
 export type StudioConfig = z.infer<typeof StudioConfigSchema>;
 
 export function generateStudioConfigJsonSchema(): Record<string, unknown> {

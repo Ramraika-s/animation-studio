@@ -1,5 +1,10 @@
-import { loadStudioEnv } from "@animation-studio/core";
+import {
+  DEFAULT_SECRETS_DATASET_SLUG,
+  loadStudioEnv,
+  type StudioConfig,
+} from "@animation-studio/core";
 import { z } from "zod";
+import { resolveSecretsDatasetRef } from "./secrets.js";
 
 export const KAGGLE_MCP_ENDPOINT = "https://www.kaggle.com/mcp";
 export const KAGGLE_T4_X2_MACHINE_SHAPE = "NvidiaTeslaT4" as const;
@@ -46,10 +51,26 @@ export interface BuildKernelMetadataOptions {
   modelSources?: string[];
   isPrivate?: boolean;
   enableInternet?: boolean;
+  config?: StudioConfig;
+  secretsDatasetSlug?: string;
+  kaggleUsername?: string;
+  attachSecretsDataset?: boolean;
 }
 
 export function buildKernelMetadata(options: BuildKernelMetadataOptions): KernelMetadata {
   loadStudioEnv();
+  const sources = [...(options.datasetSources ?? [])];
+  if (options.attachSecretsDataset !== false) {
+    const owner = options.kaggleUsername ?? options.kernelSlug.split("/")[0];
+    const secretsRef = resolveSecretsDatasetRef({
+      ...(owner ? { username: owner } : {}),
+      ...(options.config ? { config: options.config } : {}),
+      ...(options.secretsDatasetSlug ? { secretsDatasetSlug: options.secretsDatasetSlug } : {}),
+    });
+    if (secretsRef && !sources.includes(secretsRef)) {
+      sources.push(secretsRef);
+    }
+  }
   return KernelMetadataSchema.parse({
     id: options.kernelSlug,
     title: options.title,
@@ -61,7 +82,7 @@ export function buildKernelMetadata(options: BuildKernelMetadataOptions): Kernel
     enable_tpu: false,
     machine_shape: KAGGLE_T4_X2_MACHINE_SHAPE,
     enable_internet: options.enableInternet ?? true,
-    dataset_sources: options.datasetSources ?? [],
+    dataset_sources: sources,
     competition_sources: [],
     kernel_sources: [],
     model_sources: options.modelSources ?? [],
@@ -75,6 +96,7 @@ export const KaggleMcpJobSpecSchema = z.strictObject({
   kind: z.enum(["tts", "forge"]),
   dataset_slug: z.string().min(1),
   dataset_dir: z.string().min(1),
+  secrets_dataset_slug: z.string().min(1).optional(),
   kernel_slug: z.string().min(1),
   kernel_metadata: KernelMetadataSchema,
   max_wall_clock_sec: z.number().int().positive(),
@@ -98,12 +120,39 @@ export function buildKaggleMcpJobSpec(options: {
   kernelMetadata: KernelMetadata;
   maxWallClockSec?: number;
   projectedGpuSeconds?: number;
+  config?: StudioConfig;
+  secretsDatasetSlug?: string;
+  attachSecretsDataset?: boolean;
 }): KaggleMcpJobSpec {
   loadStudioEnv();
   const maxWallClockSec = options.maxWallClockSec ?? 1800;
   const projectedGpuSeconds = options.projectedGpuSeconds ?? maxWallClockSec;
   const outputManifestName =
     options.kind === "tts" ? "output_manifest.json" : "forge_output_manifest.json";
+
+  const sources = [...options.kernelMetadata.dataset_sources];
+  let attachedSecretsRef: string | undefined;
+  if (options.attachSecretsDataset !== false) {
+    const owner = options.kernelMetadata.id.split("/")[0];
+    const slug =
+      options.secretsDatasetSlug ??
+      options.config?.global.kaggle?.secrets_dataset_slug ??
+      DEFAULT_SECRETS_DATASET_SLUG;
+    const secretsRef = resolveSecretsDatasetRef({
+      ...(owner ? { username: owner } : {}),
+      secretsDatasetSlug: slug,
+    });
+    if (secretsRef) {
+      attachedSecretsRef = secretsRef;
+      if (!sources.includes(secretsRef)) {
+        sources.push(secretsRef);
+      }
+    }
+  }
+  const kernelMetadata: KernelMetadata = KernelMetadataSchema.parse({
+    ...options.kernelMetadata,
+    dataset_sources: sources,
+  });
 
   return KaggleMcpJobSpecSchema.parse({
     schema_version: "1.0.0",
@@ -112,8 +161,9 @@ export function buildKaggleMcpJobSpec(options: {
     kind: options.kind,
     dataset_slug: options.datasetSlug,
     dataset_dir: options.datasetDir,
-    kernel_slug: options.kernelMetadata.id,
-    kernel_metadata: options.kernelMetadata,
+    ...(attachedSecretsRef ? { secrets_dataset_slug: attachedSecretsRef } : {}),
+    kernel_slug: kernelMetadata.id,
+    kernel_metadata: kernelMetadata,
     max_wall_clock_sec: maxWallClockSec,
     projected_gpu_seconds: projectedGpuSeconds,
     output_manifest_name: outputManifestName,
@@ -129,19 +179,20 @@ export function buildKaggleMcpJobSpec(options: {
       },
       {
         step: "push_kernel",
-        description: `Push split-GPU T4 x 2 kernel ${options.kernelMetadata.id} with ${maxWallClockSec}s cutoff.`,
+        description: `Push split-GPU T4 x 2 kernel ${kernelMetadata.id} with ${maxWallClockSec}s cutoff.`,
         parameters: {
-          kernel_slug: options.kernelMetadata.id,
+          kernel_slug: kernelMetadata.id,
           machine_shape: KAGGLE_T4_X2_MACHINE_SHAPE,
           enable_gpu: true,
           max_wall_clock_sec: maxWallClockSec,
+          dataset_sources: kernelMetadata.dataset_sources,
         },
       },
       {
         step: "poll_kernel_status",
-        description: `Poll kernel ${options.kernelMetadata.id} until complete/error or timeout.`,
+        description: `Poll kernel ${kernelMetadata.id} until complete/error or timeout.`,
         parameters: {
-          kernel_slug: options.kernelMetadata.id,
+          kernel_slug: kernelMetadata.id,
           timeout_sec: maxWallClockSec + 120,
         },
       },
@@ -149,7 +200,7 @@ export function buildKaggleMcpJobSpec(options: {
         step: "download_kernel_output",
         description: `Download generated assets and ${outputManifestName}.`,
         parameters: {
-          kernel_slug: options.kernelMetadata.id,
+          kernel_slug: kernelMetadata.id,
           expected_manifest: outputManifestName,
         },
       },

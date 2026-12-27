@@ -32,6 +32,7 @@ Never use the following non-commercial, research-only, or policy-risky models/to
 - `Fish Audio S2-Pro`
 - `FLUX.2 Klein 9B`
 - `edge-tts`
+- `bria-rmbg` (including `briaai/RMBG`, `rmbg-1.4`, `rmbg-2.0` — CC BY-NC non-commercial; use commercial-safe `rembg` weights `birefnet-general`, `u2net`, or `isnet-general-use`)
 
 ## YouTube Monetization Safety
 - **Original Creative Value:** Transform scripts, character acting, editing, maps, and narration into clearly original, value-adding entertainment/education—never mass-produced repetitive slop or reused copyrighted clips.

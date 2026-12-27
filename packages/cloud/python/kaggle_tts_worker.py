@@ -28,18 +28,43 @@ APPROVED_CLOUD_ENGINES: dict[str, dict[str, str]] = {
         "model": "Maya 2 Native (Maya3)",
         "provider": "Maya Research",
         "license": "Apache-2.0",
+        "repo_id": "maya-research/maya2-native",
+        "repo_url": "https://huggingface.co/maya-research/maya2-native",
     },
     "orpheus_3b": {
         "model": "Orpheus 3B",
         "provider": "Canopy Labs",
         "license": "Apache-2.0",
+        "repo_id": "canopylabs/orpheus-3b-0.1-ft",
+        "repo_url": "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft",
     },
     "chatterbox_multilingual": {
         "model": "Chatterbox Multilingual",
         "provider": "Resemble AI",
         "license": "MIT",
+        "repo_id": "ResembleAI/chatterbox",
+        "repo_url": "https://huggingface.co/ResembleAI/chatterbox",
     },
 }
+
+ALIGNMENT_MODELS: dict[str, dict[str, str]] = {
+    "maya_transcribe": {
+        "name": "Maya Transcribe",
+        "provider": "Maya Research",
+        "license": "Apache-2.0",
+        "repo_id": "maya-research/maya-transcribe",
+        "repo_url": "https://huggingface.co/maya-research/maya-transcribe",
+    },
+    "faster_whisper": {
+        "name": "faster-whisper",
+        "provider": "SYSTRAN",
+        "license": "MIT",
+        "repo_id": "SYSTRAN/faster-whisper",
+        "repo_url": "https://github.com/SYSTRAN/faster-whisper",
+    },
+}
+
+DEFAULT_SECRETS_FILE = "/kaggle/input/animation-studio-secrets/hf_token.txt"
 
 BANNED_TOKENS = (
     "xttsv2",
@@ -50,7 +75,55 @@ BANNED_TOKENS = (
     "flux2klein9b",
     "edgetts",
     "kokoro",
+    "briarmbg",
+    "briaairmbg",
+    "rmbg14",
+    "rmbg20",
 )
+
+BANNED_PATTERNS = (re.compile(r"bria[a-z0-9]{0,6}rmbg"),)
+
+
+def resolve_hf_token(secrets_file: str | Path | None = None) -> tuple[str | None, str]:
+    """3-step HF_TOKEN resolver without ever printing the secret value.
+
+    1. os.environ["HF_TOKEN"] / os.environ["HUGGING_FACE_HUB_TOKEN"] (local or Colab)
+    2. kaggle_secrets.UserSecretsClient().get_secret("HF_TOKEN") (interactive Kaggle)
+    3. Private Kaggle dataset file (/kaggle/input/animation-studio-secrets/hf_token.txt)
+    """
+    token = os.environ.get("HF_TOKEN", "").strip()
+    source = "env:HF_TOKEN"
+    if not token:
+        token = os.environ.get("HUGGING_FACE_HUB_TOKEN", "").strip()
+        source = "env:HUGGING_FACE_HUB_TOKEN"
+
+    if not token:
+        try:
+            from kaggle_secrets import UserSecretsClient  # type: ignore
+
+            val = UserSecretsClient().get_secret("HF_TOKEN")
+            if isinstance(val, str) and val.strip():
+                token = val.strip()
+                source = "kaggle_secrets"
+        except Exception:
+            pass
+
+    if not token:
+        candidate = Path(secrets_file) if secrets_file is not None else Path(DEFAULT_SECRETS_FILE)
+        try:
+            if candidate.is_file():
+                val = candidate.read_text(encoding="utf-8").strip()
+                if val:
+                    token = val
+                    source = "secrets_file"
+        except OSError:
+            pass
+
+    if token:
+        os.environ["HF_TOKEN"] = token
+        os.environ["HUGGING_FACE_HUB_TOKEN"] = token
+        return token, source
+    return None, "none"
 
 
 def _normalize_token(value: str) -> str:
@@ -60,14 +133,25 @@ def _normalize_token(value: str) -> str:
 def assert_commercial_safe_line(line: dict[str, Any]) -> None:
     engine = str(line.get("engine", ""))
     model = str(line.get("model", ""))
-    norm = _normalize_token(f"{engine} {model}")
+    repo_id = str(line.get("repo_id", ""))
+    repo_url = str(line.get("repo_url", ""))
+    norm = _normalize_token(f"{engine} {model} {repo_id} {repo_url}")
     for banned in BANNED_TOKENS:
         if banned in norm:
+            raise ValueError(f"Refusing banned/removed model in job line {line.get('line_id')}: {model}")
+    for pattern in BANNED_PATTERNS:
+        if pattern.search(norm):
             raise ValueError(f"Refusing banned/removed model in job line {line.get('line_id')}: {model}")
     if engine not in APPROVED_CLOUD_ENGINES:
         raise ValueError(
             f"Unsupported cloud TTS engine '{engine}' in line {line.get('line_id')}. "
             f"Approved engines: {', '.join(sorted(APPROVED_CLOUD_ENGINES.keys()))}"
+        )
+    expected_repo_id = APPROVED_CLOUD_ENGINES[engine]["repo_id"]
+    if repo_id and repo_id != expected_repo_id:
+        raise ValueError(
+            f"Unexpected repo_id '{repo_id}' for engine '{engine}' in line {line.get('line_id')}. "
+            f"Expected verified repo_id '{expected_repo_id}'."
         )
 
 
@@ -150,6 +234,7 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
         assert_commercial_safe_line(line)
         engine = line["engine"]
         spec = APPROVED_CLOUD_ENGINES[engine]
+        repo_id = str(line.get("repo_id") or spec["repo_id"])
         wav_rel = line.get("output_relative_path") or f"{line['hash']}/audio.wav"
         wav_path = output_dir / wav_rel
         wav_path.parent.mkdir(parents=True, exist_ok=True)
@@ -164,6 +249,7 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
                 voice_id=line["voice_id"],
                 speed=line.get("speed", 1.0),
                 output_path=str(wav_path),
+                model_id=repo_id,
             )
         elif engine == "orpheus_3b":
             import orpheus_tts  # type: ignore  # pragma: no cover
@@ -173,6 +259,7 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
                 voice_id=line["voice_id"],
                 speed=line.get("speed", 1.0),
                 output_path=str(wav_path),
+                model_id=repo_id,
             )
         elif engine == "chatterbox_multilingual":
             import chatterbox  # type: ignore  # pragma: no cover
@@ -182,6 +269,7 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
                 voice_id=line["voice_id"],
                 language=line["language"],
                 output_path=str(wav_path),
+                model_id=repo_id,
             )
 
         align_rel: str | None = None
@@ -196,18 +284,20 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
                 ]
                 align_path.write_text(json.dumps({"words": words}, ensure_ascii=False, indent=2), encoding="utf-8")
                 used_alignment_models.append(
-                    {"name": "Maya Transcribe", "provider": "Maya Research", "license": "Apache-2.0"}
+                    ALIGNMENT_MODELS["maya_transcribe"]
                     if language in ("hi", "hinglish")
-                    else {"name": "faster-whisper", "provider": "SYSTRAN", "license": "MIT"}
+                    else ALIGNMENT_MODELS["faster_whisper"]
                 )
             elif language in ("hi", "hinglish"):
                 import maya_transcribe  # type: ignore  # pragma: no cover
 
-                words = maya_transcribe.align_words(str(wav_path), line.get("subtitle_text", line["text"]))
-                align_path.write_text(json.dumps({"words": words}, ensure_ascii=False, indent=2), encoding="utf-8")
-                used_alignment_models.append(
-                    {"name": "Maya Transcribe", "provider": "Maya Research", "license": "Apache-2.0"}
+                words = maya_transcribe.align_words(
+                    str(wav_path),
+                    line.get("subtitle_text", line["text"]),
+                    model_id=ALIGNMENT_MODELS["maya_transcribe"]["repo_id"],
                 )
+                align_path.write_text(json.dumps({"words": words}, ensure_ascii=False, indent=2), encoding="utf-8")
+                used_alignment_models.append(ALIGNMENT_MODELS["maya_transcribe"])
             else:
                 from faster_whisper import WhisperModel  # type: ignore  # pragma: no cover
 
@@ -224,9 +314,7 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
                     for w in (seg.words or [])
                 ]
                 align_path.write_text(json.dumps({"words": words}, ensure_ascii=False, indent=2), encoding="utf-8")
-                used_alignment_models.append(
-                    {"name": "faster-whisper", "provider": "SYSTRAN", "license": "MIT"}
-                )
+                used_alignment_models.append(ALIGNMENT_MODELS["faster_whisper"])
 
         item: dict[str, Any] = {
             "hash": line["hash"],
@@ -282,6 +370,7 @@ def build_license_entries(
                 "license": spec["license"],
                 "language": lang,
                 "usage_stage": "final",
+                "source_url": spec["repo_url"],
                 "attribution_required": False,
                 "verified_at": verified_at,
             }
@@ -292,18 +381,19 @@ def build_license_entries(
         if key in seen:
             continue
         seen.add(key)
-        entries.append(
-            {
-                "asset_id": re.sub(r"[^a-z0-9]+", "_", align_spec["name"].lower()).strip("_"),
-                "kind": "other",
-                "name": align_spec["name"],
-                "provider_or_author": align_spec["provider"],
-                "license": align_spec["license"],
-                "usage_stage": "final",
-                "attribution_required": False,
-                "verified_at": verified_at,
-            }
-        )
+        entry = {
+            "asset_id": re.sub(r"[^a-z0-9]+", "_", align_spec["name"].lower()).strip("_"),
+            "kind": "other",
+            "name": align_spec["name"],
+            "provider_or_author": align_spec["provider"],
+            "license": align_spec["license"],
+            "usage_stage": "final",
+            "attribution_required": False,
+            "verified_at": verified_at,
+        }
+        if align_spec.get("repo_url"):
+            entry["source_url"] = align_spec["repo_url"]
+        entries.append(entry)
 
     return entries
 
@@ -325,10 +415,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--devices", type=int, default=None, help="Override detected device count (testing/sharding).")
     parser.add_argument("--mock-backend", action="store_true", help="Write minimal valid WAV fixtures instead of invoking CUDA models.")
     parser.add_argument("--simulate-cutoff-after", type=int, default=None, help="Simulate soft timeout after N items total.")
+    parser.add_argument(
+        "--secrets-file",
+        default=DEFAULT_SECRETS_FILE,
+        help="Path to private dataset hf_token.txt (tier-3 HF_TOKEN fallback).",
+    )
     args = parser.parse_args(argv)
 
     start_mono = time.monotonic()
     deadline = start_mono + max(10, args.max_wall_clock_sec)
+
+    hf_token, hf_source = resolve_hf_token(args.secrets_file)
 
     job_path = Path(args.job)
     job = json.loads(job_path.read_text(encoding="utf-8"))
@@ -349,6 +446,8 @@ def main(argv: list[str] | None = None) -> int:
                     "shard_sizes": [len(s) for s in shards],
                     "max_wall_clock_sec": args.max_wall_clock_sec,
                     "multiprocessing_context": "spawn",
+                    "hf_token_configured": bool(hf_token),
+                    "hf_token_source": hf_source,
                 },
                 indent=2,
             )

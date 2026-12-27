@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import {
+  detectHfToken,
   loadStudioConfig,
   loadStudioEnv,
   resolveRhubarbBinary,
@@ -436,7 +437,34 @@ describe("loadStudioEnv, repo-local .tools/ Rhubarb & Kaggle KGAT token support"
     const fakeHome = mkdtempSync(join(tmpdir(), "studio-home-"));
     const secretToken = "KGAT_super_secret_do_not_leak_999";
     const badToken = "BAD_raw_secret_must_not_leak_123";
+    const hfSecret = "hf_super_secret_do_not_leak_777";
+    const badHfSecret = "raw_invalid_hf_secret_555";
     try {
+      assert.deepEqual(detectHfToken({}), {
+        present: false,
+        validPrefix: false,
+        source: "none",
+        redacted: null,
+      });
+      assert.deepEqual(detectHfToken({ HF_TOKEN: hfSecret }), {
+        present: true,
+        validPrefix: true,
+        source: "HF_TOKEN",
+        redacted: "hf_***",
+      });
+      assert.deepEqual(detectHfToken({ HUGGING_FACE_HUB_TOKEN: hfSecret }), {
+        present: true,
+        validPrefix: true,
+        source: "HUGGING_FACE_HUB_TOKEN",
+        redacted: "hf_***",
+      });
+      assert.deepEqual(detectHfToken({ HF_TOKEN: badHfSecret }), {
+        present: true,
+        validPrefix: false,
+        source: "HF_TOKEN",
+        redacted: "***",
+      });
+
       const rhubarbBin = join(tmp, ".tools", "rhubarb", "rhubarb");
       mkdirSync(join(tmp, ".tools", "rhubarb"), { recursive: true });
       writeFileSync(
@@ -452,6 +480,7 @@ describe("loadStudioEnv, repo-local .tools/ Rhubarb & Kaggle KGAT token support"
           "RHUBARB_PATH=.tools/rhubarb/rhubarb",
           `KAGGLE_API_TOKEN=${secretToken}`,
           "KAGGLE_USERNAME=demo_user",
+          `HF_TOKEN=${hfSecret}`,
         ].join("\n"),
         "utf8",
       );
@@ -460,18 +489,26 @@ describe("loadStudioEnv, repo-local .tools/ Rhubarb & Kaggle KGAT token support"
       assert.equal(passReport.ok, true);
       assert.equal(passReport.checks.find((c) => c.id === "tools.rhubarb")?.status, "PASS");
       assert.equal(passReport.checks.find((c) => c.id === "cloud.kaggle_cli")?.status, "PASS");
+      assert.equal(passReport.checks.find((c) => c.id === "env.hf_token")?.status, "PASS");
       const serialized = JSON.stringify(passReport);
       assert.equal(serialized.includes(secretToken), false, "KAGGLE_API_TOKEN leaked in doctor JSON!");
+      assert.equal(serialized.includes(hfSecret), false, "HF_TOKEN leaked in doctor JSON!");
+      assert.match(serialized, /hf_\*\*\*/);
 
-      // Invalid token prefix -> WARN and no leakage
+      // Invalid token prefixes -> WARN, actionable Orpheus hint, and no leakage
       writeFileSync(
         join(tmp, ".env"),
-        `KAGGLE_API_TOKEN=${badToken}\nKAGGLE_USERNAME=demo_user\n`,
+        `KAGGLE_API_TOKEN=${badToken}\nKAGGLE_USERNAME=demo_user\nHF_TOKEN=${badHfSecret}\n`,
         "utf8",
       );
       const warnReport = runStudioDoctor({ workspaceRoot: tmp, env: {}, homeDir: fakeHome });
       assert.equal(warnReport.checks.find((c) => c.id === "cloud.kaggle_cli")?.status, "WARN");
-      assert.equal(JSON.stringify(warnReport).includes(badToken), false, "Invalid token leaked in doctor JSON!");
+      const hfWarn = warnReport.checks.find((c) => c.id === "env.hf_token");
+      assert.equal(hfWarn?.status, "WARN");
+      assert.match(hfWarn?.hint ?? "", /canopylabs\/orpheus-3b-0\.1-ft/);
+      const warnSerialized = JSON.stringify(warnReport);
+      assert.equal(warnSerialized.includes(badToken), false, "Invalid token leaked in doctor JSON!");
+      assert.equal(warnSerialized.includes(badHfSecret), false, "Invalid HF_TOKEN leaked in doctor JSON!");
     } finally {
       rmSync(tmp, { recursive: true, force: true });
       rmSync(fakeHome, { recursive: true, force: true });

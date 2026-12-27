@@ -10,30 +10,56 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import os
 import sys
 
-ENGINE_REQUIREMENTS: dict[str, dict[str, str]] = {
+ENGINE_REQUIREMENTS: dict[str, dict[str, object]] = {
     "orpheus_3b": {
         "module": "orpheus_cpp",
         "license": "Apache-2.0",
+        "repo_id": "canopylabs/orpheus-3b-0.1-ft",
+        "repo_url": "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft",
+        "gated": True,
         "install": "Run a local GGUF/llama.cpp Orpheus 3B server (set ORPHEUS_SERVER_URL) or install `orpheus_cpp` / `llama_cpp` in a dedicated .venv.",
     },
     "chatterbox_multilingual": {
         "module": "chatterbox",
         "license": "MIT",
+        "repo_id": "ResembleAI/chatterbox",
+        "repo_url": "https://huggingface.co/ResembleAI/chatterbox",
+        "gated": False,
         "install": "Install in a dedicated .venv with `pip install chatterbox-tts` (MIT) and provide reference audio weights.",
     },
     "indic_f5": {
         "module": "f5_tts",
         "license": "MIT",
+        "repo_id": "ai4bharat/IndicF5",
+        "repo_url": "https://huggingface.co/ai4bharat/IndicF5",
+        "gated": True,
         "install": "Install in a dedicated .venv with AI4Bharat IndicF5 weights (MIT) via `pip install f5-tts`.",
     },
     "indic_parler_tts": {
         "module": "parler_tts",
         "license": "Apache-2.0",
+        "repo_id": "ai4bharat/indic-parler-tts",
+        "repo_url": "https://huggingface.co/ai4bharat/indic-parler-tts",
+        "gated": True,
         "install": "Install in a dedicated .venv with AI4Bharat Indic Parler-TTS (Apache-2.0) via `pip install parler-tts`.",
     },
 }
+
+
+def _resolve_hf_token_env() -> tuple[str | None, bool]:
+    """Read HF_TOKEN / HUGGING_FACE_HUB_TOKEN from env and sync both vars without printing."""
+    token = (
+        os.environ.get("HF_TOKEN", "").strip()
+        or os.environ.get("HUGGING_FACE_HUB_TOKEN", "").strip()
+    )
+    if not token:
+        return None, False
+    os.environ["HF_TOKEN"] = token
+    os.environ["HUGGING_FACE_HUB_TOKEN"] = token
+    return token, token.startswith("hf_") and len(token) > 3
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -46,6 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=sorted(ENGINE_REQUIREMENTS.keys()),
         help="Approved local TTS engine identifier.",
     )
+    parser.add_argument("--repo-id", default=None, help="Verified Hugging Face repo_id (defaults to registry value).")
     parser.add_argument("--text", default="", help="Normalized dialogue text to synthesize.")
     parser.add_argument("--voice-id", default="default", help="Voice ID or speaker profile.")
     parser.add_argument("--language", default="hi", choices=["en", "hi", "hinglish"])
@@ -65,7 +92,6 @@ def _check_orpheus_available() -> bool:
         return True
     if importlib.util.find_spec("llama_cpp") is not None:
         return True
-    import os
     import urllib.request
 
     server_url = os.environ.get("ORPHEUS_SERVER_URL", "").strip()
@@ -82,19 +108,31 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     spec = ENGINE_REQUIREMENTS[args.engine]
-    module_name = spec["module"]
+    module_name = str(spec["module"])
+    repo_id = args.repo_id or str(spec["repo_id"])
+    repo_url = str(spec["repo_url"])
+    is_gated = bool(spec["gated"])
+    hf_token, hf_valid = _resolve_hf_token_env()
     available = (
         _check_orpheus_available()
         if args.engine == "orpheus_3b"
         else importlib.util.find_spec(module_name) is not None
     )
 
+    if is_gated and not hf_valid:
+        reason = "missing" if not hf_token else "missing required 'hf_' prefix"
+        print(
+            f"[NOTE] {args.engine} ({repo_id}) is gated and HF_TOKEN is {reason}. "
+            f"Set a read-only HF_TOKEN=hf_... in .env and accept license terms at {repo_url}.",
+            file=sys.stderr,
+        )
+
     if args.check:
         if available:
-            print(f"[OK] {args.engine} ({spec['license']}): module '{module_name}' is available.")
+            print(f"[OK] {args.engine} ({spec['license']}, {repo_id}): module '{module_name}' is available.")
             return 0
         print(
-            f"[MISSING] {args.engine} ({spec['license']}): module '{module_name}' not installed.\n"
+            f"[MISSING] {args.engine} ({spec['license']}, {repo_id}): module '{module_name}' not installed.\n"
             f"Setup: {spec['install']}",
             file=sys.stderr,
         )
@@ -105,14 +143,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if not available:
         print(
-            f"Cannot run {args.engine} locally: optional package '{module_name}' is missing.\n"
+            f"Cannot run {args.engine} ({repo_id}) locally: optional package '{module_name}' is missing.\n"
             f"Setup: {spec['install']}",
             file=sys.stderr,
         )
         return 2
 
     print(
-        f"Runtime package '{module_name}' found for {args.engine}, but local weight execution "
+        f"Runtime package '{module_name}' found for {args.engine} ({repo_id}), but local weight execution "
         "is configured outside this minimal stub. Bind your local model checkpoint or use "
         "exportDialogueJob() for cloud GPU synthesis.",
         file=sys.stderr,

@@ -124,6 +124,40 @@ describe("Dark Romance Character/Location Forge, Contact Sheet PNG, surgical reg
       false,
     );
 
+    // rembg_model strictly defaults to birefnet-general and rejects bria-rmbg / unlisted weights
+    const okForgeDefault = ForgeJobSchema.parse({
+      schema_version: "1.0.0",
+      job_id: "ok_forge",
+      entity_kind: "character",
+      entity_id: "seraphina",
+      series_id: "midnight_heir",
+      style_prompt: "Gothic portrait",
+      master_model: "FLUX.2 Klein 4B",
+      edit_model: "Qwen-Image-Edit",
+      master_seed: 1,
+      canvas_width: 768,
+      canvas_height: 1024,
+      created_at: "2026-12-27T00:00:00.000Z",
+      target_slots: [{ slot_number: 1, slot_name: "neutral", prompt_hint: "neutral" }],
+    });
+    assert.equal(okForgeDefault.rembg_model, "birefnet-general");
+    assert.equal(okForgeDefault.master_repo_id, "black-forest-labs/FLUX.2-klein-4B");
+    assert.equal(okForgeDefault.edit_repo_id, "Qwen/Qwen-Image-Edit");
+
+    for (const goodWeight of ["birefnet-general", "u2net", "isnet-general-use"] as const) {
+      assert.equal(
+        ForgeJobSchema.safeParse({ ...okForgeDefault, rembg_model: goodWeight }).success,
+        true,
+      );
+    }
+    for (const badWeight of ["bria-rmbg", "briaai/RMBG-2.0", "rmbg-1.4", "rmbg-2.0", "unknown-net"]) {
+      assert.equal(
+        ForgeJobSchema.safeParse({ ...okForgeDefault, rembg_model: badWeight }).success,
+        false,
+        `expected rembg_model "${badWeight}" to fail`,
+      );
+    }
+
     assert.equal(
       CharacterBibleSchema.safeParse({
         ...validChar,
@@ -302,7 +336,7 @@ describe("Dark Romance Character/Location Forge, Contact Sheet PNG, surgical reg
       assert.equal(reloaded.expressions.vulnerable?.revision, 2);
       assert.equal(reloaded.expressions.neutral?.status, "approved");
 
-      // Defense-in-depth: Python forge worker rejects tampered FLUX.2 Klein 9B JSON
+      // Defense-in-depth: Python forge worker rejects tampered FLUX.2 Klein 9B, bria-rmbg, unlisted weights & bad repo_id
       const badJobPath = join(dir, "bad_forge.json");
       const tampered = JSON.parse(readFileSync(regenJobPath, "utf8")) as { master_model: string };
       tampered.master_model = "FLUX.2 Klein 9B";
@@ -310,6 +344,69 @@ describe("Dark Romance Character/Location Forge, Contact Sheet PNG, surgical reg
       await assert.rejects(() =>
         execFileAsync("python3", [FORGE_WORKER_PY, "--job", badJobPath, "--output-dir", regenOut, "--dry-run"]),
       );
+
+      for (const badRembg of ["bria-rmbg", "briaai/RMBG-2.0", "rmbg-1.4", "unlisted-model"]) {
+        const badRembgPath = join(dir, `bad_rembg_${badRembg.replace(/\W+/g, "_")}.json`);
+        const base = JSON.parse(readFileSync(regenJobPath, "utf8")) as { rembg_model?: string };
+        base.rembg_model = badRembg;
+        writeFileSync(badRembgPath, JSON.stringify(base));
+        await assert.rejects(() =>
+          execFileAsync("python3", [FORGE_WORKER_PY, "--job", badRembgPath, "--output-dir", regenOut, "--dry-run"]),
+        );
+      }
+
+      const badRepoPath = join(dir, "bad_forge_repo.json");
+      const badRepo = JSON.parse(readFileSync(regenJobPath, "utf8")) as { master_repo_id?: string };
+      badRepo.master_repo_id = "evil/unverified-flux";
+      writeFileSync(badRepoPath, JSON.stringify(badRepo));
+      await assert.rejects(() =>
+        execFileAsync("python3", [FORGE_WORKER_PY, "--job", badRepoPath, "--output-dir", regenOut, "--dry-run"]),
+      );
+
+      // 3-tier resolve_hf_token() check on kaggle_forge_worker.py with zero leakage
+      const dummySecret = "hf_test_secret_12345";
+      const cleanEnv: NodeJS.ProcessEnv = { ...process.env };
+      delete cleanEnv.HF_TOKEN;
+      delete cleanEnv.HUGGING_FACE_HUB_TOKEN;
+
+      const secretsFile = join(dir, "hf_token.txt");
+      writeFileSync(secretsFile, `  ${dummySecret}\n`);
+      const forgeSecOut = join(dir, "forge_sec_out");
+      const tier3 = await execFileAsync(
+        "python3",
+        [
+          FORGE_WORKER_PY,
+          "--job",
+          regenJobPath,
+          "--output-dir",
+          forgeSecOut,
+          "--secrets-file",
+          secretsFile,
+          "--mock-backend",
+        ],
+        { env: cleanEnv },
+      );
+      assert.equal(tier3.stdout.includes(dummySecret), false);
+      assert.equal(tier3.stderr.includes(dummySecret), false);
+      const forgeManifestRaw = readFileSync(join(forgeSecOut, "forge_output_manifest.json"), "utf8");
+      assert.equal(forgeManifestRaw.includes(dummySecret), false);
+      assert.match(forgeManifestRaw, /birefnet-general/);
+      assert.match(forgeManifestRaw, /black-forest-labs\/FLUX\.2-klein-4B/);
+
+      const tier3Dry = await execFileAsync(
+        "python3",
+        [FORGE_WORKER_PY, "--job", regenJobPath, "--output-dir", forgeSecOut, "--secrets-file", secretsFile, "--dry-run"],
+        { env: cleanEnv },
+      );
+      assert.equal(tier3Dry.stdout.includes(dummySecret), false);
+      const dryMeta = JSON.parse(tier3Dry.stdout) as {
+        rembg_model: string;
+        hf_token_configured: boolean;
+        hf_token_source: string;
+      };
+      assert.equal(dryMeta.rembg_model, "birefnet-general");
+      assert.equal(dryMeta.hf_token_configured, true);
+      assert.equal(dryMeta.hf_token_source, "secrets_file");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -37,6 +37,25 @@ describe("studio_config.json & loader", () => {
     assert.equal(config.voice_routing.local.en.engine, "orpheus_3b");
     assert.equal(config.voice_routing.local.hi.engine, "indic_f5");
     assert.equal(config.voice_routing.local.hinglish.engine, "indic_parler_tts");
+    assert.equal(config.global.kaggle.secrets_dataset_slug, "animation-studio-secrets");
+    assert.equal(config.model_registry.voice.maya2_native.repo_id, "maya-research/maya2-native");
+    assert.equal(config.model_registry.voice.orpheus_3b.repo_id, "canopylabs/orpheus-3b-0.1-ft");
+    assert.equal(config.model_registry.voice.orpheus_3b.gated, true);
+    assert.equal(config.model_registry.voice.chatterbox_multilingual.repo_id, "ResembleAI/chatterbox");
+    assert.equal(config.model_registry.voice.indic_f5.repo_id, "ai4bharat/IndicF5");
+    assert.equal(config.model_registry.voice.indic_parler_tts.repo_id, "ai4bharat/indic-parler-tts");
+    assert.equal(config.model_registry.alignment.maya_transcribe.repo_id, "maya-research/maya-transcribe");
+    assert.equal(config.model_registry.alignment.faster_whisper.repo_id, "SYSTRAN/faster-whisper");
+    assert.equal(config.model_registry.forge.flux2_klein_4b.repo_id, "black-forest-labs/FLUX.2-klein-4B");
+    assert.equal(config.model_registry.forge.qwen_image_edit.repo_id, "Qwen/Qwen-Image-Edit");
+    assert.equal(config.model_registry.forge.rembg.default_model, "birefnet-general");
+    assert.deepEqual(config.model_registry.forge.rembg.allowed_models, [
+      "birefnet-general",
+      "u2net",
+      "isnet-general-use",
+    ]);
+    assert.equal(config.voice_routing.kaggle.en.repo_id, "canopylabs/orpheus-3b-0.1-ft");
+    assert.equal(config.voice_routing.kaggle.hi.repo_url, "https://huggingface.co/maya-research/maya2-native");
     assert.equal(config.global.strict_commercial_licenses, true);
 
     const expectedPresets = {
@@ -111,6 +130,63 @@ describe("studio_config.json & loader", () => {
       StudioConfigSchema.safeParse({
         ...valid,
         global: { ...valid.global, character_animation_cadence_fps: 10 },
+      }).success,
+      false,
+    );
+
+    // Rejects mismatched voice_routing repo_id vs model_registry
+    assert.equal(
+      StudioConfigSchema.safeParse({
+        ...valid,
+        voice_routing: {
+          ...valid.voice_routing,
+          kaggle: {
+            ...valid.voice_routing.kaggle,
+            en: {
+              ...valid.voice_routing.kaggle.en,
+              repo_id: "someone/other-repo",
+            },
+          },
+        },
+      }).success,
+      false,
+    );
+
+    // Rejects bria-rmbg in model_registry.forge.rembg and unlisted weights
+    for (const badRembg of ["bria-rmbg", "briaai/RMBG-2.0", "unlisted-onnx"]) {
+      assert.equal(
+        StudioConfigSchema.safeParse({
+          ...valid,
+          model_registry: {
+            ...valid.model_registry,
+            forge: {
+              ...valid.model_registry.forge,
+              rembg: {
+                ...valid.model_registry.forge.rembg,
+                default_model: badRembg,
+              },
+            },
+          },
+        }).success,
+        false,
+        `expected rembg weight "${badRembg}" to be rejected`,
+      );
+    }
+
+    // Rejects bria-rmbg in voice_routing.repo_url
+    assert.equal(
+      StudioConfigSchema.safeParse({
+        ...valid,
+        voice_routing: {
+          ...valid.voice_routing,
+          local: {
+            ...valid.voice_routing.local,
+            en: {
+              ...valid.voice_routing.local.en,
+              repo_url: "https://huggingface.co/briaai/RMBG-2.0",
+            },
+          },
+        },
       }).success,
       false,
     );

@@ -37,8 +37,11 @@ async function assertAllCodeCellsParseAsPython(cells: ReadonlyArray<{ cell_type:
 }
 
 describe("Google Colab nbformat v4 fallback notebook generator", () => {
-  it("generates AST-valid, zero-local-path-leakage TTS and Forge .ipynb notebooks", async () => {
+  it("generates AST-valid, zero-local-path-leakage, zero-HF_TOKEN-leakage TTS and Forge .ipynb notebooks", async () => {
     const dir = mkdtempSync(join(tmpdir(), "anim-studio-colab-"));
+    const prevHf = process.env.HF_TOKEN;
+    const dummySecret = "hf_test_secret_12345";
+    process.env.HF_TOKEN = dummySecret;
     try {
       const ttsJobPath = join(dir, "dialogue_job.json");
       writeFileSync(
@@ -84,6 +87,9 @@ describe("Google Colab nbformat v4 fallback notebook generator", () => {
       const ttsRaw = readFileSync(ttsNbPath, "utf8");
       assert.doesNotMatch(ttsRaw, /\/home\//);
       assert.doesNotMatch(ttsRaw, /\/Users\//);
+      assert.equal(ttsRaw.includes(dummySecret), false, "HF_TOKEN leaked into TTS .ipynb!");
+      assert.match(ttsRaw, /userdata\.get/);
+      assert.match(ttsRaw, /getpass\.getpass/);
       await assertAllCodeCellsParseAsPython(ttsNb.cells);
 
       // Forge notebook with a local absolute master_image_path — must NOT leak /home/... into .ipynb!
@@ -110,11 +116,19 @@ describe("Google Colab nbformat v4 fallback notebook generator", () => {
       assert.doesNotMatch(forgeRaw, /\/home\//);
       assert.doesNotMatch(forgeRaw, /\/Users\//);
       assert.doesNotMatch(forgeRaw, /C:\\\\/);
+      assert.equal(forgeRaw.includes(dummySecret), false, "HF_TOKEN leaked into Forge .ipynb!");
+      assert.match(forgeRaw, /userdata\.get/);
+      assert.match(forgeRaw, /getpass\.getpass/);
       assert.match(forgeRaw, /FLUX\.2 Klein 4B/);
       assert.match(forgeRaw, /Qwen-Image-Edit/);
       assert.match(forgeRaw, /files\.download/);
       await assertAllCodeCellsParseAsPython(forgeNb.cells);
     } finally {
+      if (prevHf === undefined) {
+        delete process.env.HF_TOKEN;
+      } else {
+        process.env.HF_TOKEN = prevHf;
+      }
       rmSync(dir, { recursive: true, force: true });
     }
   });

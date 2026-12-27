@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
@@ -12,12 +21,15 @@ import {
   KAGGLE_MCP_ENDPOINT,
   KAGGLE_T4_X2_MACHINE_SHAPE,
   KaggleQuotaGatekeeper,
+  assertNoPublicDatasetFlags,
   assertSafeContainedPath,
   buildKaggleMcpJobSpec,
   buildKernelMetadata,
+  buildSecretsDatasetMcpSpec,
   ingestCloudTtsOutput,
   runKaggleJob,
   shardItemsAcrossGpus,
+  syncHfTokenToPrivateKaggleDataset,
   toKaggleSlug,
 } from "../src/index.js";
 
@@ -63,6 +75,10 @@ describe("Kaggle T4 x 2 metadata, runner, Zip-Slip security, partial recovery, a
     assert.equal(meta.enable_tpu, false);
     assert.equal(meta.machine_shape, KAGGLE_T4_X2_MACHINE_SHAPE);
     assert.equal(meta.enable_internet, true);
+    assert.deepEqual(meta.dataset_sources, [
+      "studio/ep01-dialogue-job",
+      "studio/animation-studio-secrets",
+    ]);
 
     for (const badSlug of [
       "Studio/ep01-tts",
@@ -93,7 +109,25 @@ describe("Kaggle T4 x 2 metadata, runner, Zip-Slip security, partial recovery, a
       maxWallClockSec: 900,
     });
     assert.equal(mcpSpec.mcp_server_url, KAGGLE_MCP_ENDPOINT);
+    assert.equal(mcpSpec.secrets_dataset_slug, "studio/animation-studio-secrets");
+    assert.deepEqual(mcpSpec.kernel_metadata.dataset_sources, [
+      "studio/ep01-dialogue-job",
+      "studio/animation-studio-secrets",
+    ]);
     assert.equal(mcpSpec.operations.length, 4);
+    assert.deepEqual(mcpSpec.operations[1]?.parameters.dataset_sources, [
+      "studio/ep01-dialogue-job",
+      "studio/animation-studio-secrets",
+    ]);
+
+    const secretMcp = buildSecretsDatasetMcpSpec({ username: "studio", config });
+    assert.equal(secretMcp.dataset_slug, "studio/animation-studio-secrets");
+    assert.equal(secretMcp.is_private, true);
+    assert.equal(secretMcp.expected_filename, "hf_token.txt");
+
+    assert.throws(() => assertNoPublicDatasetFlags(["datasets", "create", "--public"]), /private/i);
+    assert.throws(() => assertNoPublicDatasetFlags(["datasets", "create", "-u"]), /private/i);
+
     assert.deepEqual(shardItemsAcrossGpus(["a", "b", "c", "d", "e"], 2), [
       ["a", "c", "e"],
       ["b", "d"],
@@ -356,6 +390,220 @@ with zipfile.ZipFile(zp, "w") as zf:
           ]),
         );
       }
+
+      // 6. Tampered repo_id rejected by Python worker
+      const badRepoPath = join(dir, "bad_repo.json");
+      const badRepoJob = JSON.parse(readFileSync(jobPath, "utf8")) as {
+        lines: Array<{ repo_id?: string }>;
+      };
+      badRepoJob.lines[0]!.repo_id = "evil/fake-maya";
+      writeFileSync(badRepoPath, JSON.stringify(badRepoJob));
+      await assert.rejects(() =>
+        execFileAsync("python3", [TTS_WORKER_PY, "--job", badRepoPath, "--output-dir", outDir, "--dry-run"]),
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("syncs HF_TOKEN to a strictly private Kaggle dataset (0o600 staged & cleaned) with zero secret leaks", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-hf-sync-"));
+    const dummySecret = "hf_test_secret_12345";
+    try {
+      // Fail closed when HF_TOKEN missing or invalid prefix
+      await assert.rejects(
+        () =>
+          syncHfTokenToPrivateKaggleDataset({
+            repoRoot: dir,
+            env: { KAGGLE_USERNAME: "demo_user" },
+            execFileFn: async () => ({ stdout: "", stderr: "" }),
+          }),
+        /HF_TOKEN is not set/i,
+      );
+      await assert.rejects(
+        () =>
+          syncHfTokenToPrivateKaggleDataset({
+            repoRoot: dir,
+            env: { KAGGLE_USERNAME: "demo_user", HF_TOKEN: "bad_prefix_token" },
+            execFileFn: async () => ({ stdout: "", stderr: "" }),
+          }),
+        /hf_/i,
+      );
+
+      // Version fails 404 -> falls back to strictly private create, verifies 0o600 + cleanup + redaction
+      const calls: string[][] = [];
+      let stagedPath = "";
+      const res = await syncHfTokenToPrivateKaggleDataset({
+        repoRoot: dir,
+        env: { KAGGLE_USERNAME: "demo_user", HF_TOKEN: dummySecret },
+        config,
+        onStagedDir: (stagingDir) => {
+          stagedPath = stagingDir;
+          const tokenFile = join(stagingDir, "hf_token.txt");
+          const metaFile = join(stagingDir, "dataset-metadata.json");
+          assert.equal(statSync(tokenFile).mode & 0o777, 0o600);
+          assert.equal(statSync(metaFile).mode & 0o777, 0o600);
+          const meta = JSON.parse(readFileSync(metaFile, "utf8")) as { id: string };
+          assert.equal(meta.id, "demo_user/animation-studio-secrets");
+        },
+        execFileFn: async (_bin, args) => {
+          calls.push(args);
+          assert.equal(args.includes("--public"), false);
+          assert.equal(args.includes("-u"), false);
+          if (args[1] === "version") {
+            throw new Error(`404 Not Found while echoing ${dummySecret}`);
+          }
+          return { stdout: `Created private dataset echoing ${dummySecret}`, stderr: "" };
+        },
+      });
+
+      assert.equal(res.action, "created");
+      assert.equal(res.isPrivate, true);
+      assert.equal(res.datasetSlug, "demo_user/animation-studio-secrets");
+      assert.equal(res.stdout.includes(dummySecret), false);
+      assert.match(res.stdout, /hf_\*\*\*/);
+      assert.equal(calls.length, 2);
+      assert.equal(existsSync(stagedPath), false, "temp staging dir must be wiped after sync");
+
+      // Cleanup also runs on hard CLI failure and redacts raw secret from error
+      let failedStagedPath = "";
+      await assert.rejects(
+        () =>
+          syncHfTokenToPrivateKaggleDataset({
+            repoRoot: dir,
+            env: { KAGGLE_USERNAME: "demo_user", HF_TOKEN: dummySecret },
+            createNew: true,
+            onStagedDir: (s) => {
+              failedStagedPath = s;
+            },
+            execFileFn: async () => {
+              throw new Error(`Boom leaked ${dummySecret}`);
+            },
+          }),
+        (err: Error) => {
+          assert.equal(err.message.includes(dummySecret), false);
+          assert.match(err.message, /hf_\*\*\*/);
+          return true;
+        },
+      );
+      assert.equal(existsSync(failedStagedPath), false, "temp staging dir must be wiped on failure");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("verifies all 3 tiers of resolve_hf_token() in kaggle_tts_worker.py without leaking dummy secret", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-tts-hftoken-"));
+    const dummySecret = "hf_test_secret_12345";
+    try {
+      const hash = "a".repeat(64);
+      const jobPath = join(dir, "job.json");
+      const outDir = join(dir, "out");
+      writeFileSync(
+        jobPath,
+        JSON.stringify({
+          schema_version: "1.0.0",
+          job_id: "hf_tier_job",
+          episode_id: "ep_hf",
+          category: "comedy",
+          language: "en",
+          compute_target: "kaggle",
+          created_at: "2026-12-27T00:00:00.000Z",
+          total_lines: 1,
+          cached_lines: 0,
+          pending_lines: 1,
+          lines: [
+            {
+              hash,
+              line_id: "l1",
+              character_id: "hero",
+              engine: "orpheus_3b",
+              model: "Orpheus 3B",
+              repo_id: "canopylabs/orpheus-3b-0.1-ft",
+              repo_url: "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft",
+              license: "Apache-2.0",
+              voice_id: "tara",
+              language: "en",
+              emotion_tag: null,
+              speed: 1.0,
+              pause_after_ms: 100,
+              text: "Hello",
+              subtitle_text: "Hello",
+              rhubarb_text: "Hello",
+              output_relative_path: `${hash}/audio.wav`,
+            },
+          ],
+        }),
+      );
+
+      // Clean env without HF_TOKEN or HUGGING_FACE_HUB_TOKEN
+      const cleanEnv: NodeJS.ProcessEnv = { ...process.env };
+      delete cleanEnv.HF_TOKEN;
+      delete cleanEnv.HUGGING_FACE_HUB_TOKEN;
+
+      // Tier 1: environment variable
+      const tier1 = await execFileAsync(
+        "python3",
+        [TTS_WORKER_PY, "--job", jobPath, "--output-dir", outDir, "--dry-run"],
+        { env: { ...cleanEnv, HF_TOKEN: dummySecret } },
+      );
+      assert.equal(tier1.stdout.includes(dummySecret), false);
+      assert.equal(tier1.stderr.includes(dummySecret), false);
+      const t1Json = JSON.parse(tier1.stdout) as { hf_token_configured: boolean; hf_token_source: string };
+      assert.equal(t1Json.hf_token_configured, true);
+      assert.equal(t1Json.hf_token_source, "env:HF_TOKEN");
+
+      // Tier 2: mocked kaggle_secrets.UserSecretsClient via temp PYTHONPATH
+      const mockPyDir = join(dir, "mock_kaggle_secrets");
+      mkdirSync(mockPyDir, { recursive: true });
+      writeFileSync(
+        join(mockPyDir, "kaggle_secrets.py"),
+        `class UserSecretsClient:\n    def get_secret(self, key):\n        return "${dummySecret}" if key == "HF_TOKEN" else ""\n`,
+      );
+      const tier2 = await execFileAsync(
+        "python3",
+        [TTS_WORKER_PY, "--job", jobPath, "--output-dir", outDir, "--dry-run"],
+        { env: { ...cleanEnv, PYTHONPATH: mockPyDir } },
+      );
+      assert.equal(tier2.stdout.includes(dummySecret), false);
+      assert.equal(tier2.stderr.includes(dummySecret), false);
+      const t2Json = JSON.parse(tier2.stdout) as { hf_token_configured: boolean; hf_token_source: string };
+      assert.equal(t2Json.hf_token_configured, true);
+      assert.equal(t2Json.hf_token_source, "kaggle_secrets");
+
+      // Tier 3: --secrets-file private dataset file (with whitespace) + mock execution manifest leak check
+      const secretsFile = join(dir, "hf_token.txt");
+      writeFileSync(secretsFile, `  ${dummySecret}\n`);
+      const tier3 = await execFileAsync(
+        "python3",
+        [
+          TTS_WORKER_PY,
+          "--job",
+          jobPath,
+          "--output-dir",
+          outDir,
+          "--secrets-file",
+          secretsFile,
+          "--mock-backend",
+        ],
+        { env: cleanEnv },
+      );
+      assert.equal(tier3.stdout.includes(dummySecret), false);
+      assert.equal(tier3.stderr.includes(dummySecret), false);
+      const manifestRaw = readFileSync(join(outDir, "output_manifest.json"), "utf8");
+      assert.equal(manifestRaw.includes(dummySecret), false);
+      assert.match(manifestRaw, /canopylabs\/orpheus-3b-0\.1-ft/);
+
+      // Direct check of tier-3 dry-run metadata
+      const tier3Dry = await execFileAsync(
+        "python3",
+        [TTS_WORKER_PY, "--job", jobPath, "--output-dir", outDir, "--secrets-file", secretsFile, "--dry-run"],
+        { env: cleanEnv },
+      );
+      assert.equal(tier3Dry.stdout.includes(dummySecret), false);
+      const t3Json = JSON.parse(tier3Dry.stdout) as { hf_token_configured: boolean; hf_token_source: string };
+      assert.equal(t3Json.hf_token_configured, true);
+      assert.equal(t3Json.hf_token_source, "secrets_file");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

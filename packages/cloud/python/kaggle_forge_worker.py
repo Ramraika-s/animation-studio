@@ -27,8 +27,16 @@ from typing import Any
 import zlib
 
 APPROVED_MASTER_MODEL = "FLUX.2 Klein 4B"
+APPROVED_MASTER_REPO_ID = "black-forest-labs/FLUX.2-klein-4B"
+APPROVED_MASTER_REPO_URL = "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B"
 APPROVED_EDIT_MODEL = "Qwen-Image-Edit"
+APPROVED_EDIT_REPO_ID = "Qwen/Qwen-Image-Edit"
+APPROVED_EDIT_REPO_URL = "https://huggingface.co/Qwen/Qwen-Image-Edit"
 APPROVED_REMBG_MODEL = "rembg"
+APPROVED_REMBG_REPO_URL = "https://github.com/danielgatis/rembg"
+DEFAULT_REMBG_WEIGHTS = "birefnet-general"
+ALLOWED_REMBG_WEIGHTS = ("birefnet-general", "u2net", "isnet-general-use")
+DEFAULT_SECRETS_FILE = "/kaggle/input/animation-studio-secrets/hf_token.txt"
 
 BANNED_TOKENS = (
     "flux2klein9b",
@@ -39,28 +47,98 @@ BANNED_TOKENS = (
     "fishaudios2pro",
     "edgetts",
     "kokoro",
+    "briarmbg",
+    "briaairmbg",
+    "rmbg14",
+    "rmbg20",
 )
+
+BANNED_PATTERNS = (re.compile(r"bria[a-z0-9]{0,6}rmbg"),)
+
+
+def resolve_hf_token(secrets_file: str | Path | None = None) -> tuple[str | None, str]:
+    """3-step HF_TOKEN resolver without ever printing the secret value.
+
+    1. os.environ["HF_TOKEN"] / os.environ["HUGGING_FACE_HUB_TOKEN"] (local or Colab)
+    2. kaggle_secrets.UserSecretsClient().get_secret("HF_TOKEN") (interactive Kaggle)
+    3. Private Kaggle dataset file (/kaggle/input/animation-studio-secrets/hf_token.txt)
+    """
+    token = os.environ.get("HF_TOKEN", "").strip()
+    source = "env:HF_TOKEN"
+    if not token:
+        token = os.environ.get("HUGGING_FACE_HUB_TOKEN", "").strip()
+        source = "env:HUGGING_FACE_HUB_TOKEN"
+
+    if not token:
+        try:
+            from kaggle_secrets import UserSecretsClient  # type: ignore
+
+            val = UserSecretsClient().get_secret("HF_TOKEN")
+            if isinstance(val, str) and val.strip():
+                token = val.strip()
+                source = "kaggle_secrets"
+        except Exception:
+            pass
+
+    if not token:
+        candidate = Path(secrets_file) if secrets_file is not None else Path(DEFAULT_SECRETS_FILE)
+        try:
+            if candidate.is_file():
+                val = candidate.read_text(encoding="utf-8").strip()
+                if val:
+                    token = val
+                    source = "secrets_file"
+        except OSError:
+            pass
+
+    if token:
+        os.environ["HF_TOKEN"] = token
+        os.environ["HUGGING_FACE_HUB_TOKEN"] = token
+        return token, source
+    return None, "none"
 
 
 def _norm(value: str) -> str:
     return re.sub(r"[\s._\-/:]+", "", value.lower())
 
 
-def validate_forge_job_safety(job: dict[str, Any]) -> None:
+def validate_forge_job_safety(job: dict[str, Any]) -> tuple[str, str, str]:
     master_model = str(job.get("master_model", ""))
     edit_model = str(job.get("edit_model", ""))
-    combined = _norm(f"{master_model} {edit_model} {job.get('style_prompt', '')}")
+    master_repo_id = str(job.get("master_repo_id") or APPROVED_MASTER_REPO_ID)
+    edit_repo_id = str(job.get("edit_repo_id") or APPROVED_EDIT_REPO_ID)
+    rembg_model = str(job.get("rembg_model") or DEFAULT_REMBG_WEIGHTS)
+    combined = _norm(
+        f"{master_model} {master_repo_id} {edit_model} {edit_repo_id} {rembg_model} {job.get('style_prompt', '')}"
+    )
     for banned in BANNED_TOKENS:
         if banned in combined:
             raise ValueError(f"Refusing banned non-commercial model token '{banned}' in forge_job.json")
+    for pattern in BANNED_PATTERNS:
+        if pattern.search(combined):
+            raise ValueError("Refusing banned non-commercial bria-rmbg variant in forge_job.json")
     if master_model != APPROVED_MASTER_MODEL:
         raise ValueError(
             f"Unsupported master_model '{master_model}'. Only '{APPROVED_MASTER_MODEL}' (Apache-2.0) is allowed."
+        )
+    if master_repo_id != APPROVED_MASTER_REPO_ID:
+        raise ValueError(
+            f"Unsupported master_repo_id '{master_repo_id}'. Only '{APPROVED_MASTER_REPO_ID}' is allowed."
         )
     if edit_model != APPROVED_EDIT_MODEL:
         raise ValueError(
             f"Unsupported edit_model '{edit_model}'. Only '{APPROVED_EDIT_MODEL}' (Apache-2.0) is allowed."
         )
+    if edit_repo_id != APPROVED_EDIT_REPO_ID:
+        raise ValueError(
+            f"Unsupported edit_repo_id '{edit_repo_id}'. Only '{APPROVED_EDIT_REPO_ID}' is allowed."
+        )
+    if rembg_model not in ALLOWED_REMBG_WEIGHTS:
+        raise ValueError(
+            f"Unsupported rembg_model '{rembg_model}'. Allowed commercial-safe ONNX weights: "
+            f"{', '.join(ALLOWED_REMBG_WEIGHTS)}."
+        )
+    return master_repo_id, edit_repo_id, rembg_model
 
 
 def detect_cuda_devices(override_count: int | None = None) -> list[str]:
@@ -107,6 +185,8 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
     deadline: float = payload["deadline_monotonic"]
     mock_backend: bool = payload["mock_backend"]
     max_items_in_shard: int | None = payload["max_items_in_shard"]
+    edit_repo_id: str = payload["edit_repo_id"]
+    rembg_model: str = payload["rembg_model"]
     remove_bg: bool = entity_kind == "character"
 
     if not mock_backend and device.startswith("cuda:"):
@@ -114,13 +194,14 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
 
     edit_pipe = None
     master_img = None
+    rembg_session = None
     if not mock_backend:
         import torch  # type: ignore  # pragma: no cover
         from PIL import Image  # type: ignore  # pragma: no cover
         from diffusers import DiffusionPipeline  # type: ignore  # pragma: no cover
 
         edit_pipe = DiffusionPipeline.from_pretrained(
-            "Qwen/Qwen-Image-Edit",
+            edit_repo_id,
             torch_dtype=torch.bfloat16 if device.startswith("cuda") else torch.float32,
         )
         if hasattr(edit_pipe, "enable_model_cpu_offload") and device.startswith("cuda"):
@@ -128,6 +209,10 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
         if hasattr(edit_pipe, "enable_attention_slicing"):
             edit_pipe.enable_attention_slicing()
         master_img = Image.open(master_image_path).convert("RGBA" if remove_bg else "RGB")
+        if remove_bg:
+            from rembg import new_session as rembg_new_session  # type: ignore  # pragma: no cover
+
+            rembg_session = rembg_new_session(rembg_model)
 
     generated: list[dict[str, Any]] = []
     remaining_slots: list[str] = []
@@ -166,7 +251,7 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
             if remove_bg:
                 from rembg import remove as rembg_remove  # type: ignore  # pragma: no cover
 
-                out_img = rembg_remove(out_img)
+                out_img = rembg_remove(out_img, session=rembg_session)
             out_img = out_img.resize((width, height))
             out_img.save(out_path, format="PNG")
 
@@ -186,7 +271,7 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def _generate_master_if_needed(
-    job: dict[str, Any], output_dir: Path, device: str, mock_backend: bool
+    job: dict[str, Any], output_dir: Path, device: str, mock_backend: bool, master_repo_id: str
 ) -> tuple[str, bool]:
     existing_master = job.get("master_image_path")
     if existing_master and Path(existing_master).exists():
@@ -202,7 +287,7 @@ def _generate_master_if_needed(
     from diffusers import FluxPipeline  # type: ignore  # pragma: no cover
 
     pipe = FluxPipeline.from_pretrained(
-        "black-forest-labs/FLUX.2-klein-4B",
+        master_repo_id,
         torch_dtype=torch.bfloat16 if device.startswith("cuda") else torch.float32,
     )
     if hasattr(pipe, "enable_model_cpu_offload") and device.startswith("cuda"):
@@ -219,7 +304,9 @@ def _generate_master_if_needed(
     return str(master_path), True
 
 
-def build_forge_licenses(entity_kind: str, verified_at: str) -> list[dict[str, Any]]:
+def build_forge_licenses(
+    entity_kind: str, verified_at: str, rembg_model: str = DEFAULT_REMBG_WEIGHTS
+) -> list[dict[str, Any]]:
     licenses = [
         {
             "asset_id": "flux2_klein_4b",
@@ -228,6 +315,7 @@ def build_forge_licenses(entity_kind: str, verified_at: str) -> list[dict[str, A
             "provider_or_author": "Black Forest Labs",
             "license": "Apache-2.0",
             "usage_stage": "final",
+            "source_url": APPROVED_MASTER_REPO_URL,
             "attribution_required": False,
             "verified_at": verified_at,
         },
@@ -238,6 +326,7 @@ def build_forge_licenses(entity_kind: str, verified_at: str) -> list[dict[str, A
             "provider_or_author": "Alibaba Qwen",
             "license": "Apache-2.0",
             "usage_stage": "final",
+            "source_url": APPROVED_EDIT_REPO_URL,
             "attribution_required": False,
             "verified_at": verified_at,
         },
@@ -251,8 +340,10 @@ def build_forge_licenses(entity_kind: str, verified_at: str) -> list[dict[str, A
                 "provider_or_author": "Daniel Gatis (rembg)",
                 "license": "MIT",
                 "usage_stage": "final",
+                "source_url": APPROVED_REMBG_REPO_URL,
                 "attribution_required": False,
                 "verified_at": verified_at,
+                "notes": f"ONNX weight: {rembg_model}",
             }
         )
     return licenses
@@ -274,13 +365,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--devices", type=int, default=None, help="Override detected device count (testing/sharding).")
     parser.add_argument("--mock-backend", action="store_true", help="Write minimal valid PNG fixtures instead of invoking CUDA models.")
     parser.add_argument("--simulate-cutoff-after", type=int, default=None, help="Simulate soft timeout after N slots total.")
+    parser.add_argument(
+        "--secrets-file",
+        default=DEFAULT_SECRETS_FILE,
+        help="Path to private dataset hf_token.txt (tier-3 HF_TOKEN fallback).",
+    )
     args = parser.parse_args(argv)
 
     start_mono = time.monotonic()
     deadline = start_mono + max(10, args.max_wall_clock_sec)
 
+    hf_token, hf_source = resolve_hf_token(args.secrets_file)
+
     job = json.loads(Path(args.job).read_text(encoding="utf-8"))
-    validate_forge_job_safety(job)
+    master_repo_id, edit_repo_id, rembg_model = validate_forge_job_safety(job)
 
     target_slots: list[dict[str, Any]] = job.get("target_slots", [])
     devices = detect_cuda_devices(args.devices)
@@ -299,7 +397,12 @@ def main(argv: list[str] | None = None) -> int:
                     "shard_sizes": [len(s) for s in shards],
                     "is_surgical_regen": bool(job.get("is_surgical_regen", False)),
                     "would_regenerate_master": not existing_master,
+                    "master_repo_id": master_repo_id,
+                    "edit_repo_id": edit_repo_id,
+                    "rembg_model": rembg_model,
                     "multiprocessing_context": "spawn",
+                    "hf_token_configured": bool(hf_token),
+                    "hf_token_source": hf_source,
                 },
                 indent=2,
             )
@@ -309,7 +412,7 @@ def main(argv: list[str] | None = None) -> int:
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     master_image_path, master_regenerated = _generate_master_if_needed(
-        job, output_dir, devices[0], args.mock_backend
+        job, output_dir, devices[0], args.mock_backend, master_repo_id
     )
 
     per_shard_limits: list[int | None] = [None] * len(shards)
@@ -335,6 +438,8 @@ def main(argv: list[str] | None = None) -> int:
             "deadline_monotonic": deadline,
             "mock_backend": args.mock_backend,
             "max_items_in_shard": per_shard_limits[i],
+            "edit_repo_id": edit_repo_id,
+            "rembg_model": rembg_model,
         }
         for i, shard in enumerate(shards)
     ]
@@ -368,7 +473,7 @@ def main(argv: list[str] | None = None) -> int:
         "remaining_slots": remaining_slots,
         "master_regenerated": master_regenerated,
         "items": generated,
-        "licenses": build_forge_licenses(job["entity_kind"], now_iso),
+        "licenses": build_forge_licenses(job["entity_kind"], now_iso, rembg_model),
     }
 
     (output_dir / "forge_output_manifest.json").write_text(

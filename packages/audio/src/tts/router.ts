@@ -67,6 +67,8 @@ export interface ResolvedVoiceLine {
   source: "human_drop_in" | "character_bible_lock" | "studio_config_routing";
   engine: ApprovedVoiceEngine | "human_voice";
   model: string;
+  repoId: string | null;
+  repoUrl: string | null;
   providerOrAuthor: string;
   license: AllowedCommercialLicense;
   voiceId: string;
@@ -114,6 +116,8 @@ export function resolveVoiceForLine(
       source: "human_drop_in",
       engine: "human_voice",
       model: "Human Voice Recording",
+      repoId: null,
+      repoUrl: null,
       providerOrAuthor: "Studio Voice Actor",
       license: "Original-Work",
       voiceId: `human:${line.character_id}`,
@@ -139,6 +143,7 @@ export function resolveVoiceForLine(
   if (lockRaw) {
     const lock = CharacterVoiceLockSchema.parse(lockRaw);
     const meta = VOICE_ENGINE_METADATA[lock.engine];
+    const reg = options.config.model_registry.voice[lock.engine];
     const modelName = lock.model ?? meta.model;
     if (isDisallowedVoiceModel(modelName)) {
       throw new Error(`Disallowed voice model "${modelName}" rejected in character voice lock`);
@@ -163,6 +168,8 @@ export function resolveVoiceForLine(
       source: "character_bible_lock",
       engine: lock.engine,
       model: modelName,
+      repoId: reg.repo_id ?? meta.repoId,
+      repoUrl: reg.repo_url ?? meta.repoUrl,
       providerOrAuthor: lock.provider_or_author ?? meta.provider,
       license: meta.license,
       voiceId: lock.voice_id,
@@ -208,6 +215,8 @@ export function resolveVoiceForLine(
     source: "studio_config_routing",
     engine: route.engine,
     model: route.model,
+    repoId: route.repo_id,
+    repoUrl: route.repo_url,
     providerOrAuthor: meta.provider,
     license: route.license,
     voiceId: route.default_voice_id,
@@ -262,6 +271,7 @@ export function buildVoiceLicenseEntries(
         license: line.license,
         language: line.language,
         usage_stage: "final",
+        ...(line.repoUrl ? { source_url: line.repoUrl } : {}),
         attribution_required: false,
         verified_at: verifiedAt,
       });

@@ -21,6 +21,9 @@ export interface VoiceEngineMetadata {
   provider: string;
   license: "Apache-2.0" | "MIT";
   supportsEmotionTags: boolean;
+  repoId: string;
+  repoUrl: string;
+  gated: boolean;
 }
 
 export const VOICE_ENGINE_METADATA: Record<ApprovedVoiceEngine, VoiceEngineMetadata> = {
@@ -30,6 +33,9 @@ export const VOICE_ENGINE_METADATA: Record<ApprovedVoiceEngine, VoiceEngineMetad
     provider: "Maya Research",
     license: "Apache-2.0",
     supportsEmotionTags: true,
+    repoId: "maya-research/maya2-native",
+    repoUrl: "https://huggingface.co/maya-research/maya2-native",
+    gated: false,
   },
   orpheus_3b: {
     engine: "orpheus_3b",
@@ -37,6 +43,9 @@ export const VOICE_ENGINE_METADATA: Record<ApprovedVoiceEngine, VoiceEngineMetad
     provider: "Canopy Labs",
     license: "Apache-2.0",
     supportsEmotionTags: true,
+    repoId: "canopylabs/orpheus-3b-0.1-ft",
+    repoUrl: "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft",
+    gated: true,
   },
   chatterbox_multilingual: {
     engine: "chatterbox_multilingual",
@@ -44,6 +53,9 @@ export const VOICE_ENGINE_METADATA: Record<ApprovedVoiceEngine, VoiceEngineMetad
     provider: "Resemble AI",
     license: "MIT",
     supportsEmotionTags: false,
+    repoId: "ResembleAI/chatterbox",
+    repoUrl: "https://huggingface.co/ResembleAI/chatterbox",
+    gated: false,
   },
   indic_f5: {
     engine: "indic_f5",
@@ -51,6 +63,9 @@ export const VOICE_ENGINE_METADATA: Record<ApprovedVoiceEngine, VoiceEngineMetad
     provider: "AI4Bharat",
     license: "MIT",
     supportsEmotionTags: false,
+    repoId: "ai4bharat/IndicF5",
+    repoUrl: "https://huggingface.co/ai4bharat/IndicF5",
+    gated: true,
   },
   indic_parler_tts: {
     engine: "indic_parler_tts",
@@ -58,6 +73,9 @@ export const VOICE_ENGINE_METADATA: Record<ApprovedVoiceEngine, VoiceEngineMetad
     provider: "AI4Bharat",
     license: "Apache-2.0",
     supportsEmotionTags: false,
+    repoId: "ai4bharat/indic-parler-tts",
+    repoUrl: "https://huggingface.co/ai4bharat/indic-parler-tts",
+    gated: true,
   },
 };
 
