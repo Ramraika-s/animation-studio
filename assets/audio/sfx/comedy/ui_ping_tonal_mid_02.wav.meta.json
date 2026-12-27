@@ -1,0 +1,27 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "comedy",
+    "pacdv",
+    "ui",
+    "ping",
+    "tonal",
+    "mid"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "sound110.wav",
+  "original_rel_path": "pacdv_sounds/interfaces/sound110.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -1.2,
+    "output_max_volume_db": -1.0,
+    "processed_at": "2026-12-27T13:13:58.000Z",
+    "acoustic_classification": "ui_ping_tonal_mid (dur=1.75s, active=0.47s, centroid=1648Hz, flat=0.009, atk=110ms, crest=3.9, env_cv=0.76)"
+  }
+}

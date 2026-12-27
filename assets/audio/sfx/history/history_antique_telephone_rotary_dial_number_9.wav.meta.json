@@ -1,0 +1,35 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Antique Telephone)",
+  "tags": [
+    "history",
+    "antique",
+    "telephone",
+    "comtelph",
+    "rotary",
+    "dial",
+    "number",
+    "antiques",
+    "bell",
+    "phone",
+    "phonecall",
+    "analogue",
+    "dialling",
+    "dials",
+    "vintage",
+    "old"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "COMTelph_Antique Telephone Rotary Dial Number  9_344 Audio_Antiques - Telephone.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Antique Telephone/COMTelph_Antique Telephone Rotary Dial Number  9_344 Audio_Antiques - Telephone.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -16.3,
+    "output_max_volume_db": -16.3,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

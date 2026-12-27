@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Epic Stock Media - Board Game - Sound Set Kit for Tabletop and Digital Games)",
+  "tags": [
+    "history",
+    "board",
+    "game",
+    "tabletop",
+    "digital",
+    "games",
+    "gameboard",
+    "play",
+    "piece",
+    "action",
+    "organic",
+    "connect",
+    "dots",
+    "fall",
+    "bounce",
+    "interaction",
+    "movement",
+    "motion",
+    "active",
+    "selection",
+    "confirm",
+    "clatter",
+    "small",
+    "object"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "GAMEBoard_Game Play Piece Action Organic Connect Dots Fall Bounce 04_ESM_BG.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Epic Stock Media - Board Game - Sound Set Kit for Tabletop and Digital Games/GAMEBoard_Game Play Piece Action Organic Connect Dots Fall Bounce 04_ESM_BG.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -1.0,
+    "output_max_volume_db": -0.9,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

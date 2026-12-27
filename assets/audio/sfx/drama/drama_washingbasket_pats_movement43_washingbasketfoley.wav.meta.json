@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (InMotionAudio - Washing Basket Foley)",
+  "tags": [
+    "drama",
+    "washing",
+    "basket",
+    "foley",
+    "folymisc",
+    "washingbasket",
+    "pats",
+    "movement",
+    "washingbasketfoley",
+    "miscellaneous",
+    "cloth",
+    "fabric",
+    "textile",
+    "material",
+    "materials",
+    "cotton",
+    "moving",
+    "rustle",
+    "rubbing",
+    "rub",
+    "patting",
+    "pat",
+    "hit",
+    "hits"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "FOLYMisc_WashingBasket_Pats&Movement43_InMotionAudio_WashingBasketFoley.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle3of5/InMotionAudio - Washing Basket Foley/FOLYMisc_WashingBasket_Pats&Movement43_InMotionAudio_WashingBasketFoley.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 49.93,
+    "peak_limited": false,
+    "source_max_volume_db": -2.7,
+    "output_max_volume_db": -2.7,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

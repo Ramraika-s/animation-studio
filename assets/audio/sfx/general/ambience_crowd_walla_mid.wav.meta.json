@@ -1,0 +1,28 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "general",
+    "pacdv",
+    "ambience",
+    "crowd",
+    "walla",
+    "people",
+    "mid"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "c-c-2.mp3",
+  "original_rel_path": "pacdv_sounds/people/c-c-2.mp3",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -1.3,
+    "output_max_volume_db": -1.3,
+    "processed_at": "2026-12-27T13:13:58.000Z",
+    "acoustic_classification": "ambience_crowd_walla_mid (dur=19.44s, active=19.10s, centroid=2276Hz, flat=0.029, atk=400ms, crest=5.0, env_cv=0.31)"
+  }
+}

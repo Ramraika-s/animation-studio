@@ -1,0 +1,37 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Antique Telephone)",
+  "tags": [
+    "history",
+    "antique",
+    "telephone",
+    "comtelph",
+    "ear",
+    "piece",
+    "falling",
+    "down",
+    "antiques",
+    "bell",
+    "phone",
+    "phonecall",
+    "analogue",
+    "rotary",
+    "dialling",
+    "dials",
+    "vintage",
+    "old"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "COMTelph_Antique Telephone Ear Piece Falling Down_344 Audio_Antiques - Telephone_03.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Antique Telephone/COMTelph_Antique Telephone Ear Piece Falling Down_344 Audio_Antiques - Telephone_03.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 119.09,
+    "peak_limited": false,
+    "source_max_volume_db": -16.1,
+    "output_max_volume_db": -16.4,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

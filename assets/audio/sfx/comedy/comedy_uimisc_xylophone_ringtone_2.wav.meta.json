@@ -1,0 +1,26 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (CB_Sounddesign - Applicable Sounds - Organic UI and Building Games SFX)",
+  "tags": [
+    "comedy",
+    "organic",
+    "building",
+    "games",
+    "uimisc",
+    "xylophone",
+    "ringtone"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "UIMisc_Xylophone Ringtone 2_CB Sounddesign_APPlicable Sounds.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/CB_Sounddesign - Applicable Sounds - Organic UI and Building Games SFX/UIMisc_Xylophone Ringtone 2_CB Sounddesign_APPlicable Sounds.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -3.0,
+    "output_max_volume_db": -3.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

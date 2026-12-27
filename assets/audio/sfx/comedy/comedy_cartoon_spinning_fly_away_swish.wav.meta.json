@@ -1,0 +1,27 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonilo",
+  "tags": [
+    "sfx",
+    "comedy",
+    "sonilo",
+    "cartoon",
+    "spinning",
+    "fly",
+    "away",
+    "swish"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "cartoon-spinning-fly-away-swish-942de90f.mp3",
+  "original_rel_path": "cartoon-spinning-fly-away-swish-942de90f.mp3",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 59.06,
+    "peak_limited": false,
+    "source_max_volume_db": -1.5,
+    "output_max_volume_db": -1.5,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

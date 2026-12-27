@@ -1,0 +1,31 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (TheWorkRoom - Wire Cars)",
+  "tags": [
+    "general",
+    "wire",
+    "cars",
+    "wir",
+    "car",
+    "plastic",
+    "wheels",
+    "driving",
+    "medium",
+    "asphalt",
+    "tar",
+    "external"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "WIR028.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle5of5/TheWorkRoom - Wire Cars/WIR028.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -3.8,
+    "output_max_volume_db": -3.6,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

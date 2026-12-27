@@ -1,0 +1,35 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (SoundBits - Vox Bestiae - Source Elements)",
+  "tags": [
+    "general",
+    "vox",
+    "bestiae",
+    "source",
+    "elements",
+    "creaethr",
+    "ethereal",
+    "entity",
+    "grim",
+    "pain",
+    "long",
+    "creature",
+    "vocalization",
+    "human",
+    "voice",
+    "material"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "CREAEthr_Ethereal Entity Grim Pain Long 4_SNDBTS_VB-SE.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle5of5/SoundBits - Vox Bestiae - Source Elements/CREAEthr_Ethereal Entity Grim Pain Long 4_SNDBTS_VB-SE.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 1,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -3.0,
+    "output_max_volume_db": -3.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

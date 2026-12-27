@@ -1,0 +1,38 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Epic Stock Media - Fake Advertisements and Radio Sound Effects Audio Construction Kit)",
+  "tags": [
+    "comedy",
+    "fake",
+    "advertisements",
+    "radio",
+    "construction",
+    "comstatic",
+    "ham",
+    "loop",
+    "static",
+    "hum",
+    "active",
+    "powered",
+    "garbled",
+    "noise",
+    "frequency",
+    "movement",
+    "coms",
+    "signal",
+    "intercept"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "COMStatic_Radio Ham Loop Static Hum Active Powered On Garbled Noise 01_ESM_FA.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Epic Stock Media - Fake Advertisements and Radio Sound Effects Audio Construction Kit/COMStatic_Radio Ham Loop Static Hum Active Powered On Garbled Noise 01_ESM_FA.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -1.0,
+    "output_max_volume_db": -1.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Ivo Vicic - Fireworks FX)",
+  "tags": [
+    "history",
+    "fireworks",
+    "powerful",
+    "explosions",
+    "multiples",
+    "row",
+    "near",
+    "rec",
+    "nos",
+    "lom",
+    "usi",
+    "rycote",
+    "bbg",
+    "windshieldx",
+    "sony",
+    "pcm"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "13 Fireworks_powerful explosions_multiples in a row_near.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle3of5/Ivo Vicic - Fireworks FX/13 Fireworks_powerful explosions_multiples in a row_near.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -6.1,
+    "output_max_volume_db": -6.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

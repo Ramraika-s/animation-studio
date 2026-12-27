@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Epic Stock Media - AAA Game Character British Female Detective)",
+  "tags": [
+    "general",
+    "aaa",
+    "game",
+    "character",
+    "british",
+    "female",
+    "detective",
+    "voxfem",
+    "custom",
+    "lines",
+    "vocal",
+    "world",
+    "lies",
+    "deception",
+    "one",
+    "they",
+    "turn",
+    "when",
+    "need",
+    "truth",
+    "dialogue",
+    "spoken",
+    "sentence",
+    "speech"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "VOXFem_British Detective Custom Lines Vocal Female In A World Of Lies And Deception Im The One They Turn To When They Need The Truth B_ESM_AAAGCBFD.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Epic Stock Media - AAA Game Character British Female Detective/VOXFem_British Detective Custom Lines Vocal Female In A World Of Lies And Deception Im The One They Turn To When They Need The Truth B_ESM_AAAGCBFD.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 50.16,
+    "peak_limited": false,
+    "source_max_volume_db": -1.0,
+    "output_max_volume_db": -1.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

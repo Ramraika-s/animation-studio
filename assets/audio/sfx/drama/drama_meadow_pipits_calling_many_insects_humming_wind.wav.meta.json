@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Just Sound Effects - Highlands of Norway)",
+  "tags": [
+    "drama",
+    "highlands",
+    "norway",
+    "ambswmp",
+    "meadow",
+    "pipits",
+    "calling",
+    "many",
+    "insects",
+    "humming",
+    "wind",
+    "blowing",
+    "through",
+    "grass",
+    "scandinavia",
+    "nature",
+    "alpine",
+    "plateau",
+    "mountains",
+    "tundra",
+    "swamp",
+    "wetland",
+    "marsh",
+    "bog"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "AMBSwmp_Meadow Pipits calling many Insects humming Wind blowing through Grass_JSE_HoN_Stereo.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle3of5/Just Sound Effects - Highlands of Norway/AMBSwmp_Meadow Pipits calling many Insects humming Wind blowing through Grass_JSE_HoN_Stereo.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -26.1,
+    "output_max_volume_db": -26.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Epic Stock Media - Elemental Mutation Whooshes and Impacts)",
+  "tags": [
+    "comedy",
+    "elemental",
+    "mutation",
+    "whooshes",
+    "impacts",
+    "glasmvmt",
+    "whoosh",
+    "glass",
+    "crystal",
+    "fragments",
+    "sharp",
+    "shards",
+    "dry",
+    "ice",
+    "shatter",
+    "break",
+    "crash",
+    "thin",
+    "bright",
+    "clatter",
+    "shimmery"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "GLASMvmt_Whoosh Glass Crystal Fragments Sharp Shards Dry 05_ESM_EMWI.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Epic Stock Media - Elemental Mutation Whooshes and Impacts/GLASMvmt_Whoosh Glass Crystal Fragments Sharp Shards Dry 05_ESM_EMWI.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 81.74,
+    "peak_limited": false,
+    "source_max_volume_db": -1.0,
+    "output_max_volume_db": -0.9,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

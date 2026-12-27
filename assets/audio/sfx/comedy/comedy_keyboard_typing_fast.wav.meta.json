@@ -1,0 +1,24 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Mixkit SFX",
+  "tags": [
+    "sfx",
+    "comedy",
+    "keyboard",
+    "typing",
+    "fast"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "keyboard_typing__mixkit-fast-keyboard-typing-1387.wav",
+  "original_rel_path": "new_sfx/comedy/keyboard_typing__mixkit-fast-keyboard-typing-1387.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": -0.1,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

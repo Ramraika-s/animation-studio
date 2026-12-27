@@ -1,0 +1,35 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (InMotionAudio - Velcro)",
+  "tags": [
+    "comedy",
+    "velcro",
+    "objtape",
+    "velcrosqueeze",
+    "object",
+    "tape",
+    "tapes",
+    "taped",
+    "crackle",
+    "crackled",
+    "rip",
+    "ripped",
+    "tear",
+    "scrape",
+    "scraped",
+    "static"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "OBJTape_VelcroSqueeze01_InMotionAudio_Velcro.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle3of5/InMotionAudio - Velcro/OBJTape_VelcroSqueeze01_InMotionAudio_Velcro.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 218.12,
+    "peak_limited": true,
+    "source_max_volume_db": -0.3,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

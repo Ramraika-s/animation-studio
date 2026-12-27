@@ -1,0 +1,28 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "general",
+    "pacdv",
+    "ambience",
+    "crowd",
+    "chatter",
+    "people",
+    "mid"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "c1.mp3",
+  "original_rel_path": "pacdv_sounds/people/c1.mp3",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 64.46,
+    "peak_limited": false,
+    "source_max_volume_db": -8.9,
+    "output_max_volume_db": -8.9,
+    "processed_at": "2026-12-27T13:13:58.000Z",
+    "acoustic_classification": "ambience_crowd_chatter_mid (dur=14.50s, active=14.08s, centroid=1838Hz, flat=0.016, atk=2550ms, crest=12.9, env_cv=1.51)"
+  }
+}

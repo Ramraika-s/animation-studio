@@ -1,0 +1,26 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "99Sounds Rain And Thunder",
+  "tags": [
+    "sfx",
+    "drama",
+    "weather",
+    "rain",
+    "thunder",
+    "99sounds",
+    "traffic"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "rain-traffic-01.wav",
+  "original_rel_path": "99Sounds Rain And Thunder/Rain/rain-traffic-01.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -6.0,
+    "output_max_volume_db": -6.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

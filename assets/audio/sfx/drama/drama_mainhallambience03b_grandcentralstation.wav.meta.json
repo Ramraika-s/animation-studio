@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (InMotionAudio - Grand Central Station)",
+  "tags": [
+    "drama",
+    "grand",
+    "central",
+    "station",
+    "ambtran",
+    "mainhallambience",
+    "grandcentralstation",
+    "ambience",
+    "amb",
+    "transportation",
+    "train",
+    "usa",
+    "public",
+    "place",
+    "environment",
+    "background",
+    "interior",
+    "indoor",
+    "room",
+    "tone",
+    "airy",
+    "air",
+    "dead",
+    "quiet"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "AMBTran_MainHallAmbience03B_InMotionAudio_GrandCentralStation.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle3of5/InMotionAudio - Grand Central Station/AMBTran_MainHallAmbience03B_InMotionAudio_GrandCentralStation.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -14.4,
+    "output_max_volume_db": -14.4,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

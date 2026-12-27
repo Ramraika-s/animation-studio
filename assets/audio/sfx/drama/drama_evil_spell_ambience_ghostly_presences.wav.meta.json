@@ -1,0 +1,36 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Ghostly Presences Vol. 1)",
+  "tags": [
+    "drama",
+    "ghostly",
+    "presences",
+    "ambdsgn",
+    "evil",
+    "spell",
+    "ambience",
+    "drone",
+    "horror",
+    "scary",
+    "screech",
+    "wail",
+    "ghost",
+    "whisper",
+    "interference",
+    "wind",
+    "resonant"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "AMBDsgn_Evil Spell Ambience_344 Audio_Ghostly Presences.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Ghostly Presences Vol. 1/AMBDsgn_Evil Spell Ambience_344 Audio_Ghostly Presences.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": 0.0,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

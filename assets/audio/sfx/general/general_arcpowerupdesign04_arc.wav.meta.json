@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (InMotionAudio - Arc)",
+  "tags": [
+    "general",
+    "arc",
+    "elecarc",
+    "arcpowerupdesign",
+    "electricity",
+    "electric",
+    "elec",
+    "electromagnetic",
+    "electronic",
+    "arcing",
+    "jacobs",
+    "ladder",
+    "plasma",
+    "ball",
+    "globe",
+    "lamp",
+    "tesla",
+    "high",
+    "voltage",
+    "spark",
+    "sparks",
+    "zap",
+    "zaps",
+    "zapped"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "ELECArc_ArcPowerUpDesign04_InMotionAudio_Arc.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle3of5/InMotionAudio - Arc/ELECArc_ArcPowerUpDesign04_InMotionAudio_Arc.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -6.0,
+    "output_max_volume_db": -5.7,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

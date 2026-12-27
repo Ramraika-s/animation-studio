@@ -1,0 +1,26 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonilo",
+  "tags": [
+    "sfx",
+    "comedy",
+    "crickets",
+    "awkward",
+    "desert",
+    "night",
+    "wind"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "crickets_awkward__desert-night-crickets-and-wind-e83a4a5f.mp3",
+  "original_rel_path": "new_sfx/comedy/crickets_awkward__desert-night-crickets-and-wind-e83a4a5f.mp3",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -3.6,
+    "output_max_volume_db": -3.2,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

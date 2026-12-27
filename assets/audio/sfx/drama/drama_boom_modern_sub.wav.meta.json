@@ -1,0 +1,26 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "99Sounds x Flame Sound Cinematic Sounds",
+  "tags": [
+    "sfx",
+    "drama",
+    "cinematic",
+    "99sounds",
+    "boom",
+    "modern",
+    "sub"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "Boom - Modern Sub.wav",
+  "original_rel_path": "99SxFS Cinematic Sounds/99SxFS Cinematic Sounds/SOUNDS/SFX/Boom - Modern Sub.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 74.69,
+    "peak_limited": true,
+    "source_max_volume_db": -0.8,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

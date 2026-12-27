@@ -1,0 +1,25 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "comedy",
+    "pacdv",
+    "domestic",
+    "pouring",
+    "liquid"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "pouring_liquid_3.wav",
+  "original_rel_path": "pacdv_sounds/domestic/pouring_liquid_3.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 1,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -12.8,
+    "output_max_volume_db": -12.7,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

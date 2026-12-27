@@ -1,0 +1,40 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Epic Stock Media - AAA Game Character Police Officer)",
+  "tags": [
+    "drama",
+    "aaa",
+    "game",
+    "character",
+    "police",
+    "officer",
+    "voxlaff",
+    "laugh",
+    "vocal",
+    "male",
+    "laughing",
+    "happy",
+    "joy",
+    "chuckle",
+    "lighthearted",
+    "bright",
+    "laughter",
+    "tickle",
+    "giggle",
+    "hearty",
+    "positive"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "VOXLaff_Police Officer Laugh Vocal Male 1.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Epic Stock Media - AAA Game Character Police Officer/VOXLaff_Police Officer Laugh Vocal Male 1.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 61.14,
+    "peak_limited": false,
+    "source_max_volume_db": -2.0,
+    "output_max_volume_db": -2.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

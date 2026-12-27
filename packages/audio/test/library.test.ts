@@ -206,4 +206,65 @@ describe("incremental audio library sync & Freesound CC0 helper", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("supports sfx/general bucket, sidecar provenance/processing fields, and optional license fallback", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-general-"));
+    try {
+      const generalDir = join(dir, "sfx", "general");
+      const bgmDir = join(dir, "bgm", "comedy_upbeat");
+      mkdirSync(generalDir, { recursive: true });
+      mkdirSync(bgmDir, { recursive: true });
+
+      const kickWav = join(generalDir, "dark_engine_kick_01.wav");
+      writeToneWav(kickWav, 110, 0.2);
+      writeFileSync(
+        `${kickWav}.meta.json`,
+        JSON.stringify({
+          source: "99Sounds Dark Engine",
+          sfx_type: "one_shot",
+          tags: ["kick", "percussion", "drum"],
+          original_filename: "Kick_01.wav",
+          original_rel_path: "#99S008 Dark Engine/01_Burnt Hits/01_Kicks/Kick_01.wav",
+          processing: {
+            sample_rate_hz: 48000,
+            channels: 2,
+            codec: "pcm_s16le",
+            leading_silence_trimmed_ms: 0,
+            peak_limited: false,
+          },
+        }),
+      );
+
+      const ytWav = join(bgmDir, "bg_ukulele_beach.wav");
+      writeToneWav(ytWav, 330, 0.3);
+      writeFileSync(
+        `${ytWav}.meta.json`,
+        JSON.stringify({
+          source: "YouTube Audio Library",
+          sfx_type: "bgm",
+          tags: ["ukulele", "comedy_upbeat"],
+          original_filename: "Doug Maxwell - Ukulele Beach.mp3",
+          original_rel_path: "Doug Maxwell - Ukulele Beach.mp3",
+        }),
+      );
+
+      const res = await syncAudioLibrary({ audioRoot: dir, libraryPath: join(dir, "audio_library.json") });
+      assert.equal(res.added, 2);
+
+      const kickTrack = res.library.tracks.find((t) => t.relative_path === "sfx/general/dark_engine_kick_01.wav")!;
+      assert.equal(kickTrack.bucket, "general");
+      assert.equal(kickTrack.license, "Royalty-Free-Commercial");
+      assert.equal(kickTrack.sfx_type, "one_shot");
+      assert.equal(kickTrack.original_filename, "Kick_01.wav");
+      assert.equal(kickTrack.original_rel_path, "#99S008 Dark Engine/01_Burnt Hits/01_Kicks/Kick_01.wav");
+      assert.ok(kickTrack.tags.includes("general"));
+      assert.ok(kickTrack.tags.includes("kick"));
+
+      const ytTrack = res.library.tracks.find((t) => t.relative_path === "bgm/comedy_upbeat/bg_ukulele_beach.wav")!;
+      assert.equal(ytTrack.license, "YouTube-Audio-Library");
+      assert.equal(ytTrack.sfx_type, "bgm");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

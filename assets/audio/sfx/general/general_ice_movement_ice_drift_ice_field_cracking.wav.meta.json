@@ -1,0 +1,28 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Alexander Kopeikin - 100 kHz Designed Ice)",
+  "tags": [
+    "general",
+    "khz",
+    "ice",
+    "movement",
+    "drift",
+    "field",
+    "cracking",
+    "initial",
+    "wide"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "ice, movement, ice drift, ice field cracking up, initial, wide-001.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Alexander Kopeikin - 100 kHz Designed Ice/ice, movement, ice drift, ice field cracking up, initial, wide-001.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": 0.0,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

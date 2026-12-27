@@ -1,0 +1,39 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Sonic Bat - Volleyball Match Ambience)",
+  "tags": [
+    "general",
+    "volleyball",
+    "match",
+    "ambience",
+    "sbvma",
+    "masculine",
+    "regional",
+    "long",
+    "take",
+    "men",
+    "speaker",
+    "talking",
+    "crowd",
+    "cheering",
+    "clapping",
+    "players",
+    "incentivizing",
+    "their",
+    "team",
+    "mates"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "SBvma_Masculine Regional Match 005.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle4of5/Sonic Bat - Volleyball Match Ambience/SBvma_Masculine Regional Match 005.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": -0.6,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

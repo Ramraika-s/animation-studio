@@ -1,0 +1,29 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (The Noisery - Moaning Metal)",
+  "tags": [
+    "drama",
+    "moaning",
+    "metal",
+    "dsgnimpt",
+    "hit",
+    "thud",
+    "thump",
+    "low",
+    "ring",
+    "geofon"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "DSGNImpt_Metal Hit Thud Thump Low Ring Geofon 1_The Noisery_Moaning Metal.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle5of5/The Noisery - Moaning Metal/DSGNImpt_Metal Hit Thud Thump Low Ring Geofon 1_The Noisery_Moaning Metal.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 1,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -4.7,
+    "output_max_volume_db": -4.7,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

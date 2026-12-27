@@ -1,0 +1,39 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Epic Stock Media - Synthesized Nature Loops and Sounds)",
+  "tags": [
+    "drama",
+    "synthesized",
+    "nature",
+    "loops",
+    "fireburn",
+    "loop",
+    "elements",
+    "fire",
+    "crackling",
+    "crunchy",
+    "flame",
+    "burn",
+    "smoke",
+    "volcanic",
+    "aftermath",
+    "sizzling",
+    "roaring",
+    "scorch",
+    "blaze",
+    "campfire"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "FIREBurn_Loop Elements Fire Crackling Crunchy Flame Burn 03_ESM_SNLS.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Epic Stock Media - Synthesized Nature Loops and Sounds/FIREBurn_Loop Elements Fire Crackling Crunchy Flame Burn 03_ESM_SNLS.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 1,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": -1.0,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

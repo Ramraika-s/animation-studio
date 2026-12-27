@@ -1,0 +1,40 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Barbershop Vol. 2)",
+  "tags": [
+    "comedy",
+    "barbershop",
+    "objmisc",
+    "hair",
+    "brush",
+    "plastic",
+    "bristles",
+    "brushing",
+    "barber",
+    "hairdresser",
+    "salon",
+    "grooming",
+    "fade",
+    "comb",
+    "wood",
+    "hard",
+    "soft",
+    "beard",
+    "handling",
+    "movement",
+    "foley"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "OBJMisc_Hair Brush, Plastic Bristles, Brushing Hair_344 Audio_Barbershop Vol 2.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Barbershop Vol. 2/OBJMisc_Hair Brush, Plastic Bristles, Brushing Hair_344 Audio_Barbershop Vol 2.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 443.27,
+    "peak_limited": false,
+    "source_max_volume_db": -36.3,
+    "output_max_volume_db": -36.6,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "license": "YouTube-Audio-Library",
+  "source": "YouTube Audio Library",
+  "tags": [
+    "bgm",
+    "awkward_tension",
+    "doug",
+    "maxwell",
+    "argentina",
+    "tango",
+    "bandonian"
+  ],
+  "sfx_type": "bgm",
+  "original_filename": "Doug Maxwell - Argentina Tango Bandonian.mp3",
+  "original_rel_path": "Doug Maxwell - Argentina Tango Bandonian.mp3",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -1.1,
+    "output_max_volume_db": -1.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  },
+  "mood_tags": [
+    "awkward_tension"
+  ]
+}

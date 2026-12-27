@@ -62,6 +62,13 @@ function mergeSidecars(
   const author = override.author ?? base.author;
   const sourceUrl = override.source_url ?? base.source_url;
   const notes = override.notes ?? base.notes;
+  const sfxType = override.sfx_type ?? base.sfx_type;
+  const originalFilename = override.original_filename ?? base.original_filename;
+  const originalRelPath = override.original_rel_path ?? base.original_rel_path;
+  const processing =
+    base.processing || override.processing
+      ? { ...(base.processing ?? {}), ...(override.processing ?? {}) }
+      : undefined;
   return {
     ...(license ? { license } : {}),
     ...(source ? { source } : {}),
@@ -70,7 +77,43 @@ function mergeSidecars(
     ...(tags ? { tags } : {}),
     ...(moodTags ? { mood_tags: moodTags } : {}),
     ...(notes ? { notes } : {}),
+    ...(sfxType ? { sfx_type: sfxType } : {}),
+    ...(originalFilename ? { original_filename: originalFilename } : {}),
+    ...(originalRelPath ? { original_rel_path: originalRelPath } : {}),
+    ...(processing ? { processing } : {}),
   };
+}
+
+function inferFallbackLicense(
+  sidecar: AudioTrackSidecar | null,
+  defaultLicense: AudioLibraryLicense,
+): AudioLibraryLicense {
+  if (sidecar?.license) return sidecar.license;
+  const src = (sidecar?.source ?? "").toLowerCase();
+  if (src.includes("youtube audio library") || src.includes("youtube-audio-library")) {
+    return "YouTube-Audio-Library";
+  }
+  return defaultLicense;
+}
+
+async function mapWithConcurrency<T, R>(
+  items: ReadonlyArray<T>,
+  concurrency: number,
+  worker: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIdx = 0;
+  const limit = Math.max(1, Math.min(concurrency, items.length || 1));
+  const runners = Array.from({ length: limit }, async () => {
+    while (true) {
+      const idx = nextIdx;
+      nextIdx += 1;
+      if (idx >= items.length) break;
+      results[idx] = await worker(items[idx]!);
+    }
+  });
+  await Promise.all(runners);
+  return results;
 }
 
 function readFolderSidecars(audioPath: string, audioRoot: string): AudioTrackSidecar | null {
@@ -123,6 +166,7 @@ export interface SyncAudioLibraryOptions {
   libraryPath?: string;
   defaultLicense?: AudioLibraryLicense;
   nowIso?: string;
+  concurrency?: number;
 }
 
 export interface SyncAudioLibraryResult {
@@ -139,8 +183,9 @@ export async function syncAudioLibrary(
 ): Promise<SyncAudioLibraryResult> {
   const audioRoot = options?.audioRoot ?? join(findWorkspaceRoot(), "assets", "audio");
   const libraryPath = options?.libraryPath ?? join(audioRoot, "audio_library.json");
-  const defaultLicense: AudioLibraryLicense = options?.defaultLicense ?? "CC0-1.0";
+  const defaultLicense: AudioLibraryLicense = options?.defaultLicense ?? "Royalty-Free-Commercial";
   const nowIso = options?.nowIso ?? new Date().toISOString();
+  const concurrency = options?.concurrency ?? 8;
 
   let existingTracks: AudioLibraryTrack[] = [];
   if (existsSync(libraryPath)) {
@@ -159,6 +204,17 @@ export async function syncAudioLibrary(
   let updated = 0;
   let skipped = 0;
   let removed = 0;
+
+  interface PendingFileWork {
+    kind: AudioTrackKind;
+    filePath: string;
+    relPath: string;
+    bucket: string;
+    hash: string;
+    existing: AudioLibraryTrack | undefined;
+  }
+
+  const workQueue: PendingFileWork[] = [];
 
   for (const kind of ["bgm", "sfx"] as const) {
     const kindDir = join(audioRoot, kind);
@@ -184,66 +240,91 @@ export async function syncAudioLibrary(
         continue;
       }
 
-      const probe = await probeAudioFile(filePath);
-      const sidecar = readSidecar(filePath, audioRoot);
-      const defaultTags = [kind, bucket, basename(filePath, extname(filePath)).toLowerCase()];
+      workQueue.push({ kind, filePath, relPath, bucket, hash, existing });
+    }
+  }
 
-      if (existing) {
-        // File changed at the same path: update probe + hash while preserving custom edits.
-        const mergedTags = Array.from(new Set([...existing.tags, ...(sidecar?.tags ?? [])]));
-        const mergedMoodTags =
-          existing.mood_tags || sidecar?.mood_tags
-            ? Array.from(new Set([...(existing.mood_tags ?? []), ...(sidecar?.mood_tags ?? [])]))
-            : undefined;
-        const track: AudioLibraryTrack = {
-          ...existing,
-          kind,
-          bucket,
-          sha256: hash,
-          status: "active",
-          duration_sec: probe.duration_sec,
-          sample_rate_hz: probe.sample_rate_hz,
-          channels: probe.channels,
-          integrated_lufs: probe.integrated_lufs,
-          license: existing.license ?? sidecar?.license ?? defaultLicense,
-          ...(existing.source ?? sidecar?.source ? { source: existing.source ?? sidecar?.source } : {}),
-          ...(existing.author ?? sidecar?.author ? { author: existing.author ?? sidecar?.author } : {}),
-          ...(existing.source_url ?? sidecar?.source_url
-            ? { source_url: existing.source_url ?? sidecar?.source_url }
-            : {}),
-          tags: mergedTags,
-          ...(mergedMoodTags ? { mood_tags: mergedMoodTags } : {}),
-          ...(existing.notes ?? sidecar?.notes ? { notes: existing.notes ?? sidecar?.notes } : {}),
-          last_synced_at: nowIso,
-        };
-        nextTracks.push(track);
-        updated += 1;
-      } else {
-        const mergedTags = Array.from(new Set([...defaultTags, ...(sidecar?.tags ?? [])]));
-        const track: AudioLibraryTrack = {
-          id: defaultIdFromPath(kind, relPath),
-          relative_path: relPath,
-          kind,
-          bucket,
-          sha256: hash,
-          status: "active",
-          duration_sec: probe.duration_sec,
-          sample_rate_hz: probe.sample_rate_hz,
-          channels: probe.channels,
-          integrated_lufs: probe.integrated_lufs,
-          license: sidecar?.license ?? defaultLicense,
-          ...(sidecar?.source ? { source: sidecar.source } : {}),
-          ...(sidecar?.author ? { author: sidecar.author } : {}),
-          ...(sidecar?.source_url ? { source_url: sidecar.source_url } : {}),
-          tags: mergedTags,
-          ...(sidecar?.mood_tags ? { mood_tags: sidecar.mood_tags } : {}),
-          ...(sidecar?.notes ? { notes: sidecar.notes } : {}),
-          first_seen_at: nowIso,
-          last_synced_at: nowIso,
-        };
-        nextTracks.push(track);
-        added += 1;
-      }
+  const probedTracks = await mapWithConcurrency(workQueue, concurrency, async (item) => {
+    const { kind, filePath, relPath, bucket, hash, existing } = item;
+    const probe = await probeAudioFile(filePath);
+    const sidecar = readSidecar(filePath, audioRoot);
+    const defaultTags = [kind, bucket, basename(filePath, extname(filePath)).toLowerCase()];
+    const resolvedLicense = inferFallbackLicense(sidecar, defaultLicense);
+
+    if (existing) {
+      // File changed at the same path: update probe + hash while preserving custom edits.
+      const mergedTags = Array.from(new Set([...existing.tags, ...(sidecar?.tags ?? [])]));
+      const mergedMoodTags =
+        existing.mood_tags || sidecar?.mood_tags
+          ? Array.from(new Set([...(existing.mood_tags ?? []), ...(sidecar?.mood_tags ?? [])]))
+          : undefined;
+      const track: AudioLibraryTrack = {
+        ...existing,
+        kind,
+        bucket,
+        sha256: hash,
+        status: "active",
+        duration_sec: probe.duration_sec,
+        sample_rate_hz: probe.sample_rate_hz,
+        channels: probe.channels,
+        integrated_lufs: probe.integrated_lufs,
+        license: existing.license ?? resolvedLicense,
+        ...(existing.source ?? sidecar?.source ? { source: existing.source ?? sidecar?.source } : {}),
+        ...(existing.author ?? sidecar?.author ? { author: existing.author ?? sidecar?.author } : {}),
+        ...(existing.source_url ?? sidecar?.source_url
+          ? { source_url: existing.source_url ?? sidecar?.source_url }
+          : {}),
+        tags: mergedTags,
+        ...(mergedMoodTags ? { mood_tags: mergedMoodTags } : {}),
+        ...(existing.notes ?? sidecar?.notes ? { notes: existing.notes ?? sidecar?.notes } : {}),
+        ...(existing.sfx_type ?? sidecar?.sfx_type
+          ? { sfx_type: existing.sfx_type ?? sidecar?.sfx_type }
+          : {}),
+        ...(existing.original_filename ?? sidecar?.original_filename
+          ? { original_filename: existing.original_filename ?? sidecar?.original_filename }
+          : {}),
+        ...(existing.original_rel_path ?? sidecar?.original_rel_path
+          ? { original_rel_path: existing.original_rel_path ?? sidecar?.original_rel_path }
+          : {}),
+        last_synced_at: nowIso,
+      };
+      return { kind: "updated" as const, track };
+    }
+
+    const mergedTags = Array.from(new Set([...defaultTags, ...(sidecar?.tags ?? [])]));
+    const track: AudioLibraryTrack = {
+      id: defaultIdFromPath(kind, relPath),
+      relative_path: relPath,
+      kind,
+      bucket,
+      sha256: hash,
+      status: "active",
+      duration_sec: probe.duration_sec,
+      sample_rate_hz: probe.sample_rate_hz,
+      channels: probe.channels,
+      integrated_lufs: probe.integrated_lufs,
+      license: resolvedLicense,
+      ...(sidecar?.source ? { source: sidecar.source } : {}),
+      ...(sidecar?.author ? { author: sidecar.author } : {}),
+      ...(sidecar?.source_url ? { source_url: sidecar.source_url } : {}),
+      tags: mergedTags,
+      ...(sidecar?.mood_tags ? { mood_tags: sidecar.mood_tags } : {}),
+      ...(sidecar?.notes ? { notes: sidecar.notes } : {}),
+      ...(sidecar?.sfx_type ? { sfx_type: sidecar.sfx_type } : {}),
+      ...(sidecar?.original_filename ? { original_filename: sidecar.original_filename } : {}),
+      ...(sidecar?.original_rel_path ? { original_rel_path: sidecar.original_rel_path } : {}),
+      first_seen_at: nowIso,
+      last_synced_at: nowIso,
+    };
+    return { kind: "added" as const, track };
+  });
+
+  for (const res of probedTracks) {
+    nextTracks.push(res.track);
+    if (res.kind === "updated") {
+      updated += 1;
+    } else {
+      added += 1;
     }
   }
 

@@ -1,0 +1,42 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Cinematic Sound Design - Cartoon Impacts)",
+  "tags": [
+    "comedy",
+    "cartoon",
+    "impacts",
+    "pops",
+    "random",
+    "sequence",
+    "reverb",
+    "impact",
+    "ascend",
+    "boing",
+    "bongo",
+    "hit",
+    "jump",
+    "mallet",
+    "pop",
+    "drain",
+    "punch",
+    "splat",
+    "squeak",
+    "sweep",
+    "swoosh",
+    "toys",
+    "whoosh"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "Cartoon Pops Random Sequence Reverb.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Cinematic Sound Design - Cartoon Impacts/Cartoon Pops Random Sequence Reverb.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -2.2,
+    "output_max_volume_db": -2.2,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

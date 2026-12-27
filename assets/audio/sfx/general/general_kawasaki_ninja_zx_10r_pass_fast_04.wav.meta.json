@@ -1,0 +1,27 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (SoundBits - Motorcycles - Kawasaki)",
+  "tags": [
+    "general",
+    "motorcycles",
+    "kawasaki",
+    "vehby",
+    "ninja",
+    "pass",
+    "fast",
+    "motorcycle"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "VEHBy_Kawasaki Ninja ZX 10R Pass By Fast 04 mono_SNDBTS_MCK.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle5of5/SoundBits - Motorcycles - Kawasaki/VEHBy_Kawasaki Ninja ZX 10R Pass By Fast 04 mono_SNDBTS_MCK.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 1,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -3.0,
+    "output_max_volume_db": -3.3,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Just Sound Effects - Rocky Coast of Norway)",
+  "tags": [
+    "drama",
+    "rocky",
+    "coast",
+    "norway",
+    "watrwave",
+    "medium",
+    "waves",
+    "pebble",
+    "beach",
+    "ocean",
+    "distant",
+    "lapping",
+    "offshore",
+    "water",
+    "sea",
+    "ambience",
+    "natural",
+    "soundscape",
+    "immersive",
+    "coastal",
+    "nature",
+    "pebbles"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "WATRWave_Medium Waves at Pebble Beach_JSE_RCoN_Stereo.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle3of5/Just Sound Effects - Rocky Coast of Norway/WATRWave_Medium Waves at Pebble Beach_JSE_RCoN_Stereo.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -7.8,
+    "output_max_volume_db": -7.9,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

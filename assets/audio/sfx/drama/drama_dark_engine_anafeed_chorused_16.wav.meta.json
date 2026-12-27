@@ -1,0 +1,28 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "99Sounds Dark Engine",
+  "tags": [
+    "sfx",
+    "drama",
+    "dark_engine",
+    "feedback",
+    "tension",
+    "99sounds",
+    "anafeed",
+    "chorused",
+    "16"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "AnaFeed_chorused_16.wav",
+  "original_rel_path": "#99S008 Dark Engine/02_Feedback FX/01_Chorused/AnaFeed_chorused_16.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -3.0,
+    "output_max_volume_db": -3.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

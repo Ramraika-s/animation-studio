@@ -1,0 +1,36 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Bass Drops & Downers Vol. 3)",
+  "tags": [
+    "drama",
+    "bass",
+    "drops",
+    "downers",
+    "dsgnbass",
+    "jump",
+    "start",
+    "drop",
+    "down",
+    "low",
+    "frequency",
+    "frequencies",
+    "sub",
+    "woofer",
+    "analog",
+    "synth",
+    "trailer"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "DSGNBass_Jump Start Drop 3_344 Audio_Bass Drops and Downers Vol 3.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Bass Drops & Downers Vol. 3/DSGNBass_Jump Start Drop 3_344 Audio_Bass Drops and Downers Vol 3.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 50.81,
+    "peak_limited": false,
+    "source_max_volume_db": -2.8,
+    "output_max_volume_db": -2.8,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}
