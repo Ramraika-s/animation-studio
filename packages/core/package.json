@@ -30,6 +30,10 @@
       "types": "./dist/assets/index.d.ts",
       "default": "./dist/assets/index.js"
     },
+    "./library": {
+      "types": "./dist/library/index.d.ts",
+      "default": "./dist/library/index.js"
+    },
     "./hygiene": {
       "types": "./dist/hygiene/index.d.ts",
       "default": "./dist/hygiene/index.js"

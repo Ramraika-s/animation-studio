@@ -285,6 +285,7 @@ function createDoctorFixtureWorkspace(): string {
   writeFileSync(join(tmp, "packages", "cloud", "python", "kaggle_tts_worker.py"), "x = 1\n", "utf8");
   writeFileSync(join(tmp, "packages", "cloud", "python", "kaggle_forge_worker.py"), "x = 1\n", "utf8");
   writeFileSync(join(tmp, "packages", "cloud", "python", "kaggle_audio_forge_worker.py"), "x = 1\n", "utf8");
+  writeFileSync(join(tmp, "packages", "cloud", "python", "kaggle_voice_audition.py"), "x = 1\n", "utf8");
   return tmp;
 }
 

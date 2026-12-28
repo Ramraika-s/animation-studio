@@ -1,0 +1,18 @@
+{
+  "schema_version": "2.0.0",
+  "category": "history",
+  "max_items_per_shard": 25,
+  "total_assets": 0,
+  "approved_assets": 0,
+  "counts_by_type": {
+    "characters": 0,
+    "archetypes": 0,
+    "props": 0,
+    "vehicles": 0,
+    "locations": 0,
+    "fx": 0,
+    "voices": 0
+  },
+  "updated_at": "2026-12-28T14:58:18.847Z",
+  "shards": []
+}

@@ -9,6 +9,7 @@ import {
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { z } from "zod";
 import { findWorkspaceRoot } from "../config/loader.js";
+import { CatalogRouterSchema } from "../library/schema.js";
 
 export const SharedAssetEntrySchema = z.strictObject({
   path: z.string().min(1),
@@ -45,11 +46,22 @@ export const AudioLibrarySummarySchema = z.strictObject({
   sfx_tags: z.array(z.string().min(1)),
 });
 
+export const LibraryCategorySummarySchema = z.strictObject({
+  category: z.string().min(1),
+  router_path: z.string().min(1),
+  exists: z.boolean(),
+  total_assets: z.number().int().nonnegative(),
+  approved_assets: z.number().int().nonnegative(),
+  shard_count: z.number().int().nonnegative(),
+  counts_by_type: z.record(z.string().min(1), z.number().int().nonnegative()),
+});
+
 export const AssetsIndexSchema = z.strictObject({
   schema_version: z.literal("1.0.0"),
   updated_at: z.iso.datetime(),
   shared_assets: z.array(SharedAssetEntrySchema),
   audio_summary: AudioLibrarySummarySchema,
+  library_summary: z.array(LibraryCategorySummarySchema).default([]),
   approved_characters: z.array(IndexedCharacterEntrySchema),
   approved_locations: z.array(IndexedLocationEntrySchema),
 });
@@ -189,6 +201,52 @@ interface RawLocationBible {
   variants?: Record<string, RawSlot>;
 }
 
+function readLibrarySummaries(
+  workspaceRoot: string,
+): Array<z.infer<typeof LibraryCategorySummarySchema>> {
+  const libRoot = join(workspaceRoot, "assets", "library");
+  if (!existsSync(libRoot)) return [];
+  const entries = readdirSync(libRoot, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && !d.name.startsWith("."))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const summaries: Array<z.infer<typeof LibraryCategorySummarySchema>> = [];
+  for (const entry of entries) {
+    const routerAbs = join(libRoot, entry.name, "catalog_router.json");
+    const routerRel = toPosixRelative(workspaceRoot, routerAbs);
+    if (!existsSync(routerAbs)) {
+      summaries.push({
+        category: entry.name,
+        router_path: routerRel,
+        exists: false,
+        total_assets: 0,
+        approved_assets: 0,
+        shard_count: 0,
+        counts_by_type: {},
+      });
+      continue;
+    }
+    let router;
+    try {
+      router = CatalogRouterSchema.parse(JSON.parse(readFileSync(routerAbs, "utf8")));
+    } catch (error) {
+      throw new Error(
+        `Failed to parse ${routerAbs}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    summaries.push({
+      category: router.category,
+      router_path: routerRel,
+      exists: true,
+      total_assets: router.total_assets,
+      approved_assets: router.approved_assets,
+      shard_count: router.shards.length,
+      counts_by_type: { ...router.counts_by_type },
+    });
+  }
+  return summaries;
+}
+
 export interface SyncAssetsOptions {
   workspaceRoot?: string;
   outputPath?: string;
@@ -219,8 +277,11 @@ export function syncAssetsIndex(options: SyncAssetsOptions = {}): {
     };
   });
 
-  // 2. Summarize audio library
+  // 2. Summarize audio library (strictly read-only on assets/audio/)
   const audioSummary = readAudioSummary(workspaceRoot);
+
+  // 2b. Summarize sharded category asset libraries under assets/library/<category>/
+  const librarySummary = readLibrarySummaries(workspaceRoot);
 
   // 3. Scan shows/ for approved Character & Location Bibles (strictly excluding pending / needs_regen)
   const showsRoot = join(workspaceRoot, "shows");
@@ -306,6 +367,7 @@ export function syncAssetsIndex(options: SyncAssetsOptions = {}): {
     updated_at: (options.now ?? new Date()).toISOString(),
     shared_assets: sharedAssets,
     audio_summary: audioSummary,
+    library_summary: librarySummary,
     approved_characters: approvedCharacters,
     approved_locations: approvedLocations,
   });

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Split-GPU Dark Romance Character & Location Forge worker for Kaggle T4 x 2 / Colab.
+"""Split-GPU multi-genre (history / comedy / dark_romance) Character & Location Forge worker for Kaggle T4 x 2 / Colab.
 
 Uses ONLY commercial-safe Apache-2.0 / MIT models:
   - Master generator: black-forest-labs/FLUX.2-klein-4B (`Flux2KleinPipeline`, 4 steps, guidance_scale=1.0)
@@ -69,6 +69,8 @@ DEFAULT_SECRETS_FILENAME = "hf_token.txt"
 BANNED_TOKENS = (
     "flux2klein9b",
     "xttsv2",
+    "voxtral",
+    "higgstts3",
     "mmstts",
     "dia2",
     "vibevoice",
@@ -301,14 +303,54 @@ def shard_round_robin(items: list[dict[str, Any]], num_shards: int) -> list[list
     return [s for s in shards if s]
 
 
-def _write_mock_png(path: Path, width: int = 8, height: int = 8, rgba: tuple[int, int, int, int] = (70, 50, 100, 255)) -> None:
+def _write_mock_png(
+    path: Path,
+    width: int = 8,
+    height: int = 8,
+    rgba: tuple[int, int, int, int] = (70, 50, 100, 255),
+    transparent_centered: bool = False,
+) -> None:
     def chunk(tag: bytes, data: bytes) -> bytes:
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
 
-    raw_rows = b"".join(b"\x00" + bytes(rgba) * width for _ in range(height))
-    ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    if transparent_centered:
+        w = max(width, 64)
+        h = max(height, 64)
+        left = int(round(w * 0.30))
+        right = int(round(w * 0.70))
+        top = int(round(h * 0.25))
+        bottom = int(round(h * 0.75))
+        rows = []
+        for y in range(h):
+            row = bytearray([0])
+            in_y = top <= y < bottom
+            for x in range(w):
+                if in_y and left <= x < right:
+                    row.extend(rgba)
+                else:
+                    row.extend((0, 0, 0, 0))
+            rows.append(bytes(row))
+        raw_rows = b"".join(rows)
+        ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
+    else:
+        raw_rows = b"".join(b"\x00" + bytes(rgba) * width for _ in range(height))
+        ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
     png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw_rows)) + chunk(b"IEND", b"")
     path.write_bytes(png)
+
+
+def _save_scrubbed_png(img: Any, path: Path) -> None:
+    """Rebuild PNG from raw pixel buffer (`pnginfo=None`) so zero prompts/seeds/C2PA/EXIF leak."""
+    from PIL import Image  # type: ignore
+
+    mode = img.mode
+    if mode in ("P", "PA"):
+        has_alpha = mode == "PA" or "transparency" in getattr(img, "info", {})
+        img = img.convert("RGBA" if has_alpha else "RGB")
+    elif mode not in ("1", "L", "LA", "RGB", "RGBA", "I;16"):
+        img = img.convert("RGBA" if "A" in mode else "RGB")
+    clean = Image.frombytes(img.mode, img.size, img.tobytes())
+    clean.save(path, format="PNG", pnginfo=None)
 
 
 def is_valid_png_file(path: Path) -> bool:
@@ -469,6 +511,8 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
 
         slot_name = slot["slot_name"]
         slot_group = slot.get("slot_group")
+        framing_mode = slot.get("framing_mode")
+        is_cutout = remove_bg and slot.get("slot_kind") != "cg_plate"
         tier = str(slot.get("quality_tier") or "standard")
         slot_seed = int(slot.get("seed") or (master_seed + int(slot["slot_number"])))
         rel_path = f"slots/{slot_name}.png"
@@ -488,17 +532,24 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
                 "seed": slot_seed,
                 "model_used": edit_model,
                 "quality_tier": tier,
-                "background_removed": remove_bg,
+                "background_removed": is_cutout,
                 "resumed_from_disk": True,
                 "gpu_device": device,
             }
             if slot_group:
                 resumed_item["slot_group"] = slot_group
+            if framing_mode:
+                resumed_item["framing_mode"] = framing_mode
             generated.append(resumed_item)
             continue
 
         if mock_backend:
-            _write_mock_png(out_path, width=min(16, width), height=min(16, height))
+            _write_mock_png(
+                out_path,
+                width=64 if is_cutout else min(16, width),
+                height=64 if is_cutout else min(16, height),
+                transparent_centered=is_cutout,
+            )
         else:
             import torch  # type: ignore  # pragma: no cover
 
@@ -531,7 +582,7 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
 
                 out_img = rembg_remove(out_img, session=rembg_session)
             out_img = fit_image_aspect_preserving(out_img, width, height, centering=crop_centering)
-            out_img.save(out_path, format="PNG")
+            _save_scrubbed_png(out_img, out_path)
 
         item_record: dict[str, Any] = {
             "slot_number": int(slot["slot_number"]),
@@ -540,11 +591,13 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
             "seed": slot_seed,
             "model_used": edit_model,
             "quality_tier": tier,
-            "background_removed": remove_bg and slot.get("slot_kind") != "cg_plate",
+            "background_removed": is_cutout,
             "gpu_device": device,
         }
         if slot_group:
             item_record["slot_group"] = slot_group
+        if framing_mode:
+            item_record["framing_mode"] = framing_mode
         generated.append(item_record)
 
     return {"generated": generated, "remaining_slots": remaining_slots, "aborted_timeout": aborted}
@@ -596,7 +649,7 @@ def _generate_master_if_needed(
     ).images[0]
     centering = (0.5, 0.25) if job.get("entity_kind") == "character" else (0.5, 0.5)
     img = fit_image_aspect_preserving(img, target_w, target_h, centering=centering)
-    img.save(master_path, format="PNG")
+    _save_scrubbed_png(img, master_path)
     return str(master_path), True
 
 
@@ -716,6 +769,7 @@ def main(argv: list[str] | None = None) -> int:
             json.dumps(
                 {
                     "job_id": job.get("job_id"),
+                    "category": job.get("category", "dark_romance"),
                     "entity_kind": job.get("entity_kind"),
                     "entity_id": job.get("entity_id"),
                     "devices": detected_devices,
@@ -804,6 +858,7 @@ def main(argv: list[str] | None = None) -> int:
     manifest = {
         "schema_version": "1.0.0",
         "job_id": job["job_id"],
+        "category": job.get("category", "dark_romance"),
         "entity_kind": job["entity_kind"],
         "entity_id": job["entity_id"],
         "series_id": job["series_id"],

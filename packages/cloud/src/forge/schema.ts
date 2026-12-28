@@ -2,7 +2,9 @@ import { CharacterVoiceLockSchema } from "@animation-studio/audio";
 import {
   APPROVED_REMBG_MODELS,
   ApprovedRembgModelSchema,
+  CategoryIdSchema,
   DEFAULT_REMBG_MODEL,
+  FramingModeSchema,
   LicenseEntrySchema,
   isBannedModelName,
   type ApprovedRembgModel,
@@ -87,6 +89,7 @@ export const ForgeSlotSchema = z.strictObject({
   slot_number: z.number().int().positive(),
   status: SlotStatusSchema,
   slot_kind: CharacterSlotKindSchema.optional(),
+  framing_mode: FramingModeSchema.optional(),
   prompt_hint: z.string().min(1),
   prompt_adjustment: z.string().optional(),
   preserve_invariants: z.string().min(1).optional(),
@@ -104,8 +107,10 @@ export type ForgeSlot = z.infer<typeof ForgeSlotSchema>;
 export const CharacterBibleSchema = z.strictObject({
   schema_version: z.literal("1.0.0"),
   entity_kind: z.literal("character"),
+  category: CategoryIdSchema.default("dark_romance"),
   character_id: z.string().min(1),
   series_id: z.string().min(1),
+  world_tag: z.string().min(1).optional(),
   name: z.string().min(1),
   style_prompt: z
     .string()
@@ -133,8 +138,10 @@ export type CharacterBible = z.infer<typeof CharacterBibleSchema>;
 export const LocationBibleSchema = z.strictObject({
   schema_version: z.literal("1.0.0"),
   entity_kind: z.literal("location"),
+  category: CategoryIdSchema.default("dark_romance"),
   location_id: z.string().min(1),
   series_id: z.string().min(1),
+  world_tag: z.string().min(1).optional(),
   name: z.string().min(1),
   style_prompt: z
     .string()
@@ -164,6 +171,7 @@ export const ForgeTargetSlotSchema = z
     slot_name: z.string().min(1),
     slot_kind: CharacterSlotKindSchema.optional(),
     slot_group: z.enum(["expressions", "poses", "cg_plates", "variants"]).optional(),
+    framing_mode: FramingModeSchema.optional(),
     prompt_hint: z.string().min(1),
     prompt_adjustment: z.string().optional(),
     preserve_invariants: z
@@ -212,6 +220,7 @@ export const ForgeJobSchema = z
   .strictObject({
     schema_version: z.literal("1.0.0"),
     job_id: z.string().min(1),
+    category: CategoryIdSchema.default("dark_romance"),
     entity_kind: z.enum(["character", "location"]),
     entity_id: z.string().min(1),
     series_id: z.string().min(1),
@@ -274,6 +283,7 @@ export const ForgeOutputItemSchema = z.strictObject({
   slot_number: z.number().int().positive(),
   slot_name: z.string().min(1),
   slot_group: z.enum(["expressions", "poses", "cg_plates", "variants"]).optional(),
+  framing_mode: FramingModeSchema.optional(),
   image_relative_path: z.string().min(1),
   seed: z.number().int().nonnegative(),
   model_used: z.string().min(1).refine((m) => !isBannedModelName(m), "Banned model in forge output"),
@@ -287,6 +297,7 @@ export type ForgeOutputItem = z.infer<typeof ForgeOutputItemSchema>;
 export const ForgeOutputManifestSchema = z.strictObject({
   schema_version: z.literal("1.0.0"),
   job_id: z.string().min(1),
+  category: CategoryIdSchema.default("dark_romance"),
   entity_kind: z.enum(["character", "location"]),
   entity_id: z.string().min(1),
   series_id: z.string().min(1),

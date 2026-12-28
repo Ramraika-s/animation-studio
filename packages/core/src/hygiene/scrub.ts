@@ -324,6 +324,11 @@ export async function scrubVideoFile(
 }
 
 /**
+ * Alias matching the v2 studio hygiene API (`scrubImageFile`).
+ */
+export const scrubImageFile = scrubPngFile;
+
+/**
  * Extension-based dispatcher for universal Clean-Export scrubbing.
  */
 export async function scrubMediaFile(

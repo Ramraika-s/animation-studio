@@ -575,9 +575,13 @@ print(json.dumps({"size": list(fitted.size), "box_w": w, "box_h": h}))`,
       const initJob = createInitialForgeJob(charBiblePath, { outputPath: initJobPath });
       assert.equal(initJob.target_slots.length, 10);
 
-      // Pre-populate a valid PNG on disk for slot `neutral` to verify auto-resume skips it!
+      // Pre-populate a valid centered transparent cutout PNG on disk for slot `neutral` to verify auto-resume skips it!
       const cachedNeutral = join(outDir, "slots", "neutral.png");
-      await writeSolidPng(cachedNeutral, "0x8B1E2D", "64x64");
+      mkdirSync(dirname(cachedNeutral), { recursive: true });
+      await execFileAsync("python3", [
+        "-c",
+        `from PIL import Image, ImageDraw; im=Image.new('RGBA',(64,64),(0,0,0,0)); ImageDraw.Draw(im).rectangle([20,16,44,48],fill=(139,30,45,255)); im.save(${JSON.stringify(cachedNeutral)},'PNG',pnginfo=None)`,
+      ]);
       const sentinelBytes = readFileSync(cachedNeutral);
 
       await execFileAsync("python3", [
@@ -606,7 +610,11 @@ print(json.dumps({"size": list(fitted.size), "box_w": w, "box_h": h}))`,
       const regenJobPath = join(dir, "regen_pose.json");
       const regenOut = join(dir, "regen_out");
       const cachedPose = join(regenOut, "slots", "bust_closeup_profile.png");
-      await writeSolidPng(cachedPose, "0x8B1E2D", "64x64");
+      mkdirSync(dirname(cachedPose), { recursive: true });
+      await execFileAsync("python3", [
+        "-c",
+        `from PIL import Image, ImageDraw; im=Image.new('RGBA',(64,64),(0,0,0,0)); ImageDraw.Draw(im).rectangle([20,16,44,48],fill=(139,30,45,255)); im.save(${JSON.stringify(cachedPose)},'PNG',pnginfo=None)`,
+      ]);
       const preRegenBytes = readFileSync(cachedPose);
 
       createSurgicalRegenJob(

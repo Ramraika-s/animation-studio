@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-28T14:18:32.973Z",
+  "updated_at": "2026-12-28T14:58:36.889Z",
   "shared_assets": [
     {
       "path": "assets/shared/branding/buried-timeline.png",
@@ -3349,6 +3349,59 @@
       "zoom"
     ]
   },
+  "library_summary": [
+    {
+      "category": "comedy",
+      "router_path": "assets/library/comedy/catalog_router.json",
+      "exists": true,
+      "total_assets": 0,
+      "approved_assets": 0,
+      "shard_count": 0,
+      "counts_by_type": {
+        "characters": 0,
+        "archetypes": 0,
+        "props": 0,
+        "vehicles": 0,
+        "locations": 0,
+        "fx": 0,
+        "voices": 0
+      }
+    },
+    {
+      "category": "dark_romance",
+      "router_path": "assets/library/dark_romance/catalog_router.json",
+      "exists": true,
+      "total_assets": 0,
+      "approved_assets": 0,
+      "shard_count": 0,
+      "counts_by_type": {
+        "characters": 0,
+        "archetypes": 0,
+        "props": 0,
+        "vehicles": 0,
+        "locations": 0,
+        "fx": 0,
+        "voices": 0
+      }
+    },
+    {
+      "category": "history",
+      "router_path": "assets/library/history/catalog_router.json",
+      "exists": true,
+      "total_assets": 0,
+      "approved_assets": 0,
+      "shard_count": 0,
+      "counts_by_type": {
+        "characters": 0,
+        "archetypes": 0,
+        "props": 0,
+        "vehicles": 0,
+        "locations": 0,
+        "fx": 0,
+        "voices": 0
+      }
+    }
+  ],
   "approved_characters": [],
   "approved_locations": []
 }

@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { CharacterVoiceLock } from "@animation-studio/audio";
+import type { CategoryId, FramingMode } from "@animation-studio/core";
 import {
   APPROVED_FORGE_EDIT_BASE_PIPELINE_REPO_ID,
   APPROVED_FORGE_EDIT_GGUF_FILENAME,
@@ -50,6 +51,25 @@ export const DEFAULT_CHARACTER_PRESERVE_INVARIANTS =
 export const DEFAULT_LOCATION_PRESERVE_INVARIANTS =
   "preserve exact architectural layout, furniture placement, camera framing, perspective lines, props, textures, and 2.5D painted webtoon art style";
 
+export function defaultPreserveInvariantsForGenre(
+  entityKind: "character" | "location",
+  category: CategoryId = "dark_romance",
+): string {
+  if (category === "history") {
+    return entityKind === "character"
+      ? "preserve exact Doodle-Chibi proportions, warm parchment-ivory face (#F6EFE2), dark sepia-ink outline (#1C1815), historical uniform/hat silhouette, posture, and inner cel-shading"
+      : "preserve exact 2D hand-inked architectural layout, muted historical palette, camera framing, perspective lines, props, and parchment linework";
+  }
+  if (category === "comedy") {
+    return entityKind === "character"
+      ? "preserve exact bold flat-cartoon proportions, off-white flat body fill (#FBF9F6), thick charcoal outlines (#1E1B1B), hoodie/hair silhouette, glasses/accessories, and zero cross-hatching"
+      : "preserve exact soft flat-cartoon room layout, lower-contrast pastel/warm walls, props, furniture placement, and camera framing";
+  }
+  return entityKind === "character"
+    ? DEFAULT_CHARACTER_PRESERVE_INVARIANTS
+    : DEFAULT_LOCATION_PRESERVE_INVARIANTS;
+}
+
 export function defaultQualityTierForSlot(
   entityKind: "character" | "location",
   slotName: string,
@@ -67,16 +87,21 @@ export function defaultQualityTierForSlot(
 export function createCharacterBible(options: {
   characterId: string;
   seriesId: string;
+  category?: CategoryId;
+  worldTag?: string;
   name: string;
   stylePrompt: string;
   masterSeed: number;
   voiceLock?: CharacterVoiceLock;
   mouthAnchor?: MouthAnchor;
+  framingMode?: FramingMode;
   customExpressions?: string[];
   poses?: Record<string, string>;
   cgPlates?: Record<string, string>;
   outputPath?: string;
 }): CharacterBible {
+  const category: CategoryId = options.category ?? "dark_romance";
+  const charInvariants = defaultPreserveInvariantsForGenre("character", category);
   const slotNames = options.customExpressions ?? [...DEFAULT_CHARACTER_EXPRESSION_SLOTS];
   const expressions: Record<string, ForgeSlot> = {};
   let nextSlotNumber = 1;
@@ -85,8 +110,9 @@ export function createCharacterBible(options: {
       slot_number: nextSlotNumber++,
       status: "pending",
       slot_kind: "expression",
+      ...(options.framingMode ? { framing_mode: options.framingMode } : {}),
       prompt_hint: DEFAULT_EXPRESSION_HINTS[slotName] ?? `${slotName} expression`,
-      preserve_invariants: DEFAULT_CHARACTER_PRESERVE_INVARIANTS,
+      preserve_invariants: charInvariants,
       quality_tier: defaultQualityTierForSlot("character", slotName),
       image_path: null,
       seed: null,
@@ -104,8 +130,9 @@ export function createCharacterBible(options: {
         slot_kind: poseName.toLowerCase().includes("bust") || poseName.toLowerCase().includes("closeup")
           ? "bust_closeup"
           : "pose",
+        ...(options.framingMode ? { framing_mode: options.framingMode } : {}),
         prompt_hint: hint,
-        preserve_invariants: DEFAULT_CHARACTER_PRESERVE_INVARIANTS,
+        preserve_invariants: charInvariants,
         quality_tier: "high",
         image_path: null,
         seed: null,
@@ -122,8 +149,9 @@ export function createCharacterBible(options: {
         slot_number: nextSlotNumber++,
         status: "pending",
         slot_kind: "cg_plate",
+        framing_mode: "full_bleed_cg",
         prompt_hint: hint,
-        preserve_invariants: DEFAULT_CHARACTER_PRESERVE_INVARIANTS,
+        preserve_invariants: charInvariants,
         quality_tier: "high",
         image_path: null,
         seed: null,
@@ -135,8 +163,10 @@ export function createCharacterBible(options: {
   const bible = CharacterBibleSchema.parse({
     schema_version: "1.0.0",
     entity_kind: "character",
+    category,
     character_id: options.characterId,
     series_id: options.seriesId,
+    ...(options.worldTag ? { world_tag: options.worldTag } : {}),
     name: options.name,
     style_prompt: options.stylePrompt,
     master_seed: options.masterSeed,
@@ -159,6 +189,8 @@ export function createCharacterBible(options: {
 export function createLocationBible(options: {
   locationId: string;
   seriesId: string;
+  category?: CategoryId;
+  worldTag?: string;
   name: string;
   stylePrompt: string;
   masterSeed: number;
@@ -166,14 +198,17 @@ export function createLocationBible(options: {
   parallaxLayers?: string[];
   outputPath?: string;
 }): LocationBible {
+  const category: CategoryId = options.category ?? "dark_romance";
+  const locInvariants = defaultPreserveInvariantsForGenre("location", category);
   const variantNames = options.variants ?? [...DEFAULT_LOCATION_VARIANT_SLOTS];
   const variants: Record<string, ForgeSlot> = {};
   variantNames.forEach((variantName, idx) => {
     variants[variantName] = {
       slot_number: idx + 1,
       status: "pending",
+      framing_mode: "full_bleed_cg",
       prompt_hint: DEFAULT_VARIANT_HINTS[variantName] ?? `${variantName} lighting and atmosphere`,
-      preserve_invariants: DEFAULT_LOCATION_PRESERVE_INVARIANTS,
+      preserve_invariants: locInvariants,
       quality_tier: defaultQualityTierForSlot("location", variantName),
       image_path: null,
       seed: null,
@@ -184,8 +219,10 @@ export function createLocationBible(options: {
   const bible = LocationBibleSchema.parse({
     schema_version: "1.0.0",
     entity_kind: "location",
+    category,
     location_id: options.locationId,
     series_id: options.seriesId,
+    ...(options.worldTag ? { world_tag: options.worldTag } : {}),
     name: options.name,
     style_prompt: options.stylePrompt,
     master_seed: options.masterSeed,
@@ -329,10 +366,7 @@ export function createInitialForgeJob(
 ): ForgeJob {
   const bible = loadForgeBible(biblePath);
   const entityId = bible.entity_kind === "character" ? bible.character_id : bible.location_id;
-  const defaultInvariants =
-    bible.entity_kind === "character"
-      ? DEFAULT_CHARACTER_PRESERVE_INVARIANTS
-      : DEFAULT_LOCATION_PRESERVE_INVARIANTS;
+  const defaultInvariants = defaultPreserveInvariantsForGenre(bible.entity_kind, bible.category);
 
   const targetSlots = collectAllBibleSlots(bible)
     .filter(({ slot }) => slot.status !== "approved")
@@ -349,6 +383,7 @@ export function createInitialForgeJob(
         slot_name: slotName,
         ...(slot.slot_kind ? { slot_kind: slot.slot_kind } : {}),
         slot_group: group,
+        ...(slot.framing_mode ? { framing_mode: slot.framing_mode } : {}),
         prompt_hint: slot.prompt_hint,
         ...(promptAdjustment ? { prompt_adjustment: promptAdjustment } : {}),
         preserve_invariants: preserveInvariants,
@@ -365,6 +400,7 @@ export function createInitialForgeJob(
   const job = ForgeJobSchema.parse({
     schema_version: "1.0.0",
     job_id: options?.jobId ?? `forge_${entityId}_init`,
+    category: bible.category,
     entity_kind: bible.entity_kind,
     entity_id: entityId,
     series_id: bible.series_id,
@@ -419,10 +455,7 @@ export function createSurgicalRegenJob(
 
   const bible = loadForgeBible(biblePath);
   const entityId = bible.entity_kind === "character" ? bible.character_id : bible.location_id;
-  const defaultInvariants =
-    bible.entity_kind === "character"
-      ? DEFAULT_CHARACTER_PRESERVE_INVARIANTS
-      : DEFAULT_LOCATION_PRESERVE_INVARIANTS;
+  const defaultInvariants = defaultPreserveInvariantsForGenre(bible.entity_kind, bible.category);
 
   const targetSlots = entries.map(([selector, rawOverride]) => {
     const { group, name: slotName, slot } = resolveBibleSlot(bible, selector);
@@ -457,6 +490,7 @@ export function createSurgicalRegenJob(
       slot_name: slotName,
       ...(slot.slot_kind ? { slot_kind: slot.slot_kind } : {}),
       slot_group: group,
+      ...(slot.framing_mode ? { framing_mode: slot.framing_mode } : {}),
       prompt_hint: slot.prompt_hint,
       prompt_adjustment: adjustment,
       preserve_invariants: preserveInvariants,
@@ -475,6 +509,7 @@ export function createSurgicalRegenJob(
   const job = ForgeJobSchema.parse({
     schema_version: "1.0.0",
     job_id: options?.jobId ?? `forge_${entityId}_regen_${Date.now()}`,
+    category: bible.category,
     entity_kind: bible.entity_kind,
     entity_id: entityId,
     series_id: bible.series_id,
