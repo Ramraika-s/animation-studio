@@ -4,11 +4,11 @@
 Supported engines:
   - orpheus_3b (Apache-2.0): local compiled llama.cpp `llama-server` (Q8_0 GGUF)
     + `snac` 24 kHz neural audio decoder (auto-falls back from -ngl 99 to -ngl 0).
+  - indic_parler_tts (Apache-2.0): AI4Bharat `ai4bharat/indic-parler-tts` Hindi/Hinglish synthesis.
   - indic_speak (Indic-Open-Model-1.0): Bodhan AI / AI4Bharat `bodhan-ai/indic-speak`
     24 kHz Hindi/Hinglish synthesis (strips unsupported emotion tags cleanly).
-  - chatterbox_multilingual (MIT): ResembleAI `chatterbox` multilingual synthesis.
 
-Heavy ML packages (torch, transformers, snac, soundfile, chatterbox) are imported
+Heavy ML packages (torch, transformers, snac, soundfile, parler_tts) are imported
 lazily so `--check` and `--mock-backend` run cleanly in a minimal environment.
 """
 
@@ -74,15 +74,15 @@ ENGINE_REQUIREMENTS: dict[str, dict[str, object]] = {
             "with a read-only HF_TOKEN that has accepted bodhan-ai/indic-speak terms."
         ),
     },
-    "chatterbox_multilingual": {
-        "module": "chatterbox",
-        "license": "MIT",
-        "repo_id": "ResembleAI/chatterbox",
-        "repo_url": "https://huggingface.co/ResembleAI/chatterbox",
+    "indic_parler_tts": {
+        "module": "parler_tts",
+        "license": "Apache-2.0",
+        "repo_id": "ai4bharat/indic-parler-tts",
+        "repo_url": "https://huggingface.co/ai4bharat/indic-parler-tts",
         "gated": False,
         "install": (
             "Bootstrap lazily via `uv venv --python 3.12 .venv && "
-            "uv pip install --python .venv/bin/python chatterbox-tts soundfile torch torchaudio`."
+            "uv pip install --python .venv/bin/python parler-tts transformers soundfile torch`."
         ),
     },
 }
@@ -456,26 +456,30 @@ def synthesize_indic_speak_local(args: argparse.Namespace, repo_id: str, hf_toke
     }
 
 
-def synthesize_chatterbox_local(args: argparse.Namespace) -> dict[str, Any]:
+def synthesize_indic_parler_local(args: argparse.Namespace, repo_id: str) -> dict[str, Any]:
     import soundfile as sf  # type: ignore
     import torch  # type: ignore
-    from chatterbox.mtl_tts import ChatterboxMultilingualTTS  # type: ignore
+    from parler_tts import ParlerTTSForConditionalGeneration  # type: ignore
+    from transformers import AutoTokenizer  # type: ignore
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = ChatterboxMultilingualTTS.from_pretrained(device=device)
-    lang_id = "hi" if args.language in ("hi", "hinglish") else "en"
-    wav = model.generate(args.text, language_id=lang_id)
-    sr = int(getattr(model, "sr", SAMPLE_RATE_24K))
-    if hasattr(wav, "detach"):
-        arr = wav.detach().float().cpu().numpy().squeeze()
-    else:
-        arr = wav
+    model = ParlerTTSForConditionalGeneration.from_pretrained(repo_id).to(device)
+    tok = AutoTokenizer.from_pretrained(repo_id)
+    desc_tok = AutoTokenizer.from_pretrained(model.config.text_encoder._name_or_path)
+    clean_text = strip_emotion_tags(args.text)
+    description = f"{args.voice_id} speaks clearly in a natural expressive voice with clean studio audio."
+    desc_ids = desc_tok(description, return_tensors="pt").input_ids.to(device)
+    prompt_ids = tok(clean_text, return_tensors="pt").input_ids.to(device)
+    generation = model.generate(input_ids=desc_ids, prompt_input_ids=prompt_ids)
+    arr = generation.cpu().numpy().squeeze()
+    sr = int(getattr(model.config, "sampling_rate", 44100))
     out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     sf.write(str(out_path), arr, sr)
     return {
-        "engine": "chatterbox_multilingual",
-        "language_id": lang_id,
+        "engine": "indic_parler_tts",
+        "voice_id": args.voice_id,
+        "normalized_text": clean_text,
         "sample_rate": sr,
         "output": str(out_path),
     }
@@ -483,7 +487,7 @@ def synthesize_chatterbox_local(args: argparse.Namespace) -> dict[str, Any]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Local commercial-safe TTS worker (Orpheus 3B Q8_0 via llama.cpp, Indic-Speak, Chatterbox Multilingual)."
+        description="Local commercial-safe TTS worker (Orpheus 3B Q8_0 via llama.cpp, Indic Parler-TTS, Indic-Speak)."
     )
     parser.add_argument(
         "--engine",
@@ -587,8 +591,8 @@ def main(argv: list[str] | None = None) -> int:
         result = synthesize_orpheus_local(args)
     elif args.engine == "indic_speak":
         result = synthesize_indic_speak_local(args, repo_id=repo_id, hf_token=hf_token)
-    elif args.engine == "chatterbox_multilingual":
-        result = synthesize_chatterbox_local(args)
+    elif args.engine == "indic_parler_tts":
+        result = synthesize_indic_parler_local(args, repo_id=repo_id)
     else:
         raise ValueError(f"Unsupported local engine: {args.engine}")
 

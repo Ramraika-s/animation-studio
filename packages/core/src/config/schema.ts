@@ -7,9 +7,11 @@ export const ComputeModeSchema = z.enum(["local", "kaggle", "colab_fallback"]);
 export type ComputeMode = z.infer<typeof ComputeModeSchema>;
 
 export const ApprovedVoiceEngineSchema = z.enum([
-  "maya2_native",
+  "voxcpm2",
+  "qwen3_tts",
+  "dia_1_6b",
   "orpheus_3b",
-  "chatterbox_multilingual",
+  "indic_parler_tts",
   "indic_speak",
 ]);
 export type ApprovedVoiceEngine = z.infer<typeof ApprovedVoiceEngineSchema>;
@@ -21,7 +23,7 @@ export const QuotaExceededChoiceSchema = z.enum(["colab_fallback", "local"]);
 export type QuotaExceededChoice = z.infer<typeof QuotaExceededChoiceSchema>;
 
 const DISALLOWED_MODEL_PATTERN =
-  /kokoro|xtts|mms.?tts|dia2|vibevoice|fish.*s2.?pro|voxtral|higgs.?tts.?3|klein.?9b|edge.?tts|bria.?rmbg|briaai\/?rmbg|rmbg.?1\.?4|rmbg.?2\.?0/i;
+  /kokoro|xtts|mms.?tts|dia2|vibevoice|fish.*s2.?pro|voxtral|higgs.?tts.?3|chatterbox|klein.?9b|edge.?tts|bria.?rmbg|briaai\/?rmbg|rmbg.?1\.?4|rmbg.?2\.?0/i;
 const RESERVED_CATEGORY_IDS = new Set(["__proto__", "constructor", "prototype"]);
 
 export const APPROVED_REMBG_MODELS = [
@@ -539,9 +541,11 @@ export type AceStepRegistryEntry = z.infer<typeof AceStepRegistryEntrySchema>;
 export const ModelRegistrySchema = z
   .strictObject({
     voice: z.strictObject({
-      maya2_native: VoiceModelRegistryEntrySchema,
+      voxcpm2: VoiceModelRegistryEntrySchema,
+      qwen3_tts: VoiceModelRegistryEntrySchema,
+      dia_1_6b: VoiceModelRegistryEntrySchema,
       orpheus_3b: VoiceModelRegistryEntrySchema,
-      chatterbox_multilingual: VoiceModelRegistryEntrySchema,
+      indic_parler_tts: VoiceModelRegistryEntrySchema,
       indic_speak: VoiceModelRegistryEntrySchema,
     }),
     alignment: z.strictObject({

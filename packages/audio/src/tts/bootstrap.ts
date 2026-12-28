@@ -30,14 +30,14 @@ export const INDIC_SPEAK_PYTHON_PACKAGES = [
   "huggingface_hub",
 ] as const;
 
-export const CHATTERBOX_PYTHON_PACKAGES = [
-  "chatterbox-tts",
+export const INDIC_PARLER_TTS_PYTHON_PACKAGES = [
+  "parler-tts",
+  "transformers",
   "soundfile",
   "torch",
-  "torchaudio",
 ] as const;
 
-export type LocalBootstrapEngine = Exclude<ApprovedVoiceEngine, "maya2_native">;
+export type LocalBootstrapEngine = "orpheus_3b" | "indic_parler_tts" | "indic_speak";
 
 export type BootstrapExecFn = (
   file: string,
@@ -66,10 +66,10 @@ export function getPackagesForLocalEngine(engine: LocalBootstrapEngine): readonl
   switch (engine) {
     case "orpheus_3b":
       return ORPHEUS_PYTHON_PACKAGES;
+    case "indic_parler_tts":
+      return INDIC_PARLER_TTS_PYTHON_PACKAGES;
     case "indic_speak":
       return INDIC_SPEAK_PYTHON_PACKAGES;
-    case "chatterbox_multilingual":
-      return CHATTERBOX_PYTHON_PACKAGES;
   }
 }
 

@@ -153,7 +153,7 @@ export function generateColabTtsNotebook(
     ),
     makeCodeCell(
       `# 2. Install commercial-safe runtime dependencies\n` +
-        `!pip install -q torch torchaudio transformers accelerate soundfile snac faster-whisper maya3 chatterbox-tts huggingface_hub`,
+        `!pip install -q torch torchaudio transformers accelerate soundfile snac faster-whisper parler-tts huggingface_hub`,
     ),
     makeHfTokenSetupCell(),
     makeCodeCell(

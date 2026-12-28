@@ -8,6 +8,7 @@ import {
 } from "@remotion/captions";
 import { z } from "zod";
 import { ensureLeadingSpaces } from "./aligner.js";
+import { sanitizeSubtitleTokenText } from "./profanity.js";
 
 export const CaptionPageSchema = z.strictObject({
   text: z.string(),
@@ -36,13 +37,28 @@ export type CaptionPagesDocument = z.infer<typeof CaptionPagesDocumentSchema>;
 
 export function groupCaptionsIntoSrtLines(
   captions: ReadonlyArray<Caption>,
-  options?: { maxCharsPerLine?: number; breakOnSilenceAfterMs?: number },
+  options?: { maxCharsPerLine?: number; breakOnSilenceAfterMs?: number; maskProfanity?: boolean },
 ): Caption[][] {
   const maxChars = options?.maxCharsPerLine ?? 42;
   const silenceGapMs = options?.breakOnSilenceAfterMs ?? 700;
+  const shouldSanitize = options?.maskProfanity !== false;
+
+  // Strip leaked TTS/beat tags + apply display-only hard-profanity masking (preserving blood/kill/war).
+  const sanitizedInput = captions
+    .map((c) => {
+      if (!shouldSanitize) return { ...c };
+      const cleaned = sanitizeSubtitleTokenText(c.text);
+      if (!cleaned.trim()) return null;
+      return { ...c, text: cleaned };
+    })
+    .filter((c): c is Caption => c !== null);
+
+  if (sanitizedInput.length === 0) {
+    return [];
+  }
 
   // Normalize leading spaces and enforce monotonic non-overlapping cue timestamps.
-  const normalized = ensureLeadingSpaces(captions).map((c) => ({ ...c }));
+  const normalized = ensureLeadingSpaces(sanitizedInput).map((c) => ({ ...c }));
   for (let i = 1; i < normalized.length; i += 1) {
     const prev = normalized[i - 1]!;
     const curr = normalized[i]!;
@@ -91,16 +107,111 @@ export function groupCaptionsIntoSrtLines(
 
 export function generateSrt(
   captions: ReadonlyArray<Caption> | ReadonlyArray<ReadonlyArray<Caption>>,
-  options?: { maxCharsPerLine?: number; breakOnSilenceAfterMs?: number },
+  options?: { maxCharsPerLine?: number; breakOnSilenceAfterMs?: number; maskProfanity?: boolean },
 ): string {
   if (captions.length === 0) {
     return "";
   }
+  const shouldSanitize = options?.maskProfanity !== false;
   const lines: Caption[][] = Array.isArray(captions[0])
-    ? (captions as ReadonlyArray<ReadonlyArray<Caption>>).map((line) => [...line])
+    ? (captions as ReadonlyArray<ReadonlyArray<Caption>>)
+        .map((line) =>
+          line
+            .map((c) => {
+              if (!shouldSanitize) return { ...c };
+              const cleaned = sanitizeSubtitleTokenText(c.text);
+              return cleaned.trim() ? { ...c, text: cleaned } : null;
+            })
+            .filter((c): c is Caption => c !== null),
+        )
+        .filter((line) => line.length > 0)
     : groupCaptionsIntoSrtLines(captions as ReadonlyArray<Caption>, options);
 
+  if (lines.length === 0) {
+    return "";
+  }
   return serializeSrt({ lines });
+}
+
+export interface RebasedShortSrtOptions {
+  maxCharsPerLine?: number;
+  breakOnSilenceAfterMs?: number;
+  maskProfanity?: boolean;
+}
+
+/**
+ * Slices caption tokens to `[startMs, endMs]`, rebases timestamps cleanly to `00:00:00,000`,
+ * strips leaked TTS/beat tags, applies display-only hard-profanity masking, and serializes `.srt`.
+ */
+export function generateRebasedShortSrt(
+  captions: ReadonlyArray<Caption>,
+  startMs: number,
+  endMs: number,
+  options?: RebasedShortSrtOptions,
+): string {
+  const winStart = Math.max(0, startMs);
+  const winEnd = Math.max(winStart, endMs);
+  const rebased: Caption[] = [];
+  for (const cap of captions) {
+    if (cap.endMs <= winStart || cap.startMs >= winEnd) {
+      continue;
+    }
+    const clampedStart = Math.max(winStart, cap.startMs) - winStart;
+    const clampedEnd = Math.min(winEnd, cap.endMs) - winStart;
+    if (clampedEnd <= clampedStart) continue;
+    rebased.push({
+      ...cap,
+      startMs: clampedStart,
+      endMs: clampedEnd,
+      timestampMs: cap.timestampMs !== null ? Math.max(0, cap.timestampMs - winStart) : null,
+    });
+  }
+  return generateSrt(rebased, options);
+}
+
+export interface ShortSrtWindowSpec {
+  short_id: string;
+  start_ms: number;
+  end_ms: number;
+}
+
+export interface ExportEpisodeAndShortSrtsOptions {
+  captions: ReadonlyArray<Caption>;
+  episodeId: string;
+  languageTag: string;
+  outputDir: string;
+  shorts: ReadonlyArray<ShortSrtWindowSpec>;
+  maxCharsPerLine?: number;
+  breakOnSilenceAfterMs?: number;
+}
+
+export function exportEpisodeAndShortSrts(options: ExportEpisodeAndShortSrtsOptions): {
+  masterSrtPath: string;
+  shortSrtPaths: string[];
+} {
+  mkdirSync(options.outputDir, { recursive: true });
+  const masterPath = `${options.outputDir}/${options.episodeId}.${options.languageTag}.srt`;
+  const masterSrt = generateSrt(options.captions, {
+    ...(options.maxCharsPerLine !== undefined ? { maxCharsPerLine: options.maxCharsPerLine } : {}),
+    ...(options.breakOnSilenceAfterMs !== undefined
+      ? { breakOnSilenceAfterMs: options.breakOnSilenceAfterMs }
+      : {}),
+  });
+  writeFileSync(masterPath, masterSrt, "utf8");
+
+  const shortSrtPaths: string[] = [];
+  for (const s of options.shorts) {
+    const shortPath = `${options.outputDir}/${s.short_id}.${options.languageTag}.srt`;
+    const shortSrt = generateRebasedShortSrt(options.captions, s.start_ms, s.end_ms, {
+      ...(options.maxCharsPerLine !== undefined ? { maxCharsPerLine: options.maxCharsPerLine } : {}),
+      ...(options.breakOnSilenceAfterMs !== undefined
+        ? { breakOnSilenceAfterMs: options.breakOnSilenceAfterMs }
+        : {}),
+    });
+    writeFileSync(shortPath, shortSrt, "utf8");
+    shortSrtPaths.push(shortPath);
+  }
+  return { masterSrtPath: masterPath, shortSrtPaths };
 }
 
 export interface MultiTrackSrtInput {

@@ -5,13 +5,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { promisify } from "node:util";
+import { verifyExports } from "@animation-studio/core";
 import {
+  buildAcousticPerspectiveFilter,
   buildMixFiltergraph,
+  computeJLCutOffsets,
   measureLoudness,
   mixAndMasterEpisode,
   parseLoudnormJson,
   probeAudioFile,
+  resolveEntityAssociatedSfxCues,
   resolveMixPlanInputs,
+  resolvePauseMsForBeat,
   sequenceDialogueCues,
 } from "../src/index.js";
 
@@ -302,6 +307,80 @@ describe("broadcast audio director, ducking, and -14 LUFS mastering", () => {
       );
       const measured = await measureLoudness(trickyOutput);
       assert.ok(measured.input_i >= -15.0 && measured.input_i <= -13.0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("applies 4 acoustic perspectives, beat-tag dead-air trimming (protecting Dark Romance), [BGM CUT], associated_sfx, J/L-cuts & clean 48 kHz WAV export", async () => {
+    assert.equal(buildAcousticPerspectiveFilter("clean_close"), "anull");
+    assert.match(buildAcousticPerspectiveFilter("internal_thought"), /aecho=/);
+    assert.match(buildAcousticPerspectiveFilter("radio_phone"), /highpass=f=300,lowpass=f=3400/);
+    assert.match(buildAcousticPerspectiveFilter("hall_outdoor"), /aecho=/);
+
+    assert.equal(resolvePauseMsForBeat({ beatTag: "fast_list", category: "comedy", requestedPauseMs: 500 }), 120);
+    assert.equal(resolvePauseMsForBeat({ beatTag: "conversational", category: "history", requestedPauseMs: 600 }), 240);
+    assert.equal(resolvePauseMsForBeat({ beatTag: "deadpan_beat", category: "comedy", requestedPauseMs: 100 }), 350);
+    assert.equal(resolvePauseMsForBeat({ beatTag: "mid_roll_breather", category: "history", requestedPauseMs: 200 }), 1000);
+    // HARD RULE: Never speed-trim Dark Romance slow-burn pauses
+    assert.equal(resolvePauseMsForBeat({ beatTag: "fast_list", category: "dark_romance", requestedPauseMs: 850 }), 850);
+
+    const jl = computeJLCutOffsets(2000, 5000, { audio_lead_ms: 180, visual_lead_ms: 200 });
+    assert.equal(jl.audio_start_ms, 1820);
+    assert.equal(jl.visual_end_ms, 5200);
+
+    const entityCues = resolveEntityAssociatedSfxCues([
+      {
+        entity_id: "ship_01",
+        start_ms: 1200,
+        associated_sfx: [{ sfx_id: "ship_creak", trigger: "on_enter", gain_db: 0, loop: true }],
+      },
+    ]);
+    assert.equal(entityCues[0]?.cue_id, "entity_ship_01_ship_creak_1");
+    assert.equal(entityCues[0]?.gain_db, -17);
+
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-v2-soundstage-"));
+    try {
+      const dlg = join(dir, "dlg.wav");
+      const bgm = join(dir, "bgm.wav");
+      const amb = join(dir, "amb.wav");
+      const outWav = join(dir, "clean_master_48k.wav");
+      writeSineWav(dlg, 350, 1.0, 0.4);
+      writeSineWav(bgm, 196, 1.0, 0.2);
+      writeSineWav(amb, 90, 1.0, 0.05);
+
+      const plan = {
+        episode_id: "v2_stage",
+        total_duration_ms: 1500,
+        enable_room_tone: true,
+        room_tone_dbfs: -55,
+        dialogue: [
+          {
+            line_id: "l1",
+            wav_path: dlg,
+            start_ms: 200,
+            gain_db: 0,
+            perspective: "internal_thought" as const,
+            audio_lead_ms: 150,
+            crossfade_ms: 12,
+          },
+        ],
+        ambience: [{ bed_id: "rain_bed", wav_path: amb, start_ms: 0, duration_ms: 1500, gain_db: -37 }],
+        bgm: [{ segment_id: "m1", wav_path: bgm, start_ms: 0, duration_ms: 1500, gain_db: -10, fade_in_ms: 50, fade_out_ms: 50 }],
+        bgm_cuts: [{ start_ms: 1000, end_ms: 1220 }],
+      };
+
+      const graph = buildMixFiltergraph(resolveMixPlanInputs(plan));
+      assert.match(graph.filterComplex, /adelay=50\|50/); // J-cut 200 - 150 = 50ms
+      assert.match(graph.filterComplex, /afade=t=in:st=0:d=0\.012/);
+      assert.match(graph.filterComplex, /volume=enable='between\(t,1\.000,1\.220\)':volume=0/);
+      assert.match(graph.filterComplex, /anoisesrc=/);
+
+      await mixAndMasterEpisode(plan, outWav);
+      const probe = await probeAudioFile(outWav);
+      assert.equal(probe.sample_rate_hz, 48000);
+      const verify = await verifyExports(outWav);
+      assert.equal(verify.passed, true, `Mastered WAV leaked metadata: ${JSON.stringify(verify.findings)}`);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -31,26 +31,47 @@
   },
   "model_registry": {
     "voice": {
-      "maya2_native": {
-        "repo_id": "maya-research/maya2-native",
-        "repo_url": "https://huggingface.co/maya-research/maya2-native",
+      "voxcpm2": {
+        "repo_id": "openbmb/VoxCPM2",
+        "repo_url": "https://huggingface.co/openbmb/VoxCPM2",
         "license": "Apache-2.0",
-        "gated": false
+        "gated": false,
+        "supports_emotion_tags": true,
+        "supports_cloning": true
+      },
+      "qwen3_tts": {
+        "repo_id": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+        "repo_url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+        "license": "Apache-2.0",
+        "gated": false,
+        "supports_emotion_tags": true,
+        "supports_cloning": true
+      },
+      "dia_1_6b": {
+        "repo_id": "nari-labs/dia",
+        "repo_url": "https://huggingface.co/nari-labs/dia",
+        "license": "Apache-2.0",
+        "gated": false,
+        "supports_emotion_tags": true,
+        "supports_cloning": true
       },
       "orpheus_3b": {
         "repo_id": "canopylabs/orpheus-3b-0.1-ft",
         "repo_url": "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft",
         "license": "Apache-2.0",
         "gated": true,
+        "supports_emotion_tags": true,
         "gguf_repo_id": "unsloth/orpheus-3b-0.1-ft-GGUF",
         "gguf_filename": "orpheus-3b-0.1-ft-Q8_0.gguf",
         "gguf_quant": "Q8_0"
       },
-      "chatterbox_multilingual": {
-        "repo_id": "ResembleAI/chatterbox",
-        "repo_url": "https://huggingface.co/ResembleAI/chatterbox",
-        "license": "MIT",
-        "gated": false
+      "indic_parler_tts": {
+        "repo_id": "ai4bharat/indic-parler-tts",
+        "repo_url": "https://huggingface.co/ai4bharat/indic-parler-tts",
+        "license": "Apache-2.0",
+        "gated": false,
+        "supports_emotion_tags": false,
+        "supports_cloning": false
       },
       "indic_speak": {
         "repo_id": "bodhan-ai/indic-speak",
@@ -125,41 +146,41 @@
   "voice_routing": {
     "kaggle": {
       "en": {
-        "engine": "orpheus_3b",
-        "model": "Orpheus 3B",
-        "repo_id": "canopylabs/orpheus-3b-0.1-ft",
-        "repo_url": "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft",
+        "engine": "qwen3_tts",
+        "model": "Qwen3-TTS 1.7B",
+        "repo_id": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+        "repo_url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
         "license": "Apache-2.0",
-        "default_voice_id": "tara",
+        "default_voice_id": "narrator_en_default",
         "supports_emotion_tags": true,
         "fallback_engines": [
-          "chatterbox_multilingual"
+          "voxcpm2",
+          "orpheus_3b",
+          "dia_1_6b"
         ]
       },
       "hi": {
-        "engine": "maya2_native",
-        "model": "Maya 2 Native (Maya3)",
-        "repo_id": "maya-research/maya2-native",
-        "repo_url": "https://huggingface.co/maya-research/maya2-native",
+        "engine": "voxcpm2",
+        "model": "VoxCPM2 2B",
+        "repo_id": "openbmb/VoxCPM2",
+        "repo_url": "https://huggingface.co/openbmb/VoxCPM2",
         "license": "Apache-2.0",
-        "default_voice_id": "maya_hi_default",
+        "default_voice_id": "voxcpm2_hi_default",
         "supports_emotion_tags": true,
         "fallback_engines": [
-          "chatterbox_multilingual",
-          "indic_speak"
+          "indic_parler_tts"
         ]
       },
       "hinglish": {
-        "engine": "maya2_native",
-        "model": "Maya 2 Native (Maya3)",
-        "repo_id": "maya-research/maya2-native",
-        "repo_url": "https://huggingface.co/maya-research/maya2-native",
+        "engine": "voxcpm2",
+        "model": "VoxCPM2 2B",
+        "repo_id": "openbmb/VoxCPM2",
+        "repo_url": "https://huggingface.co/openbmb/VoxCPM2",
         "license": "Apache-2.0",
-        "default_voice_id": "maya_hinglish_default",
+        "default_voice_id": "voxcpm2_hinglish_default",
         "supports_emotion_tags": true,
         "fallback_engines": [
-          "chatterbox_multilingual",
-          "indic_speak"
+          "indic_parler_tts"
         ]
       }
     },
@@ -173,33 +194,32 @@
         "default_voice_id": "tara",
         "supports_emotion_tags": true,
         "fallback_engines": [
-          "chatterbox_multilingual"
+          "qwen3_tts",
+          "voxcpm2"
         ]
       },
       "hi": {
-        "engine": "indic_speak",
-        "model": "Indic-Speak",
-        "repo_id": "bodhan-ai/indic-speak",
-        "repo_url": "https://huggingface.co/bodhan-ai/indic-speak",
-        "license": "Indic-Open-Model-1.0",
-        "default_voice_id": "Amit",
+        "engine": "indic_parler_tts",
+        "model": "Indic Parler-TTS",
+        "repo_id": "ai4bharat/indic-parler-tts",
+        "repo_url": "https://huggingface.co/ai4bharat/indic-parler-tts",
+        "license": "Apache-2.0",
+        "default_voice_id": "Rohit",
         "supports_emotion_tags": false,
-        "required_attribution": "Built with Indic-Speak from Bodhan AI / AI4Bharat.",
         "fallback_engines": [
-          "chatterbox_multilingual"
+          "indic_speak"
         ]
       },
       "hinglish": {
-        "engine": "indic_speak",
-        "model": "Indic-Speak",
-        "repo_id": "bodhan-ai/indic-speak",
-        "repo_url": "https://huggingface.co/bodhan-ai/indic-speak",
-        "license": "Indic-Open-Model-1.0",
-        "default_voice_id": "Amit",
+        "engine": "indic_parler_tts",
+        "model": "Indic Parler-TTS",
+        "repo_id": "ai4bharat/indic-parler-tts",
+        "repo_url": "https://huggingface.co/ai4bharat/indic-parler-tts",
+        "license": "Apache-2.0",
+        "default_voice_id": "Rohit",
         "supports_emotion_tags": false,
-        "required_attribution": "Built with Indic-Speak from Bodhan AI / AI4Bharat.",
         "fallback_engines": [
-          "chatterbox_multilingual"
+          "indic_speak"
         ]
       }
     }

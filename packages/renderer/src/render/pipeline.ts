@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { exportEpisodeAndShortSrts } from "@animation-studio/audio";
 import {
   findWorkspaceRoot,
   loadStudioConfig,
@@ -44,6 +45,8 @@ export interface RenderEpisodeResult {
   shortPaths: string[];
   thumbnailPaths: string[];
   metadataPath: string;
+  masterSrtPath: string | null;
+  shortSrtPaths: string[];
 }
 
 function defaultEntryPoint(): string {
@@ -299,7 +302,42 @@ export async function renderEpisodePipeline(
       outputPath: metadataPath,
     });
 
-    return { longFormPath, shortPaths, thumbnailPaths, metadataPath };
+    // 5. Companion master + per-Short rebased .srt files (Romanized Hinglish for Comedy)
+    let masterSrtPath: string | null = null;
+    let shortSrtPaths: string[] = [];
+    if (resolvedCat.captionPreset.export_srt && Array.isArray(captionPages) && captionPages.length > 0) {
+      const captionTokens = (
+        captionPages as Array<{
+          tokens?: Array<{ text: string; fromMs: number; toMs: number }>;
+        }>
+      ).flatMap((p) =>
+        (p.tokens ?? []).map((t) => ({
+          text: t.text,
+          startMs: t.fromMs,
+          endMs: t.toMs,
+          timestampMs: t.fromMs,
+          confidence: 1,
+        })),
+      );
+      if (captionTokens.length > 0) {
+        const langTag = staged.scene.language === "hinglish" ? "en" : staged.scene.language;
+        const srtOut = exportEpisodeAndShortSrts({
+          captions: captionTokens,
+          episodeId: staged.scene.episode_id,
+          languageTag: langTag,
+          outputDir: outDir,
+          shorts: staged.scene.shorts_clips.map((c) => ({
+            short_id: c.short_id,
+            start_ms: c.start_ms,
+            end_ms: c.end_ms,
+          })),
+        });
+        masterSrtPath = srtOut.masterSrtPath;
+        shortSrtPaths = srtOut.shortSrtPaths;
+      }
+    }
+
+    return { longFormPath, shortPaths, thumbnailPaths, metadataPath, masterSrtPath, shortSrtPaths };
   } finally {
     if (serveUrl && existsSync(serveUrl)) {
       rmSync(serveUrl, { recursive: true, force: true });

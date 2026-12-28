@@ -22,6 +22,9 @@ export const DialogueJobLineSchema = z.strictObject({
   text: z.string().min(1),
   subtitle_text: z.string().min(1),
   rhubarb_text: z.string().min(1),
+  reference_audio_path: z.string().min(1).optional(),
+  reference_transcript: z.string().min(1).optional(),
+  voice_direction: z.string().min(1).optional(),
   output_relative_path: z.string().min(1),
 });
 export type DialogueJobLine = z.infer<typeof DialogueJobLineSchema>;
@@ -86,6 +89,13 @@ export function exportDialogueJob(options: ExportDialogueJobOptions): DialogueJo
       text: item.line.ttsText,
       subtitle_text: item.line.subtitleText,
       rhubarb_text: item.line.rhubarbText,
+      ...(item.line.referenceAudioPath
+        ? { reference_audio_path: item.line.referenceAudioPath }
+        : {}),
+      ...(item.line.referenceTranscript
+        ? { reference_transcript: item.line.referenceTranscript }
+        : {}),
+      ...(item.line.voiceDirection ? { voice_direction: item.line.voiceDirection } : {}),
       output_relative_path: `${item.hash}/audio.wav`,
     })),
   });

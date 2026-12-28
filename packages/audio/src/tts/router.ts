@@ -11,6 +11,7 @@ import {
   type StudioConfig,
 } from "@animation-studio/core";
 import { z } from "zod";
+import { applyPronunciationLexicon, type PronunciationLexicon } from "./lexicon.js";
 import { VOICE_ENGINE_METADATA, normalizeDialogueText } from "./normalizer.js";
 
 export function isDisallowedVoiceModel(name: string): boolean {
@@ -18,7 +19,7 @@ export function isDisallowedVoiceModel(name: string): boolean {
     return true;
   }
   const normalized = name.toLowerCase().replace(/[\s._\-/:]+/g, "");
-  return /kokoro/.test(normalized);
+  return /kokoro|chatterbox|maya2native|maya2/.test(normalized);
 }
 
 export const CharacterVoiceLockSchema = z.strictObject({
@@ -36,6 +37,9 @@ export const CharacterVoiceLockSchema = z.strictObject({
   emotion_tag: z.string().min(1).optional(),
   speed: z.number().min(0.5).max(2.0).default(1.0),
   provider_or_author: z.string().min(1).optional(),
+  reference_audio_path: z.string().min(1).optional(),
+  reference_transcript: z.string().min(1).optional(),
+  voice_direction: z.string().min(1).optional(),
 });
 export type CharacterVoiceLock = z.infer<typeof CharacterVoiceLockSchema>;
 
@@ -54,6 +58,7 @@ export const DialogueLineSchema = z.strictObject({
   emotion_tag: z.string().min(1).optional(),
   speed: z.number().min(0.5).max(2.0).default(1.0),
   pause_after_ms: z.number().int().nonnegative().default(250),
+  two_speaker: z.boolean().optional(),
   custom_audio_path: z.string().min(1).optional(),
   alt_texts: DialogueAltTextsSchema.optional(),
 });
@@ -81,6 +86,9 @@ export interface ResolvedVoiceLine {
   subtitleText: string;
   rhubarbText: string;
   customAudioPath: string | null;
+  referenceAudioPath: string | null;
+  referenceTranscript: string | null;
+  voiceDirection: string | null;
   altTexts: DialogueAltTexts | null;
 }
 
@@ -89,6 +97,7 @@ export interface ResolveVoiceOptions {
   language: LanguageCode;
   computeTarget?: ComputeMode;
   characterVoiceLocks?: Record<string, CharacterVoiceLock>;
+  lexicon?: PronunciationLexicon;
 }
 
 export function resolveVoiceForLine(
@@ -98,14 +107,15 @@ export function resolveVoiceForLine(
   const line = DialogueLineSchema.parse(lineInput);
   const language = line.language ?? options.language;
   const requestedCompute = options.computeTarget ?? options.config.global.compute_mode;
+  const lex = applyPronunciationLexicon(line.text, options.lexicon, language);
 
   // Priority 1: Human Voice Drop-In
   if (line.custom_audio_path) {
-    const cleanSubtitle = normalizeDialogueText(line.text, {
+    const cleanSubtitle = normalizeDialogueText(lex.subtitleText, {
       target: "subtitle",
       language,
     });
-    const cleanRhubarb = normalizeDialogueText(line.text, {
+    const cleanRhubarb = normalizeDialogueText(lex.subtitleText, {
       target: "rhubarb",
       language,
     });
@@ -130,6 +140,9 @@ export function resolveVoiceForLine(
       subtitleText: cleanSubtitle,
       rhubarbText: cleanRhubarb,
       customAudioPath: line.custom_audio_path,
+      referenceAudioPath: null,
+      referenceTranscript: null,
+      voiceDirection: null,
       altTexts: line.alt_texts ?? null,
     };
   }
@@ -148,16 +161,16 @@ export function resolveVoiceForLine(
     if (isDisallowedVoiceModel(modelName)) {
       throw new Error(`Disallowed voice model "${modelName}" rejected in character voice lock`);
     }
-    const ttsText = normalizeDialogueText(line.text, {
+    const ttsText = normalizeDialogueText(lex.ttsText, {
       target: "tts",
       engine: lock.engine,
       language,
     });
-    const subtitleText = normalizeDialogueText(line.text, {
+    const subtitleText = normalizeDialogueText(lex.subtitleText, {
       target: "subtitle",
       language,
     });
-    const rhubarbText = normalizeDialogueText(line.text, {
+    const rhubarbText = normalizeDialogueText(lex.subtitleText, {
       target: "rhubarb",
       language,
     });
@@ -182,11 +195,59 @@ export function resolveVoiceForLine(
       subtitleText,
       rhubarbText,
       customAudioPath: null,
+      referenceAudioPath: lock.reference_audio_path ?? null,
+      referenceTranscript: lock.reference_transcript ?? null,
+      voiceDirection: lock.voice_direction ?? null,
       altTexts: line.alt_texts ?? null,
     };
   }
 
-  // Priority 3: studio_config.json voice_routing
+  // Priority 3: 2-speaker cold-open skit routing -> Dia 1.6B (Apache-2.0)
+  if (line.two_speaker) {
+    const meta = VOICE_ENGINE_METADATA.dia_1_6b;
+    const reg = options.config.model_registry.voice.dia_1_6b;
+    const ttsText = normalizeDialogueText(lex.ttsText, {
+      target: "tts",
+      engine: "dia_1_6b",
+      language,
+    });
+    const subtitleText = normalizeDialogueText(lex.subtitleText, {
+      target: "subtitle",
+      language,
+    });
+    const rhubarbText = normalizeDialogueText(lex.subtitleText, {
+      target: "rhubarb",
+      language,
+    });
+    return {
+      lineId: line.line_id,
+      characterId: line.character_id,
+      language,
+      source: "studio_config_routing",
+      engine: "dia_1_6b",
+      model: meta.model,
+      repoId: reg.repo_id ?? meta.repoId,
+      repoUrl: reg.repo_url ?? meta.repoUrl,
+      providerOrAuthor: meta.provider,
+      license: reg.license,
+      voiceId: "dia_two_speaker_default",
+      computeTarget: requestedCompute,
+      emotionTag: line.emotion_tag ?? null,
+      speed: line.speed,
+      pauseAfterMs: line.pause_after_ms,
+      rawText: line.text,
+      ttsText,
+      subtitleText,
+      rhubarbText,
+      customAudioPath: null,
+      referenceAudioPath: null,
+      referenceTranscript: null,
+      voiceDirection: null,
+      altTexts: line.alt_texts ?? null,
+    };
+  }
+
+  // Priority 4: studio_config.json voice_routing
   const routingBucket = requestedCompute === "local" ? "local" : "kaggle";
   const route = options.config.voice_routing[routingBucket][language];
   const meta = VOICE_ENGINE_METADATA[route.engine];
@@ -194,16 +255,16 @@ export function resolveVoiceForLine(
     throw new Error(`Disallowed voice model "${route.model}" rejected in studio_config voice_routing`);
   }
 
-  const ttsText = normalizeDialogueText(line.text, {
+  const ttsText = normalizeDialogueText(lex.ttsText, {
     target: "tts",
     engine: route.engine,
     language,
   });
-  const subtitleText = normalizeDialogueText(line.text, {
+  const subtitleText = normalizeDialogueText(lex.subtitleText, {
     target: "subtitle",
     language,
   });
-  const rhubarbText = normalizeDialogueText(line.text, {
+  const rhubarbText = normalizeDialogueText(lex.subtitleText, {
     target: "rhubarb",
     language,
   });
@@ -229,6 +290,9 @@ export function resolveVoiceForLine(
     subtitleText,
     rhubarbText,
     customAudioPath: null,
+    referenceAudioPath: null,
+    referenceTranscript: null,
+    voiceDirection: null,
     altTexts: line.alt_texts ?? null,
   };
 }

@@ -29,6 +29,10 @@
     "./captions": {
       "types": "./dist/captions/index.d.ts",
       "default": "./dist/captions/index.js"
+    },
+    "./captions/profanity": {
+      "types": "./dist/captions/profanity.d.ts",
+      "default": "./dist/captions/profanity.js"
     }
   },
   "dependencies": {

@@ -91,7 +91,7 @@ describe("Dark Romance Character/Location Forge, Contact Sheet PNG, surgical reg
       name: "Seraphina",
       stylePrompt: "2.5D webtoon manhwa illustration, gothic chandelier lighting",
       masterSeed: 1001,
-      voiceLock: { engine: "chatterbox_multilingual", voice_id: "sera_v1", speed: 0.98 },
+      voiceLock: { engine: "voxcpm2", voice_id: "sera_v1", speed: 0.98 },
     });
     assert.equal(Object.keys(validChar.expressions).length, 8);
     assert.equal(validChar.mouth_anchor, undefined);
@@ -322,7 +322,7 @@ describe("Dark Romance Character/Location Forge, Contact Sheet PNG, surgical reg
     try {
       const charDir = join(dir, "char_kael");
       const charBiblePath = join(charDir, "character.json");
-      const voiceLock = { engine: "chatterbox_multilingual" as const, voice_id: "kael_v1", speed: 0.98 };
+      const voiceLock = { engine: "voxcpm2" as const, voice_id: "kael_v1", speed: 0.98 };
       const mouthAnchor = { x: 384, y: 520, scale: 1.0, rotation: 0 };
 
       createCharacterBible({

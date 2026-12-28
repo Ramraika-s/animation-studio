@@ -296,10 +296,10 @@ with zipfile.ZipFile(zp, "w") as zf:
             hash,
             line_id: `l${idx + 1}`,
             character_id: "hero",
-            engine: "maya2_native",
-            model: "Maya 2 Native (Maya3)",
+            engine: "voxcpm2",
+            model: "VoxCPM2 2B",
             license: "Apache-2.0",
-            voice_id: "maya_hinglish_default",
+            voice_id: "voxcpm2_hinglish_default",
             language: "hinglish",
             emotion_tag: null,
             speed: 1.0,
@@ -434,8 +434,10 @@ with zipfile.ZipFile(zp, "w") as zf:
       // 7. Zero-stub static audit on kaggle_tts_worker.py & kaggle_audio_forge_worker.py
       const ttsSrc = readFileSync(TTS_WORKER_PY, "utf8");
       assert.doesNotMatch(ttsSrc, /import maya_tts|import orpheus_tts|import maya_transcribe/);
-      assert.match(ttsSrc, /from maya3 import Maya3TTS/);
-      assert.match(ttsSrc, /normalize=True/);
+      assert.match(ttsSrc, /from voxcpm import VoxCPM/);
+      assert.match(ttsSrc, /from qwen_tts import Qwen3TTSModel/);
+      assert.match(ttsSrc, /from dia\.model import Dia/);
+      assert.match(ttsSrc, /HF_HOME.*\/tmp\/hf_cache/);
       assert.match(ttsSrc, /select_torch_dtype/);
       assert.match(ttsSrc, /WhisperModel/);
       assert.match(ttsSrc, /libcublas\.so\.12/);

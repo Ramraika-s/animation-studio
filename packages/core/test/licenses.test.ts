@@ -78,8 +78,8 @@ describe("license ledger security", () => {
     );
   });
 
-  it("blocks all 10 banned models across mixed casing, separators, and repo prefixes", () => {
-    assert.equal(BANNED_NON_COMMERCIAL_MODELS.length, 10);
+  it("blocks all 11 banned models across mixed casing, separators, and repo prefixes", () => {
+    assert.equal(BANNED_NON_COMMERCIAL_MODELS.length, 11);
 
     const bannedVariants = [
       "XTTS-v2",
@@ -102,6 +102,9 @@ describe("license ledger security", () => {
       "Higgs TTS 3",
       "bosonai/higgs-tts-3",
       "higgs_tts_3",
+      "Chatterbox",
+      "ResembleAI/chatterbox",
+      "chatterbox_multilingual",
       "FLUX.2 Klein 9B",
       "black-forest-labs/FLUX.2-klein-9B",
       "flux 2 klein 9b",
@@ -148,11 +151,13 @@ describe("license ledger security", () => {
     assert.equal(briaUrlResult.success, false, "bria-rmbg in source_url must be rejected");
   });
 
-  it("validates all 4 approved commercial-safe voice models", () => {
+  it("validates all 5 approved v2 Apache-2.0 voice models plus Indic-Speak", () => {
     const approvedModels = [
-      { name: "Maya 2 Native (Maya3)", provider_or_author: "Maya Research", license: "Apache-2.0" as const, language: "hi" as const },
+      { name: "VoxCPM2 2B", provider_or_author: "OpenBMB", license: "Apache-2.0" as const, language: "hinglish" as const },
+      { name: "Qwen3-TTS 1.7B", provider_or_author: "Alibaba Qwen", license: "Apache-2.0" as const, language: "en" as const },
+      { name: "Dia 1.6B", provider_or_author: "Nari Labs", license: "Apache-2.0" as const, language: "en" as const },
       { name: "Orpheus 3B", provider_or_author: "Canopy Labs", license: "Apache-2.0" as const, language: "en" as const },
-      { name: "Chatterbox Multilingual", provider_or_author: "Resemble AI", license: "MIT" as const, language: "hinglish" as const },
+      { name: "Indic Parler-TTS", provider_or_author: "AI4Bharat", license: "Apache-2.0" as const, language: "hi" as const },
       { name: "Indic-Speak", provider_or_author: "Bodhan AI / AI4Bharat", license: "Indic-Open-Model-1.0" as const, language: "hi" as const },
     ];
 
@@ -177,6 +182,6 @@ describe("license ledger security", () => {
     });
 
     assert.equal(manifest.commercial_safe, true);
-    assert.equal(manifest.entries.length, 4);
+    assert.equal(manifest.entries.length, 6);
   });
 });

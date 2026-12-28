@@ -30,12 +30,12 @@ assert.deepEqual(config.global.kaggle_quota_guard.quota_exceeded_choices, [
   "colab_fallback",
   "local",
 ]);
-assert.equal(config.voice_routing.kaggle.en.engine, "orpheus_3b");
-assert.equal(config.voice_routing.kaggle.hi.engine, "maya2_native");
-assert.equal(config.voice_routing.kaggle.hinglish.engine, "maya2_native");
+assert.equal(config.voice_routing.kaggle.en.engine, "qwen3_tts");
+assert.equal(config.voice_routing.kaggle.hi.engine, "voxcpm2");
+assert.equal(config.voice_routing.kaggle.hinglish.engine, "voxcpm2");
 assert.equal(config.voice_routing.local.en.engine, "orpheus_3b");
-assert.equal(config.voice_routing.local.hi.engine, "indic_speak");
-assert.equal(config.voice_routing.local.hinglish.engine, "indic_speak");
+assert.equal(config.voice_routing.local.hi.engine, "indic_parler_tts");
+assert.equal(config.voice_routing.local.hinglish.engine, "indic_parler_tts");
 assert.equal(config.global.kaggle.secrets_dataset_slug, "animation-studio-secrets");
 assert.equal(
   config.global.kaggle.secrets_dataset_ref,
@@ -51,12 +51,14 @@ assert.equal(
   config.model_registry.audio_forge.ace_step_1_5.repo_id,
   "ACE-Step/acestep-v15-xl-turbo-diffusers",
 );
-assert.equal(config.model_registry.voice.maya2_native.repo_id, "maya-research/maya2-native");
+assert.equal(config.model_registry.voice.voxcpm2.repo_id, "openbmb/VoxCPM2");
+assert.equal(config.model_registry.voice.qwen3_tts.repo_id, "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign");
+assert.equal(config.model_registry.voice.dia_1_6b.repo_id, "nari-labs/dia");
 assert.equal(config.model_registry.voice.orpheus_3b.repo_id, "canopylabs/orpheus-3b-0.1-ft");
 assert.equal(config.model_registry.voice.orpheus_3b.gguf_repo_id, "unsloth/orpheus-3b-0.1-ft-GGUF");
 assert.equal(config.model_registry.voice.orpheus_3b.gguf_filename, "orpheus-3b-0.1-ft-Q8_0.gguf");
 assert.equal(config.model_registry.voice.orpheus_3b.gguf_quant, "Q8_0");
-assert.equal(config.model_registry.voice.chatterbox_multilingual.repo_id, "ResembleAI/chatterbox");
+assert.equal(config.model_registry.voice.indic_parler_tts.repo_id, "ai4bharat/indic-parler-tts");
 assert.equal(config.model_registry.voice.indic_speak.repo_id, "bodhan-ai/indic-speak");
 assert.equal(config.model_registry.voice.indic_speak.license, "Indic-Open-Model-1.0");
 assert.equal(config.model_registry.voice.indic_speak.supports_emotion_tags, false);

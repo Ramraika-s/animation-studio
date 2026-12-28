@@ -21,22 +21,54 @@ export interface VoiceEngineMetadata {
   provider: string;
   license: "Apache-2.0" | "MIT" | "Indic-Open-Model-1.0";
   supportsEmotionTags: boolean;
+  supportsCloning: boolean;
+  supportsTwoSpeaker: boolean;
   repoId: string;
   repoUrl: string;
   gated: boolean;
+  sampleRateHz: number;
   requiredAttribution?: string;
 }
 
 export const VOICE_ENGINE_METADATA: Record<ApprovedVoiceEngine, VoiceEngineMetadata> = {
-  maya2_native: {
-    engine: "maya2_native",
-    model: "Maya 2 Native (Maya3)",
-    provider: "Maya Research",
+  voxcpm2: {
+    engine: "voxcpm2",
+    model: "VoxCPM2 2B",
+    provider: "OpenBMB",
     license: "Apache-2.0",
     supportsEmotionTags: true,
-    repoId: "maya-research/maya2-native",
-    repoUrl: "https://huggingface.co/maya-research/maya2-native",
+    supportsCloning: true,
+    supportsTwoSpeaker: false,
+    repoId: "openbmb/VoxCPM2",
+    repoUrl: "https://huggingface.co/openbmb/VoxCPM2",
     gated: false,
+    sampleRateHz: 48000,
+  },
+  qwen3_tts: {
+    engine: "qwen3_tts",
+    model: "Qwen3-TTS 1.7B",
+    provider: "Alibaba Qwen",
+    license: "Apache-2.0",
+    supportsEmotionTags: true,
+    supportsCloning: true,
+    supportsTwoSpeaker: false,
+    repoId: "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    repoUrl: "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    gated: false,
+    sampleRateHz: 48000,
+  },
+  dia_1_6b: {
+    engine: "dia_1_6b",
+    model: "Dia 1.6B",
+    provider: "Nari Labs",
+    license: "Apache-2.0",
+    supportsEmotionTags: true,
+    supportsCloning: true,
+    supportsTwoSpeaker: true,
+    repoId: "nari-labs/dia",
+    repoUrl: "https://huggingface.co/nari-labs/dia",
+    gated: false,
+    sampleRateHz: 48000,
   },
   orpheus_3b: {
     engine: "orpheus_3b",
@@ -44,19 +76,25 @@ export const VOICE_ENGINE_METADATA: Record<ApprovedVoiceEngine, VoiceEngineMetad
     provider: "Canopy Labs",
     license: "Apache-2.0",
     supportsEmotionTags: true,
+    supportsCloning: false,
+    supportsTwoSpeaker: false,
     repoId: "canopylabs/orpheus-3b-0.1-ft",
     repoUrl: "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft",
     gated: true,
+    sampleRateHz: 24000,
   },
-  chatterbox_multilingual: {
-    engine: "chatterbox_multilingual",
-    model: "Chatterbox Multilingual",
-    provider: "Resemble AI",
-    license: "MIT",
+  indic_parler_tts: {
+    engine: "indic_parler_tts",
+    model: "Indic Parler-TTS",
+    provider: "AI4Bharat",
+    license: "Apache-2.0",
     supportsEmotionTags: false,
-    repoId: "ResembleAI/chatterbox",
-    repoUrl: "https://huggingface.co/ResembleAI/chatterbox",
+    supportsCloning: false,
+    supportsTwoSpeaker: false,
+    repoId: "ai4bharat/indic-parler-tts",
+    repoUrl: "https://huggingface.co/ai4bharat/indic-parler-tts",
     gated: false,
+    sampleRateHz: 44100,
   },
   indic_speak: {
     engine: "indic_speak",
@@ -64,9 +102,12 @@ export const VOICE_ENGINE_METADATA: Record<ApprovedVoiceEngine, VoiceEngineMetad
     provider: "Bodhan AI / AI4Bharat",
     license: "Indic-Open-Model-1.0",
     supportsEmotionTags: false,
+    supportsCloning: false,
+    supportsTwoSpeaker: false,
     repoId: "bodhan-ai/indic-speak",
     repoUrl: "https://huggingface.co/bodhan-ai/indic-speak",
     gated: true,
+    sampleRateHz: 24000,
     requiredAttribution: "Built with Indic-Speak from Bodhan AI / AI4Bharat.",
   },
 };
@@ -95,8 +136,7 @@ export function normalizeDialogueText(
   text: string,
   options: NormalizeDialogueOptions,
 ): string {
-  // Remove invisible zero-width joiners/marks only when safe? Keep ZWJ/ZWNJ for Devanagari correctness,
-  // strip only BOM / zero-width space (\u200B, \uFEFF).
+  // Keep ZWJ/ZWNJ for Devanagari correctness; strip only BOM / zero-width space (\u200B, \uFEFF).
   let cleaned = text.replace(/[\u200B\uFEFF]/g, "").replace(/\r\n?/g, "\n");
 
   const keepSupportedInlineTags =
@@ -107,8 +147,11 @@ export function normalizeDialogueText(
   if (keepSupportedInlineTags) {
     cleaned = cleaned.replace(INLINE_TAG_REGEX, (_full, inner: string) => {
       const normalized = inner.trim().toLowerCase();
+      if (options.engine === "dia_1_6b" && /^s[12]$/.test(normalized)) {
+        return `[${normalized.toUpperCase()}]`;
+      }
       if (SUPPORTED_TAG_SET.has(normalized)) {
-        return `[${normalized}]`;
+        return options.engine === "dia_1_6b" ? `(${normalized})` : `[${normalized}]`;
       }
       return " ";
     });

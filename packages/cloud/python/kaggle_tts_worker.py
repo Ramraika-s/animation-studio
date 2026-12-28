@@ -7,24 +7,32 @@ uncached lines across available CUDA devices (`cuda:0`, `cuda:1`) using Python
 enforces a strict commercial-safe voice allowlist + internal wall-clock cutoff,
 and writes `output_manifest.json` (including `remaining_hashes` on partial runs).
 
-Real zero-stub inference backends:
-  - maya2_native: `from maya3 import Maya3TTS` (explicit `normalize=True`)
-  - orpheus_3b: Transformers `AutoModelForCausalLM` + `snac` 24 kHz decoder
-  - chatterbox_multilingual: `from chatterbox.mtl_tts import ChatterboxMultilingualTTS`
-  - indic_speak: `bodhan-ai/indic-speak` (24 kHz, strips unsupported emotion tags)
+Real zero-stub inference backends (Apache-2.0 primary stack):
+  - voxcpm2: `openbmb/VoxCPM2` (native 48 kHz EN + HI/Hinglish + cloning)
+  - qwen3_tts: `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` (English acting + 3s cloning)
+  - dia_1_6b: `nari-labs/dia` (2-speaker cold-open banter)
+  - orpheus_3b: Transformers `AutoModelForCausalLM` + `snac` decoder (English backup)
+  - indic_parler_tts: `ai4bharat/indic-parler-tts` (Hindi/Hinglish variety)
+  - indic_speak: `bodhan-ai/indic-speak` (strips unsupported emotion tags)
   - alignment: `faster_whisper.WhisperModel(..., compute_type="float16", word_timestamps=True)`
     with `maya-research/maya-transcribe` strictly for Hinglish/Devanagari transcript refinement.
 """
 
 from __future__ import annotations
 
+import os
+
+# Protect Kaggle's 20 GB /kaggle/working disk cap BEFORE ML/HF imports
+os.environ["HF_HOME"] = "/tmp/hf_cache"
+os.environ["HUGGINGFACE_HUB_CACHE"] = "/tmp/hf_cache/hub"
+
 import argparse
 import ctypes
 from datetime import datetime, timezone
+import gc
 import json
 import math
 import multiprocessing as mp
-import os
 from pathlib import Path
 import re
 import struct
@@ -33,15 +41,30 @@ import time
 from typing import Any
 
 SAMPLE_RATE_24K = 24000
+SAMPLE_RATE_48K = 48000
 DEFAULT_INDIC_SPEAK_SPEAKER = "Amit"
 
-APPROVED_CLOUD_ENGINES: dict[str, dict[str, str]] = {
-    "maya2_native": {
-        "model": "Maya 2 Native (Maya3)",
-        "provider": "Maya Research",
+APPROVED_CLOUD_ENGINES: dict[str, dict[str, Any]] = {
+    "voxcpm2": {
+        "model": "VoxCPM2 2B",
+        "provider": "OpenBMB",
         "license": "Apache-2.0",
-        "repo_id": "maya-research/maya2-native",
-        "repo_url": "https://huggingface.co/maya-research/maya2-native",
+        "repo_id": "openbmb/VoxCPM2",
+        "repo_url": "https://huggingface.co/openbmb/VoxCPM2",
+    },
+    "qwen3_tts": {
+        "model": "Qwen3-TTS 1.7B",
+        "provider": "Alibaba Qwen",
+        "license": "Apache-2.0",
+        "repo_id": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+        "repo_url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    },
+    "dia_1_6b": {
+        "model": "Dia 1.6B",
+        "provider": "Nari Labs",
+        "license": "Apache-2.0",
+        "repo_id": "nari-labs/dia",
+        "repo_url": "https://huggingface.co/nari-labs/dia",
     },
     "orpheus_3b": {
         "model": "Orpheus 3B",
@@ -51,12 +74,12 @@ APPROVED_CLOUD_ENGINES: dict[str, dict[str, str]] = {
         "repo_url": "https://huggingface.co/unsloth/orpheus-3b-0.1-ft",
         "allowed_repo_ids": ("unsloth/orpheus-3b-0.1-ft", "canopylabs/orpheus-3b-0.1-ft"),
     },
-    "chatterbox_multilingual": {
-        "model": "Chatterbox Multilingual",
-        "provider": "Resemble AI",
-        "license": "MIT",
-        "repo_id": "ResembleAI/chatterbox",
-        "repo_url": "https://huggingface.co/ResembleAI/chatterbox",
+    "indic_parler_tts": {
+        "model": "Indic Parler-TTS",
+        "provider": "AI4Bharat",
+        "license": "Apache-2.0",
+        "repo_id": "ai4bharat/indic-parler-tts",
+        "repo_url": "https://huggingface.co/ai4bharat/indic-parler-tts",
     },
     "indic_speak": {
         "model": "Indic-Speak",
@@ -96,6 +119,9 @@ BANNED_TOKENS = (
     "dia2",
     "vibevoice",
     "fishaudios2pro",
+    "voxtral",
+    "higgstts3",
+    "chatterbox",
     "flux2klein9b",
     "edgetts",
     "kokoro",
@@ -338,7 +364,8 @@ def shard_round_robin(items: list[dict[str, Any]], num_shards: int) -> list[list
     return [s for s in shards if s]
 
 
-def _write_mock_wav(path: Path, duration_sec: float = 0.15, sample_rate: int = SAMPLE_RATE_24K) -> None:
+def _write_mock_wav(path: Path, duration_sec: float = 0.15, sample_rate: int = SAMPLE_RATE_48K) -> None:
+    """Writes clean raw-PCM 16-bit WAV with ZERO RIFF INFO/ID3/encoder tags."""
     num_samples = max(1, int(duration_sec * sample_rate))
     data_size = num_samples * 2
     header = struct.pack(
@@ -364,7 +391,7 @@ def _write_mock_wav(path: Path, duration_sec: float = 0.15, sample_rate: int = S
     path.write_bytes(header + bytes(samples))
 
 
-def _save_wav_array(audio: Any, wav_path: Path, sample_rate: int = SAMPLE_RATE_24K) -> None:
+def _save_wav_array(audio: Any, wav_path: Path, sample_rate: int = SAMPLE_RATE_48K) -> None:
     import numpy as np  # type: ignore
     import soundfile as sf  # type: ignore
 
@@ -375,7 +402,86 @@ def _save_wav_array(audio: Any, wav_path: Path, sample_rate: int = SAMPLE_RATE_2
     else:
         arr = np.asarray(audio, dtype=np.float32).squeeze()
     wav_path.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(str(wav_path), arr.astype(np.float32), sample_rate)
+    sf.write(str(wav_path), arr.astype(np.float32), sample_rate, subtype="PCM_16")
+
+
+def _cleanup_shard_memory() -> None:
+    gc.collect()
+    try:
+        import torch  # type: ignore
+
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:
+        pass
+
+
+def _tokenize_eval_words(text: str) -> list[str]:
+    cleaned = re.sub(r"\[[^\]]+\]", " ", text.lower())
+    cleaned = re.sub(r"\([^)]+\)", " ", cleaned)
+    cleaned = re.sub(r"[^\w\s']", " ", cleaned, flags=re.UNICODE)
+    return [w for w in cleaned.split() if w]
+
+
+def _compute_wer(reference: str, hypothesis: str) -> float:
+    ref = _tokenize_eval_words(reference)
+    hyp = _tokenize_eval_words(hypothesis)
+    if not ref:
+        return 0.0 if not hyp else 1.0
+    prev = list(range(len(hyp) + 1))
+    curr = [0] * (len(hyp) + 1)
+    for i, r_tok in enumerate(ref, start=1):
+        curr[0] = i
+        for j, h_tok in enumerate(hyp, start=1):
+            cost = 0 if r_tok == h_tok else 1
+            curr[j] = min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost)
+        prev[:] = curr
+    return round(prev[-1] / len(ref), 4)
+
+
+def _detect_spoken_tag_glitch(tts_text: str, subtitle_text: str, transcript: str) -> list[str]:
+    tags = [
+        (m.group(1) or m.group(2) or "").strip().lower()
+        for m in re.finditer(r"(?:\(([^)]+)\)|<([^>]+)>|\[([^\]]+)\])", tts_text)
+    ]
+    tags = [t for t in tags if t and not re.fullmatch(r"s[12]", t)]
+    if not tags:
+        return []
+    sub_words = set(_tokenize_eval_words(subtitle_text))
+    hyp_words = set(_tokenize_eval_words(transcript))
+    glitches: set[str] = set()
+    for tag in tags:
+        for tok in _tokenize_eval_words(tag):
+            if len(tok) >= 3 and tok not in sub_words and tok in hyp_words:
+                glitches.add(tok)
+    return sorted(glitches)
+
+
+def evaluate_generated_take(
+    tts_text: str,
+    subtitle_text: str,
+    transcript: str,
+    duration_sec: float,
+    pitch_std_hz: float,
+    max_wer: float = 0.2,
+    min_wpm: float = 90.0,
+    max_wpm: float = 240.0,
+    min_pitch_std_hz: float = 10.0,
+) -> dict[str, Any]:
+    wer = _compute_wer(subtitle_text, transcript)
+    words = len(_tokenize_eval_words(subtitle_text))
+    wpm = round((words / duration_sec) * 60.0, 1) if duration_sec > 0 else 0.0
+    glitches = _detect_spoken_tag_glitch(tts_text, subtitle_text, transcript)
+    reasons: list[str] = []
+    if wer > max_wer:
+        reasons.append(f"WER {wer:.3f} > {max_wer:.3f}")
+    if glitches:
+        reasons.append(f"spoken-tag glitch: {', '.join(glitches)}")
+    if words >= 4 and (wpm < min_wpm or wpm > max_wpm):
+        reasons.append(f"WPM {wpm} outside [{min_wpm}, {max_wpm}]")
+    if pitch_std_hz < min_pitch_std_hz:
+        reasons.append(f"flat pitch variance {pitch_std_hz:.1f} Hz < {min_pitch_std_hz:.1f} Hz")
+    return {"pass": len(reasons) == 0, "wer": wer, "wpm": wpm, "spoken_tag_glitches": glitches, "reasons": reasons}
 
 
 def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
@@ -458,27 +564,74 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
             continue
 
         if mock_backend:
-            _write_mock_wav(wav_path)
-        elif engine == "maya2_native":
-            from maya3 import Maya3TTS  # type: ignore  # pragma: no cover
+            _write_mock_wav(wav_path, sample_rate=SAMPLE_RATE_48K)
+        elif engine == "voxcpm2":
+            import torch  # type: ignore  # pragma: no cover
+            from voxcpm import VoxCPM  # type: ignore  # pragma: no cover
 
-            cache_key = f"maya2:{repo_id}"
+            cache_key = f"voxcpm2:{repo_id}"
             if cache_key not in model_cache:
-                model_cache[cache_key] = Maya3TTS.from_pretrained(repo_id, max_seats=1)
-            tts = model_cache[cache_key]
-            voice_id = str(line.get("voice_id") or "default")
+                model_cache[cache_key] = VoxCPM.from_pretrained(repo_id)
+            mdl = model_cache[cache_key]
             ref_audio = line.get("reference_audio_path")
             ref_text = line.get("reference_transcript")
-            if ref_audio and ref_text and hasattr(tts, "register_voice"):
-                tts.register_voice(voice_id, ref_audio, ref_text)
-            lang = "hi" if line.get("language") in ("hi", "hinglish") else "en"
-            audio = tts.generate(
-                line["text"],
-                lang=lang,
-                voice=voice_id,
-                normalize=True,
-            )
-            _save_wav_array(audio, wav_path, sample_rate=SAMPLE_RATE_24K)
+            prompt_text = str(line["text"]).strip()
+            direction = line.get("voice_direction")
+            if direction:
+                prompt_text = f"({direction}) {prompt_text}"
+            with torch.no_grad():
+                audio = mdl.generate(
+                    text=prompt_text,
+                    prompt_wav_path=ref_audio if ref_audio else None,
+                    prompt_text=ref_text if ref_text else None,
+                )
+            _save_wav_array(audio, wav_path, sample_rate=SAMPLE_RATE_48K)
+        elif engine == "qwen3_tts":
+            import torch  # type: ignore  # pragma: no cover
+            from qwen_tts import Qwen3TTSModel  # type: ignore  # pragma: no cover
+
+            cache_key = f"qwen3_tts:{repo_id}"
+            if cache_key not in model_cache:
+                model_cache[cache_key] = Qwen3TTSModel.from_pretrained(
+                    repo_id,
+                    device_map=runtime_device,
+                    dtype=select_torch_dtype(device),
+                )
+            mdl = model_cache[cache_key]
+            ref_audio = line.get("reference_audio_path")
+            ref_text = line.get("reference_transcript")
+            direction = line.get("voice_direction") or "Natural expressive cinematic narration."
+            with torch.no_grad():
+                if ref_audio and ref_text and hasattr(mdl, "generate_voice_clone"):
+                    audio, sr = mdl.generate_voice_clone(
+                        text=str(line["text"]),
+                        language="English" if line.get("language") == "en" else "Auto",
+                        ref_audio=ref_audio,
+                        ref_text=ref_text,
+                    )
+                else:
+                    audio, sr = mdl.generate_voice_design(
+                        text=str(line["text"]),
+                        language="English" if line.get("language") == "en" else "Auto",
+                        instruct=direction,
+                    )
+            _save_wav_array(audio, wav_path, sample_rate=int(sr))
+        elif engine == "dia_1_6b":
+            import torch  # type: ignore  # pragma: no cover
+            from dia.model import Dia  # type: ignore  # pragma: no cover
+
+            cache_key = f"dia_1_6b:{repo_id}"
+            if cache_key not in model_cache:
+                model_cache[cache_key] = Dia.from_pretrained(repo_id, compute_dtype="float16")
+            mdl = model_cache[cache_key]
+            ref_audio = line.get("reference_audio_path")
+            with torch.no_grad():
+                audio = mdl.generate(
+                    str(line["text"]),
+                    audio_prompt=ref_audio if ref_audio else None,
+                    use_torch_compile=False,
+                )
+            _save_wav_array(audio, wav_path, sample_rate=SAMPLE_RATE_48K)
         elif engine == "orpheus_3b":
             import torch  # type: ignore  # pragma: no cover
             from snac import SNAC  # type: ignore  # pragma: no cover
@@ -542,16 +695,25 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
                     ]
                 )
             _save_wav_array(audio_hat, wav_path, sample_rate=SAMPLE_RATE_24K)
-        elif engine == "chatterbox_multilingual":
-            from chatterbox.mtl_tts import ChatterboxMultilingualTTS  # type: ignore  # pragma: no cover
+        elif engine == "indic_parler_tts":
+            import torch  # type: ignore  # pragma: no cover
+            from parler_tts import ParlerTTSForConditionalGeneration  # type: ignore  # pragma: no cover
+            from transformers import AutoTokenizer  # type: ignore  # pragma: no cover
 
-            cache_key = "chatterbox"
+            cache_key = f"indic_parler:{repo_id}"
             if cache_key not in model_cache:
-                model_cache[cache_key] = ChatterboxMultilingualTTS.from_pretrained(device=runtime_device)
-            mdl = model_cache[cache_key]
-            lang_id = "hi" if line.get("language") in ("hi", "hinglish") else "en"
-            audio = mdl.generate(line["text"], language_id=lang_id)
-            sr = int(getattr(mdl, "sr", SAMPLE_RATE_24K))
+                mdl = ParlerTTSForConditionalGeneration.from_pretrained(repo_id).to(runtime_device)
+                tok = AutoTokenizer.from_pretrained(repo_id)
+                desc_tok = AutoTokenizer.from_pretrained(mdl.config.text_encoder._name_or_path)
+                model_cache[cache_key] = (mdl, tok, desc_tok)
+            mdl, tok, desc_tok = model_cache[cache_key]
+            clean_text = _strip_emotion_tags(str(line["text"]))
+            description = str(line.get("voice_direction") or f"{line.get('voice_id', 'Rohit')} speaks clearly in natural studio audio.")
+            desc_ids = desc_tok(description, return_tensors="pt").input_ids.to(runtime_device)
+            prompt_ids = tok(clean_text, return_tensors="pt").input_ids.to(runtime_device)
+            with torch.no_grad():
+                audio = mdl.generate(input_ids=desc_ids, prompt_input_ids=prompt_ids)
+            sr = int(getattr(mdl.config, "sampling_rate", 44100))
             _save_wav_array(audio, wav_path, sample_rate=sr)
         elif engine == "indic_speak":
             import torch  # type: ignore  # pragma: no cover
@@ -697,6 +859,7 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
             flush=True,
         )
 
+    _cleanup_shard_memory()
     return {
         "completed": completed,
         "remaining_hashes": remaining_hashes,
@@ -812,6 +975,7 @@ def main(argv: list[str] | None = None) -> int:
             json.dumps(
                 {
                     "job_id": job.get("job_id"),
+                    "hf_home": os.environ["HF_HOME"],
                     "devices": devices,
                     "total_pending": len(lines),
                     "shard_sizes": [len(s) for s in shards],

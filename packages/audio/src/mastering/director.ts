@@ -5,6 +5,11 @@ import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
 import type { AudioLibrary, AudioLibraryTrack, AudioTrackKind } from "../library/schema.js";
+import {
+  AcousticPerspectiveSchema,
+  BeatTagSchema,
+  buildAcousticPerspectiveFilter,
+} from "./perspective.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -13,8 +18,41 @@ export const DialogueCueSchema = z.strictObject({
   wav_path: z.string().min(1),
   start_ms: z.number().int().nonnegative(),
   gain_db: z.number().min(-24).max(12).default(0),
+  perspective: AcousticPerspectiveSchema.default("clean_close"),
+  beat_tag: BeatTagSchema.optional(),
+  audio_lead_ms: z.number().int().nonnegative().max(500).default(0),
+  visual_lead_ms: z.number().int().nonnegative().max(500).default(0),
+  crossfade_ms: z.number().int().nonnegative().max(50).default(0),
 });
 export type DialogueCue = z.infer<typeof DialogueCueSchema>;
+
+export const AmbienceBedSchema = z.strictObject({
+  bed_id: z.string().min(1),
+  wav_path: z.string().min(1).optional(),
+  tag: z.string().min(1).optional(),
+  start_ms: z.number().int().nonnegative().default(0),
+  duration_ms: z.number().int().positive(),
+  gain_db: z.number().min(-50).max(-20).default(-37),
+  fade_in_ms: z.number().int().nonnegative().default(400),
+  fade_out_ms: z.number().int().nonnegative().default(400),
+});
+export type AmbienceBed = z.infer<typeof AmbienceBedSchema>;
+
+export const BgmCutWindowSchema = z
+  .strictObject({
+    start_ms: z.number().int().nonnegative(),
+    end_ms: z.number().int().positive(),
+  })
+  .superRefine((w, ctx) => {
+    if (w.end_ms <= w.start_ms) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["end_ms"],
+        message: "BGM cut window end_ms must be > start_ms",
+      });
+    }
+  });
+export type BgmCutWindow = z.infer<typeof BgmCutWindowSchema>;
 
 export const SfxCueSchema = z.strictObject({
   cue_id: z.string().min(1),
@@ -47,9 +85,13 @@ export const MixPlanSchema = z.strictObject({
   ducking_ratio: z.number().min(1).max(20).default(10),
   ducking_attack_ms: z.number().int().positive().default(25),
   ducking_release_ms: z.number().int().positive().default(350),
+  enable_room_tone: z.boolean().default(false),
+  room_tone_dbfs: z.number().min(-72).max(-40).default(-55),
   dialogue: z.array(DialogueCueSchema).min(1),
+  ambience: z.array(AmbienceBedSchema).default([]),
   sfx: z.array(SfxCueSchema).default([]),
   bgm: z.array(BgmSegmentSchema).default([]),
+  bgm_cuts: z.array(BgmCutWindowSchema).default([]),
 });
 export type MixPlan = z.infer<typeof MixPlanSchema>;
 export type MixPlanInput = z.input<typeof MixPlanSchema>;
@@ -75,6 +117,10 @@ export function sequenceDialogueCues(
       wav_path: item.wav_path,
       start_ms: Math.round(cursor),
       gain_db: item.gain_db ?? 0,
+      perspective: "clean_close",
+      audio_lead_ms: 0,
+      visual_lead_ms: 0,
+      crossfade_ms: 0,
     });
     cursor += Math.max(0, item.duration_ms) + Math.max(0, item.pause_after_ms ?? 250);
   }
@@ -116,6 +162,7 @@ export interface ResolvedMixPlan {
   plan: MixPlan;
   inputs: string[];
   dialogueIndices: Array<{ idx: number; cue: DialogueCue }>;
+  ambienceIndices: Array<{ idx: number; bed: AmbienceBed }>;
   sfxIndices: Array<{ idx: number; start_ms: number; gain_db: number }>;
   bgmIndices: Array<{ idx: number; seg: BgmSegment }>;
 }
@@ -127,6 +174,7 @@ export function resolveMixPlanInputs(
   const plan = MixPlanSchema.parse(planInput);
   const inputs: string[] = [];
   const dialogueIndices: Array<{ idx: number; cue: DialogueCue }> = [];
+  const ambienceIndices: Array<{ idx: number; bed: AmbienceBed }> = [];
   const sfxIndices: Array<{ idx: number; start_ms: number; gain_db: number }> = [];
   const bgmIndices: Array<{ idx: number; seg: BgmSegment }> = [];
 
@@ -137,6 +185,22 @@ export function resolveMixPlanInputs(
     const idx = inputs.length;
     inputs.push(cue.wav_path);
     dialogueIndices.push({ idx, cue });
+  }
+
+  for (const bed of plan.ambience) {
+    let wavPath = bed.wav_path;
+    if (!wavPath && bed.tag && options?.library && options.audioRoot) {
+      wavPath = resolveLibraryAsset(options.library, "sfx", bed.tag, options.audioRoot).fullPath;
+    }
+    if (!wavPath) {
+      throw new Error(`Ambience bed "${bed.bed_id}" requires wav_path or resolvable tag + library.`);
+    }
+    if (!existsSync(wavPath)) {
+      throw new Error(`Ambience WAV not found: ${wavPath}`);
+    }
+    const idx = inputs.length;
+    inputs.push(wavPath);
+    ambienceIndices.push({ idx, bed });
   }
 
   for (const sfx of plan.sfx) {
@@ -171,7 +235,7 @@ export function resolveMixPlanInputs(
     bgmIndices.push({ idx, seg });
   }
 
-  return { plan, inputs, dialogueIndices, sfxIndices, bgmIndices };
+  return { plan, inputs, dialogueIndices, ambienceIndices, sfxIndices, bgmIndices };
 }
 
 export function buildMixFiltergraph(resolved: ResolvedMixPlan): {
@@ -179,13 +243,16 @@ export function buildMixFiltergraph(resolved: ResolvedMixPlan): {
   inputArgs: string[];
   outputLabel: string;
 } {
-  const { plan, inputs, dialogueIndices, sfxIndices, bgmIndices } = resolved;
+  const { plan, inputs, dialogueIndices, ambienceIndices, sfxIndices, bgmIndices } = resolved;
   const inputArgs: string[] = [];
-  const bgmInputSet = new Set(bgmIndices.map((b) => b.idx));
+  const loopedInputSet = new Set([
+    ...bgmIndices.map((b) => b.idx),
+    ...ambienceIndices.map((a) => a.idx),
+  ]);
 
   for (let i = 0; i < inputs.length; i += 1) {
-    // Loop BGM inputs infinitely so any mood segment duration is seamlessly covered.
-    if (bgmInputSet.has(i)) {
+    // Loop BGM & ambience bed inputs infinitely so any segment duration is seamlessly covered.
+    if (loopedInputSet.has(i)) {
       inputArgs.push("-stream_loop", "-1");
     }
     inputArgs.push("-i", inputs[i]!);
@@ -194,13 +261,17 @@ export function buildMixFiltergraph(resolved: ResolvedMixPlan): {
   const chains: string[] = [];
   const fmt = "aformat=sample_rates=48000:channel_layouts=stereo";
 
-  // 1. Dialogue bus
+  // 1. Dialogue bus with acoustic perspective preset, anti-click fade, and J-cut lead offset
   const dlgLabels: string[] = [];
   dialogueIndices.forEach(({ idx, cue }, i) => {
     const label = `dlg_${i}`;
+    const perspFilter = buildAcousticPerspectiveFilter(cue.perspective);
+    const fadeClause =
+      cue.crossfade_ms > 0 ? `,afade=t=in:st=0:d=${(cue.crossfade_ms / 1000).toFixed(3)}` : "";
+    const effectiveStartMs = Math.max(0, cue.start_ms - cue.audio_lead_ms);
     dlgLabels.push(`[${label}]`);
     chains.push(
-      `[${idx}:a]${fmt},volume=${cue.gain_db}dB,adelay=${cue.start_ms}|${cue.start_ms}[${label}]`,
+      `[${idx}:a]${fmt},${perspFilter}${fadeClause},volume=${cue.gain_db}dB,adelay=${effectiveStartMs}|${effectiveStartMs}[${label}]`,
     );
   });
 
@@ -257,17 +328,71 @@ export function buildMixFiltergraph(resolved: ResolvedMixPlan): {
       );
     }
 
-    chains.push(
-      `[bgm_raw][dlg_sc]sidechaincompress=` +
-        `threshold=${plan.ducking_threshold}:` +
-        `ratio=${plan.ducking_ratio}:` +
-        `attack=${plan.ducking_attack_ms}:` +
-        `release=${plan.ducking_release_ms}:` +
-        `makeup=1[bgm_ducked]`,
-    );
+    if (plan.bgm_cuts.length > 0) {
+      chains.push(
+        `[bgm_raw][dlg_sc]sidechaincompress=` +
+          `threshold=${plan.ducking_threshold}:` +
+          `ratio=${plan.ducking_ratio}:` +
+          `attack=${plan.ducking_attack_ms}:` +
+          `release=${plan.ducking_release_ms}:` +
+          `makeup=1[bgm_ducked_pre]`,
+      );
+      const cutFilters = plan.bgm_cuts.map(
+        (c) =>
+          `volume=enable='between(t,${(c.start_ms / 1000).toFixed(3)},${(c.end_ms / 1000).toFixed(3)})':volume=0`,
+      );
+      chains.push(`[bgm_ducked_pre]${cutFilters.join(",")}[bgm_ducked]`);
+    } else {
+      chains.push(
+        `[bgm_raw][dlg_sc]sidechaincompress=` +
+          `threshold=${plan.ducking_threshold}:` +
+          `ratio=${plan.ducking_ratio}:` +
+          `attack=${plan.ducking_attack_ms}:` +
+          `release=${plan.ducking_release_ms}:` +
+          `makeup=1[bgm_ducked]`,
+      );
+    }
     finalMixLabels.push("[bgm_ducked]");
   } else {
     finalMixLabels.push("[dlg_bus]");
+  }
+
+  // 2b. Layer 1 World Ambience Bed (-34 to -40 dBFS) & optional room tone (-55 dBFS)
+  if (ambienceIndices.length > 0) {
+    const ambLabels: string[] = [];
+    ambienceIndices.forEach(({ idx, bed }, i) => {
+      const label = `amb_${i}`;
+      const durSec = (bed.duration_ms / 1000).toFixed(3);
+      const fadeInSec = (Math.min(bed.fade_in_ms, bed.duration_ms / 2) / 1000).toFixed(3);
+      const fadeOutDurMs = Math.min(bed.fade_out_ms, bed.duration_ms / 2);
+      const fadeOutStartSec = ((bed.duration_ms - fadeOutDurMs) / 1000).toFixed(3);
+      const fadeOutSec = (fadeOutDurMs / 1000).toFixed(3);
+      ambLabels.push(`[${label}]`);
+      chains.push(
+        `[${idx}:a]${fmt},atrim=0:${durSec},asetpts=PTS-STARTPTS,` +
+          `afade=t=in:st=0:d=${fadeInSec},` +
+          `afade=t=out:st=${fadeOutStartSec}:d=${fadeOutSec},` +
+          `volume=${bed.gain_db}dB,` +
+          `adelay=${bed.start_ms}|${bed.start_ms}[${label}]`,
+      );
+    });
+    if (ambLabels.length === 1) {
+      chains.push(`${ambLabels[0]}anull[amb_bus]`);
+    } else {
+      chains.push(
+        `${ambLabels.join("")}amix=inputs=${ambLabels.length}:duration=longest:normalize=0[amb_bus]`,
+      );
+    }
+    finalMixLabels.push("[amb_bus]");
+  }
+
+  if (plan.enable_room_tone && effectivePadMs !== undefined) {
+    const durSec = (effectivePadMs / 1000).toFixed(3);
+    const amp = Math.pow(10, plan.room_tone_dbfs / 20).toFixed(6);
+    chains.push(
+      `anoisesrc=d=${durSec}:c=pink:r=48000:a=${amp},aformat=sample_rates=48000:channel_layouts=stereo[room_tone]`,
+    );
+    finalMixLabels.push("[room_tone]");
   }
 
   // 3. SFX bus
@@ -401,6 +526,12 @@ export async function mixAndMasterEpisode(
         filterComplex,
         "-map",
         outputLabel,
+        "-map_metadata",
+        "-1",
+        "-fflags",
+        "+bitexact",
+        "-flags:a",
+        "+bitexact",
         "-c:a",
         "pcm_s24le",
         "-ar",
@@ -447,6 +578,12 @@ export async function mixAndMasterEpisode(
         preMasterPath,
         "-af",
         loudnormPass2,
+        "-map_metadata",
+        "-1",
+        "-fflags",
+        "+bitexact",
+        "-flags:a",
+        "+bitexact",
         "-ar",
         "48000",
         "-c:a",

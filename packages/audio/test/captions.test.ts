@@ -7,9 +7,12 @@ import {
   fromAsrJsonToWords,
   generateCaptionPages,
   generateMultiTrackSrts,
+  generateRebasedShortSrt,
   generateSrt,
   mergeCaptionSequences,
   proportionalAlignText,
+  stripSubtitleControlTags,
+  stylizeCaptionProfanity,
   wordsToRemotionCaptions,
 } from "../src/index.js";
 
@@ -193,5 +196,31 @@ describe("caption alignment, multi-track SRT, and TikTok pages", () => {
       fallback.map((w) => w.text),
       ["Kamchatka", "fired", "again."],
     );
+  });
+
+  it("masks hard profanity display-only (preserving blood/kill/war), strips TTS tags, and rebases Short SRT to 00:00:00,000", () => {
+    assert.equal(
+      stylizeCaptionProfanity("What the fucking shit! Blood and war kill no one."),
+      "What the f*cking sh*t! Blood and war kill no one.",
+    );
+    assert.equal(
+      stripSubtitleControlTags("[DEADPAN] <laugh> [BGM CUT] Wait (sighs) what? [BEAT 0.4s]"),
+      "Wait what?",
+    );
+
+    const masterCaptions = [
+      { text: "Intro", startMs: 0, endMs: 800, timestampMs: 0, confidence: 1 },
+      { text: "[BGM CUT]", startMs: 9900, endMs: 10000, timestampMs: 9900, confidence: 1 },
+      { text: "Fucking", startMs: 10000, endMs: 10500, timestampMs: 10000, confidence: 1 },
+      { text: "blood", startMs: 10550, endMs: 11000, timestampMs: 10550, confidence: 1 },
+      { text: "<laugh>", startMs: 11010, endMs: 11100, timestampMs: 11010, confidence: 1 },
+      { text: "war!", startMs: 11150, endMs: 11800, timestampMs: 11150, confidence: 1 },
+    ];
+    const shortSrt = generateRebasedShortSrt(masterCaptions, 10000, 12000);
+    assert.match(shortSrt, /^1\n00:00:00,000 --> 00:00:01,800/m);
+    assert.ok(shortSrt.includes("F*cking blood war!"));
+    assert.equal(shortSrt.includes("BGM CUT"), false);
+    assert.equal(shortSrt.includes("<laugh>"), false);
+    assert.equal(shortSrt.includes("Intro"), false);
   });
 });

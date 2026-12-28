@@ -57,10 +57,10 @@ function createTinyWavBuffer(
 describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and job exporter", () => {
   const config = loadStudioConfig();
 
-  it("routes all 4 approved models (incl. Indic-Speak attribution) and logs exact commercial licenses", () => {
+  it("routes v2 Apache-2.0 models (incl. 2-speaker dia_1_6b + Indic-Speak attribution) and logs exact commercial licenses", () => {
     const locks = {
       villain: {
-        engine: "chatterbox_multilingual" as const,
+        engine: "voxcpm2" as const,
         voice_id: "villain_clone_01",
         speed: 0.95,
       },
@@ -70,50 +70,65 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
       { line_id: "l1", character_id: "narrator", text: "[laughs] Wait what?" },
       { config, language: "en", computeTarget: "kaggle", characterVoiceLocks: locks },
     );
-    assert.equal(enKaggle.engine, "orpheus_3b");
-    assert.equal(enKaggle.repoId, "canopylabs/orpheus-3b-0.1-ft");
-    assert.equal(enKaggle.repoUrl, "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft");
+    assert.equal(enKaggle.engine, "qwen3_tts");
+    assert.equal(enKaggle.repoId, "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign");
     assert.equal(enKaggle.license, "Apache-2.0");
 
     const hiKaggle = resolveVoiceForLine(
       { line_id: "l2", character_id: "hero", text: "[sighs] Arre yaar!" },
       { config, language: "hinglish", computeTarget: "kaggle", characterVoiceLocks: locks },
     );
-    assert.equal(hiKaggle.engine, "maya2_native");
-    assert.equal(hiKaggle.repoId, "maya-research/maya2-native");
+    assert.equal(hiKaggle.engine, "voxcpm2");
+    assert.equal(hiKaggle.repoId, "openbmb/VoxCPM2");
     assert.equal(hiKaggle.license, "Apache-2.0");
 
     const hiLocal = resolveVoiceForLine(
       { line_id: "l3", character_id: "hero", text: "[laughs] नमस्ते दोस्त!" },
       { config, language: "hi", computeTarget: "local", characterVoiceLocks: locks },
     );
-    assert.equal(hiLocal.engine, "indic_speak");
-    assert.equal(hiLocal.repoId, "bodhan-ai/indic-speak");
-    assert.equal(hiLocal.license, "Indic-Open-Model-1.0");
+    assert.equal(hiLocal.engine, "indic_parler_tts");
+    assert.equal(hiLocal.repoId, "ai4bharat/indic-parler-tts");
+    assert.equal(hiLocal.license, "Apache-2.0");
     assert.equal(hiLocal.ttsText, "नमस्ते दोस्त!");
 
-    const hinglishLocal = resolveVoiceForLine(
-      { line_id: "l4", character_id: "hero", text: "[sighs] Kya scene hai?" },
-      { config, language: "hinglish", computeTarget: "local", characterVoiceLocks: locks },
+    const skitDia = resolveVoiceForLine(
+      { line_id: "l3b", character_id: "duo", text: "[S1] Wait. [S2] [laughs] No.", two_speaker: true },
+      { config, language: "en", computeTarget: "kaggle" },
     );
-    assert.equal(hinglishLocal.engine, "indic_speak");
-    assert.equal(hinglishLocal.repoId, "bodhan-ai/indic-speak");
-    assert.equal(hinglishLocal.license, "Indic-Open-Model-1.0");
-    assert.equal(hinglishLocal.ttsText, "Kya scene hai?");
+    assert.equal(skitDia.engine, "dia_1_6b");
+    assert.equal(skitDia.ttsText, "[S1] Wait. [S2] (laughs) No.");
+
+    const indicLocked = resolveVoiceForLine(
+      { line_id: "l4", character_id: "sidekick", text: "[sighs] Kya scene hai?" },
+      {
+        config,
+        language: "hinglish",
+        computeTarget: "local",
+        characterVoiceLocks: {
+          sidekick: { engine: "indic_speak", voice_id: "Amit", speed: 1.0 },
+        },
+      },
+    );
+    assert.equal(indicLocked.engine, "indic_speak");
+    assert.equal(indicLocked.repoId, "bodhan-ai/indic-speak");
+    assert.equal(indicLocked.license, "Indic-Open-Model-1.0");
+    assert.equal(indicLocked.ttsText, "Kya scene hai?");
 
     const locked = resolveVoiceForLine(
       { line_id: "l5", character_id: "villain", text: "You are too late." },
       { config, language: "en", computeTarget: "kaggle", characterVoiceLocks: locks },
     );
     assert.equal(locked.source, "character_bible_lock");
-    assert.equal(locked.engine, "chatterbox_multilingual");
-    assert.equal(locked.repoId, "ResembleAI/chatterbox");
-    assert.equal(locked.license, "MIT");
+    assert.equal(locked.engine, "voxcpm2");
+    assert.equal(locked.repoId, "openbmb/VoxCPM2");
+    assert.equal(locked.license, "Apache-2.0");
 
     const licenseEntries = buildVoiceLicenseEntries([
       enKaggle,
       hiKaggle,
       hiLocal,
+      skitDia,
+      indicLocked,
       locked,
     ]);
     assert.ok(licenseEntries.every((e) => typeof e.source_url === "string" && e.source_url.startsWith("https://")));
@@ -125,15 +140,15 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
     );
 
     const manifest = createEpisodeLicenseManifest({
-      episode_id: "ep_all_4_voices",
+      episode_id: "ep_all_v2_voices",
       category: "comedy",
       entries: licenseEntries,
     });
     assert.equal(manifest.commercial_safe, true);
-    assert.equal(manifest.entries.length, 4);
+    assert.equal(manifest.entries.length, 6);
   });
 
-  it("rejects banned models and Kokoro-82M inside character voice locks and blocks Maya locally", () => {
+  it("hard-bans Chatterbox, rejects banned models + Kokoro-82M, and blocks cloud-primary engines locally", () => {
     const disallowed = [
       "coqui/XTTS-v2",
       "rany2/edge-tts",
@@ -142,6 +157,9 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
       "microsoft/VibeVoice-1.5B",
       "nari-labs/Dia2-2B",
       "black-forest-labs/FLUX.2-klein-9B",
+      "ResembleAI/chatterbox",
+      "chatterbox_multilingual",
+      "maya2_native",
       "Kokoro-82M",
       "hexgrad/kokoro_82m",
     ];
@@ -162,7 +180,9 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
         `expected lock for "${model}" to be rejected`,
       );
     }
-    assert.throws(() => createLocalTtsAdapter("maya2_native"), /cloud GPU primary/i);
+    assert.throws(() => createLocalTtsAdapter("voxcpm2"), /cloud GPU primary/i);
+    assert.throws(() => createLocalTtsAdapter("qwen3_tts"), /cloud GPU primary/i);
+    assert.throws(() => createLocalTtsAdapter("dia_1_6b"), /cloud GPU primary/i);
   });
 
   it("enforces interactive 80% Kaggle GPU quota prompt policy", () => {
@@ -185,7 +205,7 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
       "[laughs] भाई, seriously?! [sighs]",
     );
     assert.equal(
-      normalizeDialogueText(raw, { target: "tts", engine: "maya2_native", language: "hinglish" }),
+      normalizeDialogueText(raw, { target: "tts", engine: "voxcpm2", language: "hinglish" }),
       "[laughs] भाई, seriously?! [sighs]",
     );
     assert.equal(
@@ -358,7 +378,7 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
         job.lines.map((l) => l.line_id),
         ["l2", "l4"],
       );
-      assert.equal(job.lines[0]?.repo_id, "canopylabs/orpheus-3b-0.1-ft");
+      assert.equal(job.lines[0]?.repo_id, "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -370,7 +390,7 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
     assert.doesNotMatch(workerSrc, /return\s+3\b/, "tts_worker.py must not contain exit-code-3 stub");
 
     const dummySecret = "hf_test_secret_12345";
-    for (const engine of ["orpheus_3b", "indic_speak", "chatterbox_multilingual"]) {
+    for (const engine of ["orpheus_3b", "indic_parler_tts", "indic_speak"]) {
       try {
         const { stdout } = await execFileAsync(
           "python3",

@@ -64,7 +64,7 @@ export class OrpheusLocalAdapter implements TtsAdapter {
   }
 }
 
-export type LocalPythonEngine = "orpheus_3b" | "indic_speak" | "chatterbox_multilingual";
+export type LocalPythonEngine = "orpheus_3b" | "indic_parler_tts" | "indic_speak";
 
 export function defaultPythonWorkerPath(): string {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -187,12 +187,14 @@ export function createLocalTtsAdapter(
 ): TtsAdapter {
   switch (engine) {
     case "orpheus_3b":
+    case "indic_parler_tts":
     case "indic_speak":
-    case "chatterbox_multilingual":
       return new PythonWorkerTtsAdapter(engine, options);
-    case "maya2_native":
+    case "voxcpm2":
+    case "qwen3_tts":
+    case "dia_1_6b":
       throw new Error(
-        "Maya 2 Native (Maya3) is a cloud GPU primary engine. Export uncached lines with exportDialogueJob() for Kaggle/Colab execution instead of running locally.",
+        `${engine} is a cloud GPU primary engine. Export uncached lines with exportDialogueJob() for Kaggle/Colab execution instead of running locally.`,
       );
   }
 }
