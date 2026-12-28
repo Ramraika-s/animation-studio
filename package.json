@@ -22,6 +22,7 @@
     "fetch:cc0-audio": "tsx packages/audio/src/scripts/fetch-cc0-audio.ts",
     "studio": "npx remotion studio packages/renderer/src/index.ts",
     "verify:scene": "tsx packages/renderer/src/scripts/verify-scene.ts",
+    "qa:visual": "tsx packages/renderer/src/scripts/qa-visual.ts",
     "render:episode": "tsx packages/renderer/src/scripts/render-episode.ts"
   },
   "devDependencies": {

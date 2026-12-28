@@ -206,7 +206,7 @@ export function generateColabForgeNotebook(
     master_image_path: sanitizedMaster,
   };
   const workerCode = readFileSync(resolveWorkerScript("kaggle_forge_worker.py"), "utf8");
-  const maxWallClock = options?.maxWallClockSec ?? 1800;
+  const maxWallClock = options?.maxWallClockSec ?? 5400;
   const notebookName = `colab_forge_${job.job_id}.ipynb`;
 
   const notebook = buildNotebookEnvelope(notebookName, [
@@ -266,7 +266,7 @@ export function generateColabAudioForgeNotebook(
   const rawJob = JSON.parse(readFileSync(resolve(audioForgeJobPath), "utf8")) as unknown;
   const job = AudioForgeJobSchema.parse(rawJob);
   const workerCode = readFileSync(resolveWorkerScript("kaggle_audio_forge_worker.py"), "utf8");
-  const maxWallClock = options?.maxWallClockSec ?? 1800;
+  const maxWallClock = options?.maxWallClockSec ?? 5400;
   const notebookName = `colab_audio_forge_${job.job_id}.ipynb`;
 
   const notebook = buildNotebookEnvelope(notebookName, [

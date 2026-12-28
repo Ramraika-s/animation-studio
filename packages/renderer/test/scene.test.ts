@@ -137,6 +137,7 @@ function makeValidDarkRomanceScene(dir: string) {
         camera: { shot_type: "wide", zoom: 1.0, pan_x: 0, pan_y: 0, shake: 0, transition: "cut", transition_duration_ms: 0 },
         location_id: "penthouse",
         location_variant: "rain",
+        atmosphere: { rain: true, dust: false, vignette: 0.45 },
         characters: [{ character_id: "aria", slot: "center", facing: "right", pose: "idle", expression: "neutral", is_speaking: true, props: [] }],
         props: [],
         bgm_mood: "tense",
@@ -149,6 +150,7 @@ function makeValidDarkRomanceScene(dir: string) {
         camera: { shot_type: "medium", zoom: 1.15, pan_x: 0, pan_y: 0, shake: 0, transition: "crossfade", transition_duration_ms: 300 },
         location_id: "penthouse",
         location_variant: "rain",
+        atmosphere: { rain: true, dust: false, vignette: 0.45 },
         characters: [{ character_id: "aria", slot: "center", facing: "right", pose: "idle", expression: "neutral", is_speaking: true, props: [] }],
         props: [],
         bgm_mood: "tense",
@@ -161,6 +163,7 @@ function makeValidDarkRomanceScene(dir: string) {
         camera: { shot_type: "closeup", zoom: 1.35, pan_x: 0, pan_y: -0.1, shake: 0, transition: "cut", transition_duration_ms: 0 },
         location_id: "penthouse",
         location_variant: "rain",
+        atmosphere: { rain: true, dust: false, vignette: 0.45 },
         characters: [{ character_id: "aria", slot: "center", facing: "right", pose: "idle", expression: "neutral", is_speaking: true, props: [] }],
         props: [],
         sfx_cues: [],
@@ -172,6 +175,7 @@ function makeValidDarkRomanceScene(dir: string) {
         camera: { shot_type: "extreme_closeup", zoom: 1.5, pan_x: 0, pan_y: -0.2, shake: 0, transition: "cut", transition_duration_ms: 0 },
         location_id: "penthouse",
         location_variant: "rain",
+        atmosphere: { rain: true, dust: false, vignette: 0.45 },
         characters: [{ character_id: "aria", slot: "center", facing: "right", pose: "idle", expression: "neutral", is_speaking: true, props: [] }],
         props: [],
         sfx_cues: [],
@@ -393,6 +397,7 @@ describe("EpisodeSceneSchema & verify:scene anti-template + Checkpoint 2 gate", 
         },
         location_id: "penthouse",
         location_variant: "rain",
+        motion_preset: "ken_burns_in" as const,
         characters: [
           {
             character_id: "aria",
@@ -436,6 +441,124 @@ describe("EpisodeSceneSchema & verify:scene anti-template + Checkpoint 2 gate", 
       const failRes = verifyScene(overShortScene, { baseDir: dir, audioLibraryPath: audioLibPath });
       assert.equal(failRes.valid, false);
       assert.ok(failRes.errors.some((e) => /too_long.*61\.0s/i.test(e)));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects >5.0s static 16:9 holds, >3.5s static 9:16 Short holds, blank/empty Short stretches, and flags Short boundary bleeds", () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-scene-static-"));
+    try {
+      const { scene, audioLibPath } = makeValidDarkRomanceScene(dir);
+
+      // 1. Static 16:9 hold (> 5.0s with no motion, overlay, atmosphere, or visual_beats) MUST fail
+      const static16x9 = structuredClone(scene);
+      static16x9.shorts_clips = [];
+      delete (static16x9.timeline[0] as Record<string, unknown>).atmosphere;
+      const res16 = verifyScene(static16x9, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.equal(res16.valid, false);
+      assert.ok(res16.errors.some((e) => /Static hold violation \(16:9\)/i.test(e)));
+
+      // Adding spaced visual_beats <= 5.0s apart makes that 15s shot pass!
+      const beat16x9 = structuredClone(static16x9);
+      (beat16x9.timeline[0] as Record<string, unknown>).visual_beats = [
+        { kind: "stamp", at_ms: 4500, text: "CONFIRMED" },
+        { kind: "counter", at_ms: 9500, from_value: 0, to_value: 42, unit: "SHIPS" },
+        { kind: "punch_zoom", at_ms: 13500, zoom_boost: 0.1 },
+      ];
+      const beat16Res = verifyScene(beat16x9, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.equal(beat16Res.valid, true, beat16Res.errors.join("\n"));
+
+      // 2. Static 9:16 hold (> 3.5s) MUST fail
+      const shortShots = Array.from({ length: 15 }, (_, i) => ({
+        shot_id: `sh_${i + 1}`,
+        start_ms: i * 4000,
+        end_ms: (i + 1) * 4000,
+        camera: {
+          shot_type: (["wide", "medium", "closeup"] as const)[i % 3]!,
+          zoom: 1.0 + (i % 3) * 0.15,
+          pan_x: 0,
+          pan_y: 0,
+          shake: 0,
+          transition: "cut" as const,
+          transition_duration_ms: 0,
+        },
+        location_id: "penthouse",
+        location_variant: "rain",
+        characters: [{ character_id: "aria", slot: "center" as const, facing: "right" as const, pose: "idle", expression: "neutral", is_speaking: true, props: [] }],
+        props: [],
+        sfx_cues: [],
+      }));
+      const static9x16 = {
+        ...structuredClone(scene),
+        timeline: shortShots,
+        shorts_clips: [
+          { short_id: "s9", title: "Static 4s", hook_line: "Too static", start_ms: 0, end_ms: 36000, reframe_strategy: "active_speaker" as const },
+        ],
+      };
+      const res9 = verifyScene(static9x16, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.equal(res9.valid, false);
+      assert.ok(res9.errors.some((e) => /Static hold violation \(9:16\)/i.test(e)));
+
+      // 3. Empty-background Short stretch (> 3.5s with characters: [] and no map/cutaway/beats) MUST fail
+      const emptyShort = {
+        ...structuredClone(static9x16),
+        timeline: static9x16.timeline.map((s) => ({
+          ...s,
+          motion_preset: "ken_burns_in" as const,
+          characters: [],
+        })),
+      };
+      const emptyRes = verifyScene(emptyShort, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.equal(emptyRes.valid, false);
+      assert.ok(emptyRes.errors.some((e) => /Blank\/empty visual stretch in Short/i.test(e)));
+
+      // 4. Short boundary micro-bleed (160ms trailing overlap into next shot) produces a clear warning
+      const bleedScene = structuredClone(scene);
+      bleedScene.shorts_clips = [
+        { short_id: "bleed_short", title: "Bleed", hook_line: "Wait", start_ms: 15000, end_ms: 45160, reframe_strategy: "active_speaker" },
+      ];
+      const bleedRes = verifyScene(bleedScene, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.equal(bleedRes.valid, true, bleedRes.errors.join("\n"));
+      assert.ok(bleedRes.warnings.some((w) => /160ms boundary bleed/i.test(w)));
+
+      // 5. Completely blank shot (no bg/bible/map/char/cutaway/beats) MUST fail
+      const blankShotScene = {
+        ...scene,
+        category: "history",
+        style_pack: "oversimplified_vector",
+        lip_sync_mode: "rhubarb_mouth_flaps" as const,
+        character_bibles: {},
+        location_bibles: {},
+        shorts_clips: [],
+        timeline: [
+          {
+            shot_id: "blank_1",
+            start_ms: 0,
+            end_ms: 3000,
+            camera: { shot_type: "wide" as const, zoom: 1, pan_x: 0, pan_y: 0, shake: 0, transition: "cut" as const, transition_duration_ms: 0 },
+            location_id: "void",
+            location_variant: "day",
+            characters: [],
+            props: [],
+            sfx_cues: [],
+          },
+          {
+            shot_id: "blank_2",
+            start_ms: 3000,
+            end_ms: 6000,
+            camera: { shot_type: "closeup" as const, zoom: 1.2, pan_x: 0, pan_y: 0, shake: 0, transition: "cut" as const, transition_duration_ms: 0 },
+            location_id: "void",
+            location_variant: "day",
+            characters: [],
+            props: [],
+            sfx_cues: [],
+          },
+        ],
+      };
+      const blankRes = verifyScene(blankShotScene, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.equal(blankRes.valid, false);
+      assert.ok(blankRes.errors.some((e) => /Blank frame violation/i.test(e)));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

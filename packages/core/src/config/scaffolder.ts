@@ -58,24 +58,21 @@ function toCamelCase(slug: string): string {
 function buildRuleMarkdown(categoryId: string, displayName: string, stylePack: string): string {
   return `---
 trigger: model_decision
-description: Apply when writing, storyboarding, designing assets, timing audio/cuts, or reviewing episodes and Shorts in the ${categoryId} category (${stylePack} style pack).
+description: Apply ONLY when working on the ${categoryId} category (${stylePack} style pack) for scripting, visuals, pacing, thumbnails, or episode/Short review. Do NOT load for unrelated categories.
 ---
 
 # ${displayName} Quality Bar (\`${stylePack}\`)
 
-## Visual & Atmospheric Outcome
-- Maintain a cohesive, hand-crafted aesthetic distinct to **${displayName}** — never generic AI morphing or flat slideshow stills.
-- Enforce the shared anti-AI visual bar: 12 fps character animation cadence on a 24 fps timeline, intentional framing shifts (minimum 3–5 per minute), and native \`9:16\` Shorts re-composition.
-- Keep foreground subjects cleanly separated from backgrounds using palette contrast, rim lighting, or bold ink outlines matched to \`studio_config.json\`.
+**Scope:** \`${categoryId}\` ONLY. Read \`brand_profile\`, \`active_language\`, caption burn-in flags, and \`voice_routing\` from \`studio_config.json\`.
 
-## Storytelling & Pacing
-- Open with a clear 5-second visual hook before exposition.
-- Give emotional reveals, punchlines, or dramatic beats intentional holds and breathing room.
-- Structure long-form episodes (\`9–15 min\`) with clean chapter escalation, natural 1-second mid-roll chapter breathers, and 2–4 self-contained 30–60s Shorts highlights.
+## Target Outcomes
+- **Cohesive Visual Craft:** Deliver intentional, human-directed 2D animation distinct to **${displayName}** at \`24 fps\` master / \`12 fps\` character cadence with continuous visual life and \`>= 3–5\` purposeful framing shifts/min.
+- **Kinetic Storytelling & Shorts:** Open with an immediate \`0–2s\` hook, escalate across acts/chapters with natural 1s mid-roll breathers, and cut \`2–4\` standalone full-bleed \`9:16\` Shorts (\`30–60s\`, \`<= 3.5s\` visual beat refresh) plus clamped \`3–5\` word thumbnails with real hero art.
+- **Audio & Commercial Safety:** Master to \`-14 LUFS\`, lock captions to canonical script text, and ship a validated \`licenses.json\` using only the 9 allowlisted commercial licenses.
 
-## Audio & Licensing
-- Follow \`studio_config.json\` for default \`active_language\`, per-language caption burn-in flags (\`en\` ON, \`hi\`/\`hinglish\` OFF, \`export_srt: true\`), \`voice_routing\`, and \`-14 LUFS\` mastering.
-- Log every voice model, image model, music track, SFX, and font in the episode's \`licenses.json\` using only allowlisted commercial licenses.
+## Hard Never-Dos
+- **NEVER** ship solid-color background voids, empty thumbnail frames, overflowing thumbnail text, or static holds past \`5.0s\` (\`16:9\`) or \`3.5s\` (\`9:16\`).
+- **NEVER** bypass Checkpoint 1/3 visual QA contact-sheet review, use banned models, or load unrelated genre rules/skills.
 `;
 }
 

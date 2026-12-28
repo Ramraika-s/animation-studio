@@ -11,6 +11,7 @@ import { generateYouTubeMetadata } from "../packaging/metadata.js";
 import type { ThumbnailVariant } from "../scene/schema.js";
 import { verifySceneFile } from "../scene/verify.js";
 import { stageEpisodePublicAssets } from "./staging.js";
+import { verifyVisualQaReport } from "./visual-qa.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -27,6 +28,8 @@ export interface RenderEpisodeOptions {
   outputDir: string;
   vaapi?: boolean;
   entryPoint?: string;
+  requireVisualQa?: boolean;
+  qaReportPath?: string;
 }
 
 export interface RenderEpisodeResult {
@@ -95,6 +98,15 @@ export async function renderEpisodePipeline(
   const check = verifySceneFile(options.scenePath);
   if (!check.valid || !check.scene) {
     throw new Error(`verify:scene failed:\n  - ${check.errors.join("\n  - ")}`);
+  }
+
+  // Enforce Visual QA Contact Sheet gate when required (default in CLI before full MP4 export).
+  if (options.requireVisualQa) {
+    const qaPath = options.qaReportPath ?? join(resolve(options.outputDir), "qa_report.json");
+    const qaCheck = verifyVisualQaReport(options.scenePath, qaPath);
+    if (!qaCheck.valid) {
+      throw new Error(`Visual QA gate failed:\n  - ${qaCheck.errors.join("\n  - ")}`);
+    }
   }
 
   const sceneDir = dirname(resolve(options.scenePath));

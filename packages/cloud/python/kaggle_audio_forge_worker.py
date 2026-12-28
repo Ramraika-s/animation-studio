@@ -453,7 +453,7 @@ def main(argv: list[str] | None = None) -> int:
         default="kaggle",
         choices=["kaggle", "colab_fallback", "local"],
     )
-    parser.add_argument("--max-wall-clock-sec", type=int, default=1800)
+    parser.add_argument("--max-wall-clock-sec", type=int, default=5400)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--devices", type=int, default=None)
     parser.add_argument("--mock-backend", action="store_true")

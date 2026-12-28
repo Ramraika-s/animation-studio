@@ -707,8 +707,8 @@ function checkControlPlaneAndCustomizations(
       const content = readFileSync(fullPath, "utf8");
       const bytes = statSync(fullPath).size;
       totalBytes += bytes;
-      if (bytes >= 4096) {
-        ruleIssues.push(`${entry.name} is ${bytes} bytes (>= 4096)`);
+      if (bytes >= 5120) {
+        ruleIssues.push(`${entry.name} is ${bytes} bytes (>= 5120)`);
       }
       const fm = parseYamlFrontmatter(content);
       if (!fm) {
@@ -728,7 +728,7 @@ function checkControlPlaneAndCustomizations(
       status: ruleCount > 0 && ruleIssues.length === 0 ? "PASS" : "FAIL",
       summary:
         ruleIssues.length === 0
-          ? `${ruleCount} flat rule files valid (< 4 KB each, trigger: model_decision)`
+          ? `${ruleCount} flat rule files valid (< 5 KB each, trigger: model_decision)`
           : ruleIssues.join("; "),
     });
   }

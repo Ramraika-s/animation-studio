@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,6 +29,14 @@ import {
 import { INDIC_SPEAK_ATTRIBUTION, formatYouTubeTimestamp, generateYouTubeMetadata } from "../src/packaging/metadata.js";
 import { buildVaapiFfmpegArgs, reencodeWithVaapi, renderEpisodePipeline } from "../src/render/pipeline.js";
 import { stageEpisodePublicAssets, stageGenreFontsIntoPublic } from "../src/render/staging.js";
+import {
+  SHORT_QA_SAMPLE_POINTS,
+  analyzeFrameVariance,
+  buildVisualQaSamplePlan,
+  composeVisualQaContactSheet,
+  computeFileSha256,
+  verifyVisualQaReport,
+} from "../src/render/visual-qa.js";
 
 const BRAND = {
   primary: "#1A1025",
@@ -736,7 +745,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
           expression: "shocked",
           is_speaking: true,
           props: ["codfish"],
-          rig_overrides: { hat: "top_hat", outfit_color: "#8D6E48", ink_color: "#1C2522" },
+          rig_overrides: { hat: "top_hat" as const, outfit_color: "#8D6E48", ink_color: "#1C2522" },
         },
       ],
     };
@@ -753,8 +762,8 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     });
     const lipsyncByCharacter = {
       british_skipper: [
-        { start: 0, end: 259.0, value: "X" },
-        { start: 259.131, end: 259.271, value: "E" },
+        { start: 0, end: 259.0, value: "X" as const },
+        { start: 259.131, end: 259.271, value: "E" as const },
       ],
     };
 
@@ -787,5 +796,163 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
       }) as ReactElement,
     );
     assert.doesNotMatch(silentHtml, /fill="#7B2428"/, "non-speaking puppet must stay closed neutral");
+  });
+
+  it("renders continuous Ken Burns drift, visual beat stamps/counters/punch-zooms, and 9:16 subject re-centering in oversimplified_vector", () => {
+    const baseScene = makeTwoShotScene("oversimplified_vector", "rhubarb_mouth_flaps");
+    const dynamicShot = {
+      ...baseScene.timeline[0]!,
+      start_ms: 0,
+      end_ms: 6000,
+      location_image_src: "locations/north_sea.png",
+      motion_preset: "ken_burns_in" as const,
+      visual_beats: [
+        { kind: "stamp" as const, at_ms: 500, duration_ms: 2500, text: "DIRECT HIT", subtext: "OWN CRUISER" },
+        { kind: "counter" as const, at_ms: 1500, duration_ms: 3500, text: "SHELLS FIRED", from_value: 0, to_value: 500, unit: "ROUNDS" },
+        { kind: "punch_zoom" as const, at_ms: 2000, duration_ms: 400, zoom_boost: 0.14 },
+      ],
+    };
+
+    const layout = computeResponsiveLayout({
+      aspect: "9:16",
+      characters: dynamicShot.characters,
+      reframeStrategy: "active_speaker",
+      camera: dynamicShot.camera,
+      shotProgress: 0.1,
+    });
+    const earlyHtml = renderToStaticMarkup(
+      getStylePack("oversimplified_vector").renderShot({
+        scene: baseScene,
+        shot: dynamicShot,
+        frame: 6,
+        localFrame: 6,
+        timeMs: 600,
+        shotProgress: 0.1,
+        layout,
+        brand: BRAND,
+      }) as ReactElement,
+    );
+    const midHtml = renderToStaticMarkup(
+      getStylePack("oversimplified_vector").renderShot({
+        scene: baseScene,
+        shot: dynamicShot,
+        frame: 50,
+        localFrame: 50,
+        timeMs: 2100,
+        shotProgress: 0.85,
+        layout,
+        brand: BRAND,
+      }) as ReactElement,
+    );
+
+    assert.match(earlyHtml, /data-layer="ken-burns-bg"/);
+    assert.match(earlyHtml, /data-beat-kind="stamp"/);
+    assert.match(earlyHtml, /DIRECT HIT/);
+    assert.match(midHtml, /data-beat-kind="counter"/);
+    assert.match(midHtml, /ROUNDS/);
+    assert.match(midHtml, /data-layer="character-stage"/);
+    // Background transform changes across shotProgress (continuous Ken Burns drift)
+    const earlyBg = earlyHtml.match(/data-layer="ken-burns-bg"[^>]*style="[^"]*transform:([^;"]+)/)?.[1];
+    const midBg = midHtml.match(/data-layer="ken-burns-bg"[^>]*style="[^"]*transform:([^;"]+)/)?.[1];
+    assert.ok(earlyBg && midBg && earlyBg !== midBg, "Ken Burns background transform must animate over shotProgress");
+  });
+
+  it("plans 5-point Visual QA across all 4 Shorts, detects blank vs varied PNGs, composes contact sheet & gates rendering", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "anim-studio-vqa-"));
+    try {
+      const scene = makeTwoShotScene("oversimplified_vector", "rhubarb_mouth_flaps");
+      scene.shorts_clips = [
+        { short_id: "short_01", title: "S1", hook_line: "H1", start_ms: 0, end_ms: 35000, reframe_strategy: "active_speaker" },
+        { short_id: "short_02", title: "S2", hook_line: "H2", start_ms: 20000, end_ms: 55000, reframe_strategy: "dramatic_pan" },
+        { short_id: "short_03", title: "S3", hook_line: "H3", start_ms: 40000, end_ms: 80000, reframe_strategy: "vertical_split_screen" },
+        { short_id: "short_04", title: "S4", hook_line: "H4", start_ms: 60000, end_ms: 100000, reframe_strategy: "active_speaker" },
+      ];
+
+      const plan = buildVisualQaSamplePlan(scene);
+      assert.equal(plan.shortSampleRows.length, 4);
+      for (const row of plan.shortSampleRows) {
+        assert.equal(row.samples.length, SHORT_QA_SAMPLE_POINTS.length);
+        assert.deepEqual(
+          row.samples.map((s) => s.fraction),
+          [0.02, 0.25, 0.5, 0.75, 0.98],
+        );
+      }
+
+      // Generate a pure flat black PNG (must fail as blank/low-variance) and a rich testsrc PNG (must pass)
+      const blankPng = join(tmp, "blank.png");
+      const richPng = join(tmp, "rich.png");
+      execFileSync("ffmpeg", ["-y", "-f", "lavfi", "-i", "color=c=0x101414:s=320x180:d=1", "-frames:v", "1", blankPng], { stdio: "ignore" });
+      execFileSync("ffmpeg", ["-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:d=1", "-frames:v", "1", richPng], { stdio: "ignore" });
+
+      const blankMetrics = await analyzeFrameVariance(blankPng);
+      assert.equal(blankMetrics.isBlank, true);
+      assert.equal(blankMetrics.isLowVariance, true);
+
+      const richMetrics = await analyzeFrameVariance(richPng);
+      assert.equal(richMetrics.isBlank, false);
+      assert.equal(richMetrics.isLowVariance, false);
+
+      const sheetOut = join(tmp, "qa_sheet.png");
+      await composeVisualQaContactSheet({
+        title: "TEST VISUAL QA",
+        wideSamples: [{ kind: "16x9", id: "w1", label: "16:9 0%", imagePath: richPng, metrics: richMetrics }],
+        thumbnailSamples: [{ kind: "thumbnail", id: "t1", label: "THUMB 1", imagePath: richPng, metrics: richMetrics }],
+        shortRows: [
+          SHORT_QA_SAMPLE_POINTS.map((pt, i) => ({
+            kind: "short_9x16" as const,
+            id: `s1_${i}`,
+            label: `short_01 ${pt.label}`,
+            shortId: "short_01",
+            imagePath: richPng,
+            metrics: richMetrics,
+          })),
+        ],
+        outputPath: sheetOut,
+      });
+      assert.equal(existsSync(sheetOut), true);
+
+      // Verify QA report gate: missing -> fail; incomplete Shorts -> fail; complete & matching hash -> pass
+      const scenePath = join(tmp, "scene.json");
+      const reportPath = join(tmp, "qa_report.json");
+      writeFileSync(scenePath, JSON.stringify(scene, null, 2), "utf8");
+      assert.equal(verifyVisualQaReport(scenePath, reportPath).valid, false);
+
+      const allShortSamples = scene.shorts_clips.flatMap((clip) =>
+        SHORT_QA_SAMPLE_POINTS.map((pt, i) => ({
+          kind: "short_9x16" as const,
+          id: `${clip.short_id}_${i}`,
+          label: `${clip.short_id} ${pt.label}`,
+          shortId: clip.short_id,
+          imagePath: richPng,
+          metrics: richMetrics,
+        })),
+      );
+      writeFileSync(
+        reportPath,
+        JSON.stringify({
+          schema_version: "1.0.0",
+          episode_id: scene.episode_id,
+          scene_sha256: computeFileSha256(scenePath),
+          generated_at: new Date().toISOString(),
+          passed: true,
+          contact_sheet_path: sheetOut,
+          shorts_inspected: scene.shorts_clips.map((c) => c.short_id),
+          blank_frames: [],
+          low_variance_frames: [],
+          duplicate_short_samples: [],
+          failure_reasons: [],
+          samples: allShortSamples,
+        }),
+        "utf8",
+      );
+      const ok = verifyVisualQaReport(scenePath, reportPath);
+      assert.equal(ok.valid, true, ok.errors.join("\n"));
+
+      // Mutating scene.json invalidates the QA report hash
+      writeFileSync(scenePath, JSON.stringify({ ...scene, title: "Changed Title" }, null, 2), "utf8");
+      assert.equal(verifyVisualQaReport(scenePath, reportPath).valid, false);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

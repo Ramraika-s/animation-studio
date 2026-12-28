@@ -132,6 +132,39 @@ export const AtmosphereSchema = z.strictObject({
 });
 export type Atmosphere = z.infer<typeof AtmosphereSchema>;
 
+export const MotionPresetSchema = z.enum([
+  "none",
+  "ken_burns_in",
+  "ken_burns_out",
+  "pan_left",
+  "pan_right",
+  "punch_zoom",
+]);
+export type MotionPreset = z.infer<typeof MotionPresetSchema>;
+
+export const VisualBeatKindSchema = z.enum([
+  "stamp",
+  "counter",
+  "headline",
+  "callout",
+  "punch_zoom",
+]);
+export type VisualBeatKind = z.infer<typeof VisualBeatKindSchema>;
+
+export const VisualBeatOverlaySchema = z.strictObject({
+  kind: VisualBeatKindSchema,
+  at_ms: z.number().int().nonnegative(),
+  duration_ms: z.number().int().positive().optional(),
+  text: z.string().min(1).optional(),
+  subtext: z.string().min(1).optional(),
+  from_value: z.number().optional(),
+  to_value: z.number().optional(),
+  unit: z.string().optional(),
+  accent_color: z.string().optional(),
+  zoom_boost: z.number().min(0.02).max(0.5).optional(),
+});
+export type VisualBeatOverlay = z.infer<typeof VisualBeatOverlaySchema>;
+
 export const ShotSfxCueSchema = z.strictObject({
   sfx_tag: z.string().min(1),
   offset_ms: z.number().int().nonnegative().default(0),
@@ -155,6 +188,8 @@ export const SceneShotSchema = z
     bgm_mood: z.string().min(1).optional(),
     sfx_cues: z.array(ShotSfxCueSchema).default([]),
     cutaway_text: z.string().optional(),
+    motion_preset: MotionPresetSchema.optional(),
+    visual_beats: z.array(VisualBeatOverlaySchema).optional(),
   })
   .superRefine((val, ctx) => {
     if (val.end_ms <= val.start_ms) {

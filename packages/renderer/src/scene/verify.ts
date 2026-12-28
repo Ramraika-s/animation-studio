@@ -18,12 +18,16 @@ import {
 
 export const MIN_FRAMING_SHIFTS_PER_MINUTE = 3.0;
 export const MAX_SHORT_DURATION_SECONDS = 60;
+export const MAX_STATIC_HOLD_16X9_MS = 5000;
+export const MAX_STATIC_HOLD_9X16_MS = 3500;
 
 export interface VerifySceneOptions {
   baseDir?: string;
   config?: StudioConfig;
   audioLibraryPath?: string;
   minFramingShiftsPerMinute?: number;
+  maxStaticHold16x9Ms?: number;
+  maxStaticHold9x16Ms?: number;
 }
 
 export interface VerifySceneResult {
@@ -52,6 +56,37 @@ function hasActiveAudioTag(library: AudioLibrary, kind: "bgm" | "sfx", tag: stri
   );
 }
 
+function hasExplicitMotionOrOverlay(shot: EpisodeScene["timeline"][number]): boolean {
+  return Boolean(
+    (shot.motion_preset && shot.motion_preset !== "none") ||
+      shot.camera.shake > 0 ||
+      shot.map_overlay ||
+      shot.cutaway_text ||
+      shot.atmosphere?.rain ||
+      shot.atmosphere?.dust,
+  );
+}
+
+function maxStaticSpanMs(
+  segStartMs: number,
+  segEndMs: number,
+  shot: EpisodeScene["timeline"][number],
+): number {
+  const beatTimes = (shot.visual_beats ?? [])
+    .map((b) => shot.start_ms + b.at_ms)
+    .filter((t) => t > segStartMs && t < segEndMs)
+    .sort((a, b) => a - b);
+
+  let prev = segStartMs;
+  let maxGap = 0;
+  for (const t of beatTimes) {
+    maxGap = Math.max(maxGap, t - prev);
+    prev = t;
+  }
+  maxGap = Math.max(maxGap, segEndMs - prev);
+  return maxGap;
+}
+
 export function verifyScene(
   sceneInput: unknown,
   options?: VerifySceneOptions,
@@ -59,6 +94,8 @@ export function verifyScene(
   const errors: string[] = [];
   const warnings: string[] = [];
   const minShiftsPerMin = options?.minFramingShiftsPerMinute ?? MIN_FRAMING_SHIFTS_PER_MINUTE;
+  const maxStatic16x9Ms = options?.maxStaticHold16x9Ms ?? MAX_STATIC_HOLD_16X9_MS;
+  const maxStatic9x16Ms = options?.maxStaticHold9x16Ms ?? MAX_STATIC_HOLD_9X16_MS;
 
   const parsed = EpisodeSceneSchema.safeParse(sceneInput);
   if (!parsed.success) {
@@ -148,6 +185,73 @@ export function verifyScene(
     }
   }
 
+  // 3b. Short9x16 timeline coverage (zero gaps / uncovered frames) & static-hold / blank checks
+  const sortedTimeline = [...scene.timeline].sort((a, b) => a.start_ms - b.start_ms);
+  for (const clip of scene.shorts_clips) {
+    const overlapping = sortedTimeline.filter(
+      (s) => s.end_ms > clip.start_ms && s.start_ms < clip.end_ms,
+    );
+    if (overlapping.length === 0) {
+      errors.push(
+        `Short "${clip.short_id}" (${clip.start_ms}ms–${clip.end_ms}ms) has zero covering timeline shots (completely blank/uncovered).`,
+      );
+      continue;
+    }
+
+    let cursor = clip.start_ms;
+    for (const shot of overlapping) {
+      const ovStart = Math.max(clip.start_ms, shot.start_ms);
+      const ovEnd = Math.min(clip.end_ms, shot.end_ms);
+      if (ovStart > cursor) {
+        errors.push(
+          `Short "${clip.short_id}" has an uncovered/blank timeline gap from ${cursor}ms to ${ovStart}ms.`,
+        );
+      }
+      cursor = Math.max(cursor, ovEnd);
+
+      const segDur = ovEnd - ovStart;
+      if (
+        segDur <= 250 &&
+        overlapping.length > 1 &&
+        (ovStart === clip.start_ms || ovEnd === clip.end_ms)
+      ) {
+        warnings.push(
+          `Short "${clip.short_id}" has a ${segDur}ms boundary bleed into shot "${shot.shot_id}" ` +
+            `(${(ovStart / 1000).toFixed(2)}s–${(ovEnd / 1000).toFixed(2)}s); align Short cuts cleanly to shot boundaries.`,
+        );
+      }
+
+      if (segDur > maxStatic9x16Ms) {
+        const relStartSec = ((ovStart - clip.start_ms) / 1000).toFixed(2);
+        const relEndSec = ((ovEnd - clip.start_ms) / 1000).toFixed(2);
+        const maxGap = maxStaticSpanMs(ovStart, ovEnd, shot);
+        const hasFocalSubject =
+          shot.characters.length > 0 || Boolean(shot.map_overlay) || Boolean(shot.cutaway_text);
+
+        if (!hasFocalSubject && maxGap > maxStatic9x16Ms) {
+          errors.push(
+            `Blank/empty visual stretch in Short "${clip.short_id}": shot "${shot.shot_id}" ` +
+              `(${relStartSec}s–${relEndSec}s, ${(maxGap / 1000).toFixed(2)}s > ${(maxStatic9x16Ms / 1000).toFixed(1)}s) ` +
+              `has no characters, map, cutaway, or visual beats.`,
+          );
+        } else if (!hasExplicitMotionOrOverlay(shot) && maxGap > maxStatic9x16Ms) {
+          errors.push(
+            `Static hold violation (9:16): Short "${clip.short_id}" shot "${shot.shot_id}" ` +
+              `(${relStartSec}s–${relEndSec}s) is held statically for ${(maxGap / 1000).toFixed(2)}s ` +
+              `(> ${(maxStatic9x16Ms / 1000).toFixed(1)}s) without motion, overlay, or visual beat change.`,
+          );
+        }
+      }
+    }
+
+    const expectedEnd = Math.min(clip.end_ms, durationMs);
+    if (cursor < expectedEnd) {
+      errors.push(
+        `Short "${clip.short_id}" has an uncovered/blank timeline tail from ${cursor}ms to ${expectedEnd}ms.`,
+      );
+    }
+  }
+
   // 4. Audio library validation for referenced sfx_tag and bgm_mood
   const audioLibPath =
     options?.audioLibraryPath ?? join(workspaceRoot, "assets", "audio", "audio_library.json");
@@ -191,6 +295,34 @@ export function verifyScene(
 
   const requiresBibles = scene.style_pack === "webtoon_2_5d_drama";
   for (const shot of scene.timeline) {
+    // 5a. Blank / empty frame check & 16:9 static-hold ceiling check
+    const hasVisualContent = Boolean(
+      shot.location_image_src ||
+        loadedLocBibles.has(shot.location_id) ||
+        shot.map_overlay ||
+        shot.characters.length > 0 ||
+        shot.cutaway_text ||
+        (shot.visual_beats && shot.visual_beats.length > 0),
+    );
+    if (!hasVisualContent) {
+      errors.push(
+        `Blank frame violation: shot "${shot.shot_id}" (${(shot.start_ms / 1000).toFixed(2)}s–${(shot.end_ms / 1000).toFixed(2)}s) ` +
+          `has no background image, Location Bible, map, character, cutaway, or visual beat.`,
+      );
+    }
+
+    const shotDurMs = shot.end_ms - shot.start_ms;
+    if (shotDurMs > maxStatic16x9Ms && !hasExplicitMotionOrOverlay(shot)) {
+      const maxGap = maxStaticSpanMs(shot.start_ms, shot.end_ms, shot);
+      if (maxGap > maxStatic16x9Ms) {
+        errors.push(
+          `Static hold violation (16:9): shot "${shot.shot_id}" (${(shot.start_ms / 1000).toFixed(2)}s–${(shot.end_ms / 1000).toFixed(2)}s) ` +
+            `is held statically for ${(maxGap / 1000).toFixed(2)}s (> ${(maxStatic16x9Ms / 1000).toFixed(1)}s) ` +
+            `without motion, overlay, or visual beat change.`,
+        );
+      }
+    }
+
     // Location check
     const locBible = loadedLocBibles.get(shot.location_id);
     if (requiresBibles && !locBible) {

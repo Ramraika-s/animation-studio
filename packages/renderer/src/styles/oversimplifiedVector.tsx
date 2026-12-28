@@ -1,15 +1,16 @@
 import type { ReactNode } from "react";
-import { Img } from "remotion";
+import { Img, Internals } from "remotion";
 import { resolveAssetUrl } from "../engine/assets.js";
 import {
   computeBlinkState,
   computeBreathingOffset,
   getMouthShapeAtMs,
   quantizeAnimFrame,
+  seededRandom,
   type RhubarbMouthShape,
 } from "../engine/motion.js";
 import { getGenreTypography } from "../overlays/fonts.js";
-import type { MapOverlay, ShotCharacter } from "../scene/schema.js";
+import type { MapOverlay, ShotCharacter, VisualBeatOverlay } from "../scene/schema.js";
 import type { StylePackDefinition, StylePackRendererProps } from "./registry.js";
 
 interface LabelCandidate {
@@ -317,6 +318,10 @@ export function AnimatedSvgMap(props: {
 
   const placedLabels = resolveMapLabels(candidates, visibleBox, reserved);
 
+  // Subtle continuous Ken Burns drift on maps so long geographic holds stay alive
+  const mapBreathScale = 1 + clamped * (isVertical ? 0.032 : 0.028);
+  const mapDriftX = (clamped - 0.5) * (isVertical ? -10 : -14);
+
   return (
     <div
       style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}
@@ -327,7 +332,11 @@ export function AnimatedSvgMap(props: {
         width="100%"
         height="100%"
         preserveAspectRatio="xMidYMid slice"
-        style={{ display: "block" }}
+        style={{
+          display: "block",
+          transform: `scale(${mapBreathScale.toFixed(4)}) translateX(${mapDriftX.toFixed(2)}px)`,
+          transformOrigin: "center center",
+        }}
       >
         <defs>
           <radialGradient id={`${uid}-ocean`} cx="50%" cy="48%" r="72%">
@@ -922,15 +931,380 @@ export function HistoryPuppetSvg(props: {
   );
 }
 
+function computeKenBurnsTransform(options: {
+  shotId: string;
+  motionPreset?: string;
+  shotProgress: number;
+  baseScale: number;
+  baseTx: number;
+  baseTy: number;
+  isVertical: boolean;
+}): { scale: number; tx: number; ty: number } {
+  const { shotId, motionPreset, shotProgress, baseScale, baseTx, baseTy, isVertical } = options;
+  if (motionPreset === "none") {
+    return { scale: Math.max(1.02, baseScale * 0.98), tx: baseTx * 0.25, ty: baseTy * 0.25 };
+  }
+  const p = Math.min(1, Math.max(0, shotProgress));
+  const dir = seededRandom(`kb_dir:${shotId}`) >= 0.5 ? 1 : -1;
+  const panAmpX = isVertical ? 14 : 22;
+  const panAmpY = isVertical ? 8 : 10;
+
+  let zoomDelta = p * 0.065;
+  let driftX = (p - 0.5) * panAmpX * dir;
+  let driftY = (p - 0.5) * panAmpY * -dir;
+
+  if (motionPreset === "ken_burns_out") {
+    zoomDelta = (1 - p) * 0.065;
+  } else if (motionPreset === "pan_left") {
+    zoomDelta = 0.04;
+    driftX = (0.5 - p) * panAmpX * 1.4;
+    driftY = 0;
+  } else if (motionPreset === "pan_right") {
+    zoomDelta = 0.04;
+    driftX = (p - 0.5) * panAmpX * 1.4;
+    driftY = 0;
+  } else if (motionPreset === "punch_zoom") {
+    zoomDelta = 0.05 + p * 0.04;
+  } else if (seededRandom(`kb_mode:${shotId}`) < 0.35) {
+    zoomDelta = (1 - p) * 0.055;
+  }
+
+  return {
+    scale: Number((Math.max(1.04, baseScale * 0.98) + zoomDelta).toFixed(4)),
+    tx: Number((baseTx * 0.25 + driftX).toFixed(2)),
+    ty: Number((baseTy * 0.25 + driftY).toFixed(2)),
+  };
+}
+
+function computeBeatPunchZoom(options: {
+  shotType: string;
+  motionPreset?: string;
+  shake: number;
+  localMs: number;
+  visualBeats: ReadonlyArray<VisualBeatOverlay>;
+  frame: number;
+  shotId: string;
+}): { scaleBoost: number; shakeX: number; shakeY: number } {
+  const { shotType, motionPreset, shake, localMs, visualBeats, frame, shotId } = options;
+  let scaleBoost = 0;
+
+  // Deterministic punch-in spring on emphatic shot entries
+  const entryPunch =
+    motionPreset === "punch_zoom" ||
+    shotType === "closeup" ||
+    shotType === "extreme_closeup" ||
+    shotType === "cutaway" ||
+    shake > 0;
+  if (entryPunch && localMs >= 0 && localMs < 420) {
+    const t = localMs / 420;
+    const amp = motionPreset === "punch_zoom" ? 0.11 : shotType === "extreme_closeup" ? 0.09 : 0.065;
+    scaleBoost += amp * Math.exp(-t * 5.2) * Math.cos(t * Math.PI * 1.6);
+  }
+
+  // Mid-shot scheduled punch_zoom visual beats
+  for (const beat of visualBeats) {
+    if (beat.kind !== "punch_zoom") continue;
+    const dt = localMs - beat.at_ms;
+    const dur = beat.duration_ms ?? 450;
+    if (dt >= 0 && dt < dur) {
+      const t = dt / dur;
+      const amp = beat.zoom_boost ?? 0.1;
+      scaleBoost += amp * Math.exp(-t * 4.5) * Math.cos(t * Math.PI * 1.5);
+    }
+  }
+
+  let shakeX = 0;
+  let shakeY = 0;
+  if (shake > 0) {
+    const mag = Math.min(1, shake) * 10;
+    shakeX = (seededRandom(`shx:${shotId}:${frame}`) - 0.5) * 2 * mag;
+    shakeY = (seededRandom(`shy:${shotId}:${frame}`) - 0.5) * 2 * mag;
+  }
+
+  return {
+    scaleBoost: Number(Math.max(-0.02, scaleBoost).toFixed(4)),
+    shakeX: Number(shakeX.toFixed(2)),
+    shakeY: Number(shakeY.toFixed(2)),
+  };
+}
+
+function renderVisualBeatOverlays(props: {
+  beats: ReadonlyArray<VisualBeatOverlay>;
+  localMs: number;
+  shotDurationMs: number;
+  isVertical: boolean;
+  accentColor: string;
+  displayFont: string;
+  bodyFont: string;
+}): ReactNode {
+  const { beats, localMs, shotDurationMs, isVertical, accentColor, displayFont, bodyFont } = props;
+  const activeBeats = beats.filter((b) => {
+    if (b.kind === "punch_zoom") return false;
+    const end = b.duration_ms ? b.at_ms + b.duration_ms : shotDurationMs;
+    return localMs >= b.at_ms && localMs < end;
+  });
+  if (activeBeats.length === 0) return null;
+
+  return activeBeats.map((beat, idx) => {
+    const elapsed = Math.max(0, localMs - beat.at_ms);
+    const dur = Math.max(250, beat.duration_ms ?? Math.max(250, shotDurationMs - beat.at_ms));
+    const p = Math.min(1, elapsed / dur);
+    const popIn = Math.min(1, elapsed / 220);
+    const accent = beat.accent_color ?? accentColor;
+
+    if (beat.kind === "stamp") {
+      const stampScale = 1.55 - 0.55 * (1 - Math.pow(1 - popIn, 3));
+      const tilt = idx % 2 === 0 ? -5 : 4;
+      return (
+        <div
+          key={`beat-stamp-${idx}-${beat.at_ms}`}
+          data-component="visual-beat-overlay"
+          data-beat-kind="stamp"
+          style={{
+            position: "absolute",
+            top: isVertical ? 232 + idx * 124 : 56 + idx * 116,
+            left: isVertical ? 68 : undefined,
+            right: isVertical ? 168 : 68,
+            display: "flex",
+            justifyContent: isVertical ? "center" : "flex-end",
+            zIndex: 24,
+            pointerEvents: "none",
+          }}
+        >
+          <div
+            style={{
+              transform: `scale(${stampScale.toFixed(4)}) rotate(${tilt}deg)`,
+              opacity: Math.min(1, popIn * 1.4),
+              padding: isVertical ? "12px 26px" : "14px 32px",
+              backgroundColor: "rgba(28, 37, 34, 0.94)",
+              border: `5px solid ${accent}`,
+              boxShadow: "0 12px 30px rgba(0,0,0,0.58)",
+              color: accent,
+              fontFamily: displayFont,
+              fontWeight: 900,
+              fontSize: isVertical ? 38 : 42,
+              letterSpacing: 2.2,
+              textTransform: "uppercase",
+              textAlign: "center",
+            }}
+          >
+            <div>{beat.text ?? "CONFIRMED"}</div>
+            {beat.subtext ? (
+              <div
+                style={{
+                  fontFamily: bodyFont,
+                  fontSize: isVertical ? 22 : 22,
+                  color: "#F5EAD4",
+                  marginTop: 4,
+                  letterSpacing: 1,
+                }}
+              >
+                {beat.subtext}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      );
+    }
+
+    if (beat.kind === "counter") {
+      const fromVal = beat.from_value ?? 0;
+      const toVal = beat.to_value ?? 100;
+      const eased = 1 - Math.pow(1 - Math.min(1, p * 1.35), 3);
+      const currentVal = Math.round(fromVal + (toVal - fromVal) * eased);
+      const formatted = `${currentVal.toLocaleString("en-US")}${beat.unit ? ` ${beat.unit}` : ""}`;
+      return (
+        <div
+          key={`beat-counter-${idx}-${beat.at_ms}`}
+          data-component="visual-beat-overlay"
+          data-beat-kind="counter"
+          style={{
+            position: "absolute",
+            top: isVertical ? 236 : 44,
+            left: isVertical ? 64 : 56,
+            right: isVertical ? 164 : undefined,
+            zIndex: 23,
+            pointerEvents: "none",
+            opacity: popIn,
+            transform: `translateY(${((1 - popIn) * 18).toFixed(1)}px)`,
+          }}
+        >
+          <div
+            style={{
+              display: "inline-block",
+              padding: isVertical ? "14px 24px" : "16px 30px",
+              backgroundColor: "rgba(28, 37, 34, 0.94)",
+              border: `4px solid ${accent}`,
+              boxShadow: "0 12px 30px rgba(0,0,0,0.55)",
+            }}
+          >
+            {beat.text ? (
+              <div
+                style={{
+                  fontFamily: bodyFont,
+                  fontSize: isVertical ? 22 : 20,
+                  fontWeight: 700,
+                  color: accent,
+                  letterSpacing: 1.8,
+                  textTransform: "uppercase",
+                }}
+              >
+                {beat.text}
+              </div>
+            ) : null}
+            <div
+              style={{
+                fontFamily: displayFont,
+                fontSize: isVertical ? 54 : 58,
+                fontWeight: 900,
+                color: "#F5EAD4",
+                fontVariantNumeric: "tabular-nums",
+                lineHeight: 1.05,
+                marginTop: 4,
+              }}
+            >
+              {formatted}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // "headline" or "callout"
+    return (
+      <div
+        key={`beat-${beat.kind}-${idx}-${beat.at_ms}`}
+        data-component="visual-beat-overlay"
+        data-beat-kind={beat.kind}
+        style={{
+          position: "absolute",
+          top: isVertical ? 240 + idx * 110 : 54 + idx * 100,
+          left: isVertical ? 60 : 88,
+          right: isVertical ? 160 : 88,
+          zIndex: 22,
+          pointerEvents: "none",
+          opacity: popIn,
+          transform: `translateY(${((1 - popIn) * -16).toFixed(1)}px)`,
+          display: "flex",
+          justifyContent: "center",
+        }}
+      >
+        <div
+          style={{
+            padding: isVertical ? "14px 22px" : "14px 32px",
+            backgroundColor: beat.kind === "callout" ? accent : "rgba(28, 37, 34, 0.93)",
+            color: beat.kind === "callout" ? "#1C2522" : "#F5EAD4",
+            border: `4px solid ${beat.kind === "callout" ? "#1C2522" : accent}`,
+            boxShadow: "0 12px 32px rgba(0,0,0,0.52)",
+            textAlign: "center",
+            maxWidth: "100%",
+          }}
+        >
+          <div
+            style={{
+              fontFamily: displayFont,
+              fontWeight: 900,
+              fontSize: isVertical ? 34 : 38,
+              letterSpacing: 1.3,
+              lineHeight: 1.15,
+              whiteSpace: "pre-line",
+            }}
+          >
+            {beat.text ?? ""}
+          </div>
+          {beat.subtext ? (
+            <div
+              style={{
+                fontFamily: bodyFont,
+                fontWeight: 700,
+                fontSize: isVertical ? 22 : 22,
+                marginTop: 4,
+                opacity: 0.92,
+              }}
+            >
+              {beat.subtext}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    );
+  });
+}
+
+function SafeBackdropImg(props: {
+  src: string;
+  alt: string;
+  style: React.CSSProperties;
+}): ReactNode {
+  const hasVideoConfig = Boolean(Internals.useUnsafeVideoConfig());
+  return hasVideoConfig ? (
+    <Img src={props.src} alt={props.alt} style={props.style} />
+  ) : (
+    <img src={props.src} alt={props.alt} style={props.style} />
+  );
+}
+
 function renderOversimplifiedShot(props: StylePackRendererProps): ReactNode {
   const { scene, shot, frame, timeMs, shotProgress, layout, brand, lipsyncByCharacter } = props;
   const typo = getGenreTypography("oversimplified_vector", scene.language);
   const isVertical = layout.canvasHeight > layout.canvasWidth;
+  const localMs = Math.max(0, timeMs - shot.start_ms);
+  const shotDurationMs = Math.max(1, shot.end_ms - shot.start_ms);
+  const visualBeats = shot.visual_beats ?? [];
+
   // Quantize character motion/lip-sync onto 12 fps cadence ("on twos")
   // using episode-absolute timeMs so Short9x16 stays synced to the master audio timeline.
   const animFrame = quantizeAnimFrame(frame, scene.fps, scene.anim_fps);
   const stepMs = 1000 / Math.max(1, scene.anim_fps);
   const quantizedTimeMs = Math.floor(timeMs / stepMs) * stepMs + stepMs * 0.5;
+
+  const kb = computeKenBurnsTransform({
+    shotId: shot.shot_id,
+    ...(shot.motion_preset ? { motionPreset: shot.motion_preset } : {}),
+    shotProgress,
+    baseScale: layout.cameraScale,
+    baseTx: layout.cameraTranslateX,
+    baseTy: layout.cameraTranslateY,
+    isVertical,
+  });
+
+  const punch = computeBeatPunchZoom({
+    shotType: shot.camera.shot_type,
+    ...(shot.motion_preset ? { motionPreset: shot.motion_preset } : {}),
+    shake: shot.camera.shake,
+    localMs,
+    visualBeats,
+    frame,
+    shotId: shot.shot_id,
+  });
+
+  // 9:16-aware focal subject re-centering so zoom/punch-zoom keeps subjects strictly inside safeZone
+  const safeCenterX = layout.safeZone.x + layout.safeZone.width / 2;
+  const safeCenterY = layout.safeZone.y + (layout.captionRegion.y - layout.safeZone.y) / 2;
+  const activePlacement =
+    layout.placements.find((p) => {
+      const ch = shot.characters.find((c) => c.character_id === p.character_id);
+      return Boolean(ch?.is_speaking);
+    }) ?? layout.placements[0];
+  const stageOriginX = isVertical
+    ? activePlacement
+      ? activePlacement.x + activePlacement.width / 2
+      : safeCenterX
+    : layout.canvasWidth / 2;
+  const stageOriginY = isVertical
+    ? activePlacement
+      ? activePlacement.y + activePlacement.height / 2
+      : safeCenterY
+    : layout.canvasHeight / 2;
+  const effectiveStageScale = Number(
+    (isVertical ? Math.min(1.26, layout.cameraScale + punch.scaleBoost) : layout.cameraScale + punch.scaleBoost).toFixed(4),
+  );
+  const stageTx = Number((layout.cameraTranslateX + punch.shakeX).toFixed(2));
+  const stageTy = Number((layout.cameraTranslateY + punch.shakeY).toFixed(2));
+
+  // Cutaway card entrance animation
+  const cutawayPop = Math.min(1, localMs / 240);
+  const cutawayScale = 0.92 + 0.08 * (1 - Math.pow(1 - cutawayPop, 3));
 
   return (
     <div
@@ -942,22 +1316,29 @@ function renderOversimplifiedShot(props: StylePackRendererProps): ReactNode {
         overflow: "hidden",
       }}
       data-style-pack="oversimplified_vector"
+      data-ken-burns={shot.motion_preset ?? "auto"}
     >
-      {/* Full-bleed background plate (never flat void when location_image_src is set) */}
+      {/* Full-bleed background plate with continuous deterministic Ken Burns drift */}
       {shot.location_image_src ? (
         <div
+          data-layer="ken-burns-bg"
           style={{
             position: "absolute",
             inset: 0,
             overflow: "hidden",
-            transform: `scale(${Math.max(1.04, layout.cameraScale * 0.98)}) translate(${layout.cameraTranslateX * 0.25}px, ${layout.cameraTranslateY * 0.25}px)`,
-            transformOrigin: "center center",
+            transform: `scale(${(kb.scale + punch.scaleBoost * 0.45).toFixed(4)}) translate(${(kb.tx + punch.shakeX * 0.5).toFixed(2)}px, ${(kb.ty + punch.shakeY * 0.5).toFixed(2)}px)`,
+            transformOrigin: isVertical ? `${Math.round(safeCenterX)}px ${Math.round(safeCenterY)}px` : "center center",
           }}
         >
-          <Img
+          <SafeBackdropImg
             src={resolveAssetUrl(shot.location_image_src)}
             alt={shot.location_id}
-            style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center" }}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              objectPosition: isVertical ? "50% 44%" : "center",
+            }}
           />
           <div
             style={{
@@ -982,7 +1363,7 @@ function renderOversimplifiedShot(props: StylePackRendererProps): ReactNode {
         />
       ) : null}
 
-      {/* Cutaway Headline / Scorecard editorial card */}
+      {/* Cutaway Headline / Scorecard editorial card with crisp pop-in spring */}
       {shot.cutaway_text ? (
         <div
           data-component="cutaway-card"
@@ -996,6 +1377,9 @@ function renderOversimplifiedShot(props: StylePackRendererProps): ReactNode {
             border: `4px solid ${brand.accent}`,
             boxShadow: "0 16px 42px rgba(0,0,0,0.58)",
             textAlign: "center",
+            opacity: cutawayPop,
+            transform: `scale(${cutawayScale.toFixed(4)})`,
+            transformOrigin: "center center",
             zIndex: 18,
           }}
         >
@@ -1015,13 +1399,25 @@ function renderOversimplifiedShot(props: StylePackRendererProps): ReactNode {
         </div>
       ) : null}
 
-      {/* Character layer */}
+      {/* Kinetic visual beat overlays (stamps, counters, headlines, callouts) */}
+      {renderVisualBeatOverlays({
+        beats: visualBeats,
+        localMs,
+        shotDurationMs,
+        isVertical,
+        accentColor: brand.accent,
+        displayFont: typo.displayStack,
+        bodyFont: typo.bodyStack,
+      })}
+
+      {/* Character layer with 9:16-aware focal transform origin & punch-zoom */}
       <div
+        data-layer="character-stage"
         style={{
           position: "absolute",
           inset: 0,
-          transform: `translate(${layout.cameraTranslateX}px, ${layout.cameraTranslateY}px) scale(${layout.cameraScale})`,
-          transformOrigin: "center center",
+          transform: `translate(${stageTx}px, ${stageTy}px) scale(${effectiveStageScale})`,
+          transformOrigin: `${Math.round(stageOriginX)}px ${Math.round(stageOriginY)}px`,
           zIndex: 12,
         }}
       >
@@ -1042,6 +1438,7 @@ function renderOversimplifiedShot(props: StylePackRendererProps): ReactNode {
                 width: placement.width,
                 height: placement.height,
                 zIndex: placement.zIndex,
+                overflow: placement.panelClip ? "hidden" : "visible",
                 transform: character.facing === "left" ? "scaleX(-1)" : undefined,
               }}
             >

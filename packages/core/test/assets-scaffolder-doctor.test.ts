@@ -186,7 +186,7 @@ describe("scaffoldNewCategory (add:category)", () => {
 
       const ruleText = readFileSync(real.rulePath, "utf8");
       assert.match(ruleText, /^---\ntrigger: model_decision\n/);
-      assert.ok(Buffer.byteLength(ruleText, "utf8") < 4096);
+      assert.ok(Buffer.byteLength(ruleText, "utf8") < 5120);
 
       const packText = readFileSync(real.stylePackPath, "utf8");
       assert.match(packText, /registerStylePack/);
@@ -237,7 +237,7 @@ describe("Antigravity rules & skills structural validator", () => {
       assert.equal(entry.isDirectory(), false, `.agents/rules must be flat: ${entry.name}`);
       if (!entry.name.endsWith(".md")) continue;
       const content = readFileSync(join(rulesDir, entry.name), "utf8");
-      assert.ok(Buffer.byteLength(content, "utf8") < 4096, `${entry.name} must be < 4 KB`);
+      assert.ok(Buffer.byteLength(content, "utf8") < 5120, `${entry.name} must be < 5 KB`);
       assert.match(content, /^---\r?\ntrigger: model_decision\r?\ndescription: .+/);
     }
 

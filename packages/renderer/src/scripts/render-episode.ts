@@ -5,20 +5,28 @@ const args = process.argv.slice(2);
 const scenePath = args.find((a) => !a.startsWith("--"));
 const vaapi = args.includes("--vaapi");
 const outIdx = args.indexOf("--out");
+const qaIdx = args.indexOf("--qa-report");
 const outputDir =
   outIdx !== -1 && args[outIdx + 1]
     ? resolve(args[outIdx + 1]!)
     : scenePath
       ? join(dirname(resolve(scenePath)), "renders")
       : "";
+const qaReportPath = qaIdx !== -1 && args[qaIdx + 1] ? resolve(args[qaIdx + 1]!) : undefined;
 
 if (!scenePath) {
-  console.error("Usage: npm run render:episode -- <path/to/scene.json> [--out <dir>] [--vaapi]");
+  console.error("Usage: npm run render:episode -- <path/to/scene.json> [--out <dir>] [--vaapi] [--qa-report <path>]");
   process.exit(1);
 }
 
 try {
-  const result = await renderEpisodePipeline({ scenePath, outputDir, vaapi });
+  const result = await renderEpisodePipeline({
+    scenePath,
+    outputDir,
+    vaapi,
+    requireVisualQa: true,
+    ...(qaReportPath ? { qaReportPath } : {}),
+  });
   console.log("Episode render complete:");
   console.log(`  16:9:       ${result.longFormPath}`);
   console.log(`  Shorts:     ${result.shortPaths.length}`);

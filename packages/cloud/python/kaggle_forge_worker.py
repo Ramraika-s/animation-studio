@@ -613,7 +613,7 @@ def main(argv: list[str] | None = None) -> int:
         default="kaggle",
         choices=["kaggle", "colab_fallback", "local"],
     )
-    parser.add_argument("--max-wall-clock-sec", type=int, default=1800)
+    parser.add_argument("--max-wall-clock-sec", type=int, default=5400)
     parser.add_argument("--dry-run", action="store_true", help="Validate forge job and print GPU shards.")
     parser.add_argument("--devices", type=int, default=None, help="Override detected device count (testing/sharding).")
     parser.add_argument("--mock-backend", action="store_true", help="Write minimal valid PNG fixtures instead of invoking CUDA models.")

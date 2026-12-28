@@ -171,7 +171,7 @@ export function computeResponsiveLayout(options: ComputeLayoutOptions): Responsi
   }
 
   if (strategy === "dramatic_pan") {
-    const panOffset = (progress - 0.5) * 140;
+    const rawPanOffset = (progress - 0.5) * 140;
     const placements: CharacterPlacement[] = characters.map((char, idx) => {
       const w = Math.min(safeZone.width - 40, 560);
       const h = Math.min(stageHeight - 20, 820);
@@ -189,6 +189,16 @@ export function computeResponsiveLayout(options: ComputeLayoutOptions): Responsi
       };
     });
 
+    // Clamp horizontal pan so active characters never slide outside the 9:16 safe zone
+    let minAllowedPan = -70;
+    let maxAllowedPan = 70;
+    for (const p of placements) {
+      minAllowedPan = Math.max(minAllowedPan, safeZone.x - p.x);
+      maxAllowedPan = Math.min(maxAllowedPan, safeZone.x + safeZone.width - (p.x + p.width));
+    }
+    const clampedPan =
+      minAllowedPan <= maxAllowedPan ? clamp(rawPanOffset, minAllowedPan, maxAllowedPan) : 0;
+
     return {
       aspect,
       canvasWidth: CANVAS_9X16.width,
@@ -197,7 +207,7 @@ export function computeResponsiveLayout(options: ComputeLayoutOptions): Responsi
       placements,
       captionRegion,
       dividerY: null,
-      cameraTranslateX: Math.round(panOffset),
+      cameraTranslateX: Math.round(clampedPan),
       cameraTranslateY: 0,
       cameraScale: Math.min(1.25, Math.max(1.05, camera.zoom)),
     };
