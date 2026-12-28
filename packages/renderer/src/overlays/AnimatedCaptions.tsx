@@ -28,60 +28,60 @@ const CAPTION_PROFANITY_PATTERNS: ReadonlyArray<{
   pattern: RegExp;
   maskIndex: (match: RegExpMatchArray) => number;
 }> = [
-  // fuck + compounds/inflections (fuck -> f*ck, Fucking -> F*cking, motherfucker -> motherf*cker)
-  {
-    pattern:
-      /^(mother|cluster|mind|brain|butt|rat|un|god)?(f)(u)(ck(?:s|ed|er|ers|ing|in|ings|tard|wad|face|head|boy|boi|wit|off|up)?)$/i,
-    maskIndex: (m) => (m[1]?.length ?? 0) + 1,
-  },
-  // shit + compounds/inflections (shit -> sh*t, bullshit -> bullsh*t)
-  {
-    pattern:
-      /^(bull|horse|dog|bat|ape|dip|jack|holy|no|deep|full|half)?(sh)(i)(t(?:s|te|ty|tier|tiest|ting|ted|ter|ters|head|heads|hole|holes|show|shows|storm|storms|stain|stains|face|faced|bag|bags|load|loads|post|posts|posting|talk|talking|less)?)$/i,
-    maskIndex: (m) => (m[1]?.length ?? 0) + 2,
-  },
-  // bitch + inflections (bitch -> b*tch)
-  {
-    pattern: /^(b)(i)(tch(?:es|ed|ing|in|y|ier|iest|iness|boy|face)?)$/i,
-    maskIndex: () => 1,
-  },
-  // bastard + inflections (bastard -> b*stard)
-  {
-    pattern: /^(b)(a)(stard(?:s|ly)?)$/i,
-    maskIndex: () => 1,
-  },
-  // cunt + inflections (cunt -> c*nt)
-  {
-    pattern: /^(c)(u)(nt(?:s|y|ish)?)$/i,
-    maskIndex: () => 1,
-  },
-  // asshole / arsehole (asshole -> a*shole, arsehole -> a*sehole)
-  {
-    pattern: /^(a)(s)(sholes?)$/i,
-    maskIndex: () => 1,
-  },
-  {
-    pattern: /^(a)(r)(seholes?)$/i,
-    maskIndex: () => 1,
-  },
-  // whore, slut, dickhead, cocksucker
-  {
-    pattern: /^(wh)(o)(r(?:e|es|ing))$/i,
-    maskIndex: () => 2,
-  },
-  {
-    pattern: /^(sl)(u)(t(?:s|ty|tier|tiest)?)$/i,
-    maskIndex: () => 2,
-  },
-  {
-    pattern: /^(d)(i)(ckheads?)$/i,
-    maskIndex: () => 1,
-  },
-  {
-    pattern: /^(c)(o)(cksuck(?:er|ers|ing))$/i,
-    maskIndex: () => 1,
-  },
-];
+    // fuck + compounds/inflections (fuck -> f*ck, Fucking -> F*cking, motherfucker -> motherf*cker)
+    {
+      pattern:
+        /^(mother|cluster|mind|brain|butt|rat|un|god)?(f)(u)(ck(?:s|ed|er|ers|ing|in|ings|tard|wad|face|head|boy|boi|wit|off|up)?)$/i,
+      maskIndex: (m) => (m[1]?.length ?? 0) + 1,
+    },
+    // shit + compounds/inflections (shit -> sh*t, bullshit -> bullsh*t)
+    {
+      pattern:
+        /^(bull|horse|dog|bat|ape|dip|jack|holy|no|deep|full|half)?(sh)(i)(t(?:s|te|ty|tier|tiest|ting|ted|ter|ters|head|heads|hole|holes|show|shows|storm|storms|stain|stains|face|faced|bag|bags|load|loads|post|posts|posting|talk|talking|less)?)$/i,
+      maskIndex: (m) => (m[1]?.length ?? 0) + 2,
+    },
+    // bitch + inflections (bitch -> b*tch)
+    {
+      pattern: /^(b)(i)(tch(?:es|ed|ing|in|y|ier|iest|iness|boy|face)?)$/i,
+      maskIndex: () => 1,
+    },
+    // bastard + inflections (bastard -> b*stard)
+    {
+      pattern: /^(b)(a)(stard(?:s|ly)?)$/i,
+      maskIndex: () => 1,
+    },
+    // cunt + inflections (cunt -> c*nt)
+    {
+      pattern: /^(c)(u)(nt(?:s|y|ish)?)$/i,
+      maskIndex: () => 1,
+    },
+    // asshole / arsehole (asshole -> a*shole, arsehole -> a*sehole)
+    {
+      pattern: /^(a)(s)(sholes?)$/i,
+      maskIndex: () => 1,
+    },
+    {
+      pattern: /^(a)(r)(seholes?)$/i,
+      maskIndex: () => 1,
+    },
+    // whore, slut, dickhead, cocksucker
+    {
+      pattern: /^(wh)(o)(r(?:e|es|ing))$/i,
+      maskIndex: () => 2,
+    },
+    {
+      pattern: /^(sl)(u)(t(?:s|ty|tier|tiest)?)$/i,
+      maskIndex: () => 2,
+    },
+    {
+      pattern: /^(d)(i)(ckheads?)$/i,
+      maskIndex: () => 1,
+    },
+    {
+      pattern: /^(c)(o)(cksuck(?:er|ers|ing))$/i,
+      maskIndex: () => 1,
+    },
+  ];
 
 /**
  * Display-only caption stylizer: replaces a single interior character with `*`
@@ -151,13 +151,20 @@ export function AnimatedCaptions(props: AnimatedCaptionsProps): ReactNode {
     >
       <div
         style={{
-          padding: isVertical ? "14px 24px" : "10px 26px",
+          display: "inline-flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          alignItems: "baseline",
+          columnGap: isVertical ? 14 : 12,
+          rowGap: 4,
+          padding: isVertical ? "14px 26px" : "10px 26px",
           borderRadius: 14,
-          backgroundColor: "rgba(10, 10, 14, 0.72)",
+          backgroundColor: "rgba(18, 24, 22, 0.86)",
+          border: isVertical ? `2px solid ${props.accentColor}88` : undefined,
           fontFamily: props.fontFamily,
           fontWeight: 900,
-          fontSize: isVertical ? 54 : 46,
-          lineHeight: 1.2,
+          fontSize: isVertical ? 52 : 46,
+          lineHeight: 1.22,
           color: "#FFFFFF",
           textShadow: "0 3px 10px rgba(0,0,0,0.85)",
           maxWidth: "100%",
@@ -171,8 +178,7 @@ export function AnimatedCaptions(props: AnimatedCaptionsProps): ReactNode {
               style={{
                 display: "inline-block",
                 color: isActive ? props.accentColor : "#FFFFFF",
-                transform: isActive ? "scale(1.1)" : "scale(1)",
-                whiteSpace: "pre",
+                transform: isActive ? "scale(1.07)" : "scale(1)",
               }}
             >
               {stylizeCaptionProfanity(tok.text)}

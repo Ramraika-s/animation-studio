@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { loadStudioConfig, resolveCategoryConfig } from "@animation-studio/core";
 import {
+  alignScriptWordsToAsrTimings,
   ensureLeadingSpaces,
   fromAsrJsonToWords,
   generateCaptionPages,
@@ -146,5 +147,45 @@ describe("caption alignment, multi-track SRT, and TikTok pages", () => {
     assert.equal(comedyEnOverride.captionPreset.burn_captions_16x9, false);
     assert.equal(comedyEnOverride.captionPreset.burn_captions_9x16, false);
     assert.equal(comedyEnOverride.captionPreset.export_srt, true);
+  });
+
+  it("locks displayed captions strictly to script spelling while borrowing Whisper timestamps", () => {
+    const scriptText = "Admiral Tōgō spotted Oryol while Kamchatka and Rozhestvensky panicked.";
+    const asrWords = fromAsrJsonToWords({
+      words: [
+        { word: "Admiral", start: 0.0, end: 0.4, probability: 0.99 },
+        { word: "Togo", start: 0.42, end: 0.85, probability: 0.91 },
+        { word: "spotted", start: 0.9, end: 1.3, probability: 0.98 },
+        { word: "Oriole", start: 1.35, end: 1.8, probability: 0.88 },
+        { word: "while", start: 1.85, end: 2.1, probability: 0.99 },
+        { word: "Comchatka", start: 2.15, end: 2.75, probability: 0.85 },
+        { word: "and", start: 2.8, end: 2.95, probability: 0.99 },
+        { word: "Rozhest", start: 3.0, end: 3.35, probability: 0.72 },
+        { word: "vensky", start: 3.36, end: 3.8, probability: 0.78 },
+        { word: "panicked.", start: 3.85, end: 4.3, probability: 0.99 },
+      ],
+    });
+
+    const locked = alignScriptWordsToAsrTimings(scriptText, asrWords, 0, 4400, "en");
+    assert.deepEqual(
+      locked.map((w) => w.text),
+      ["Admiral", "Tōgō", "spotted", "Oryol", "while", "Kamchatka", "and", "Rozhestvensky", "panicked."],
+    );
+    assert.equal(locked[1]?.startMs, 420);
+    assert.equal(locked[1]?.endMs, 850);
+    assert.equal(locked[3]?.startMs, 1350);
+    assert.equal(locked[3]?.endMs, 1800);
+    assert.equal(locked[5]?.startMs, 2150);
+    assert.equal(locked[5]?.endMs, 2750);
+    // Split Whisper proper noun merges seamlessly onto single script token
+    assert.equal(locked[7]?.startMs, 3000);
+    assert.equal(locked[7]?.endMs, 3800);
+
+    // Empty ASR falls back cleanly to proportional alignment
+    const fallback = alignScriptWordsToAsrTimings("Kamchatka fired again.", [], 100, 1600, "en");
+    assert.deepEqual(
+      fallback.map((w) => w.text),
+      ["Kamchatka", "fired", "again."],
+    );
   });
 });

@@ -156,7 +156,7 @@ export function stageEpisodePublicAssets(options: {
   let backgroundSrc: string | undefined;
 
   for (const shot of scene.timeline) {
-    // Location background staging
+    // Location background staging (Location Bible variant OR direct shot.location_image_src)
     const locBible = locBibleCache.get(shot.location_id);
     if (locBible) {
       const variant = locBible.variants[shot.location_variant];
@@ -168,6 +168,22 @@ export function stageEpisodePublicAssets(options: {
           const rel = stageOnce(
             imgFull,
             `locations/${safeSlug(shot.location_id)}/${safeSlug(shot.location_variant)}${ext}`,
+          );
+          shot.location_image_src = rel;
+          backgroundSrc ??= rel;
+        }
+      }
+    } else if (shot.location_image_src) {
+      const rawSrc = shot.location_image_src;
+      if (!/^(https?:\/\/|data:|blob:)/i.test(rawSrc)) {
+        const fromScene = resolveFromScene(rawSrc);
+        const fromRoot = options.workspaceRoot ? resolve(options.workspaceRoot, rawSrc) : fromScene;
+        const imgFull = existsSync(fromScene) ? fromScene : existsSync(fromRoot) ? fromRoot : null;
+        if (imgFull) {
+          const ext = extname(imgFull) || ".png";
+          const rel = stageOnce(
+            imgFull,
+            `locations/${safeSlug(shot.location_id)}_${safeSlug(shot.location_variant)}${ext}`,
           );
           shot.location_image_src = rel;
           backgroundSrc ??= rel;

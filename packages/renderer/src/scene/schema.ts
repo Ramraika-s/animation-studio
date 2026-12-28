@@ -96,6 +96,7 @@ export const MapTerritorySchema = z.strictObject({
   color: z.string().min(1),
   path: z.string().min(1),
   highlight_at_progress: z.number().min(0).max(1).default(0),
+  label_pos: z.tuple([z.number(), z.number()]).optional(),
 });
 
 export const MapArrowSchema = z.strictObject({
@@ -116,6 +117,7 @@ export const MapOverlaySchema = z.strictObject({
   era_label: z.string().min(1).optional(),
   year_label: z.string().min(1).optional(),
   stat_callout: z.string().min(1).optional(),
+  focus_box: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(),
   territories: z.array(MapTerritorySchema).default([]),
   arrows: z.array(MapArrowSchema).default([]),
   pins: z.array(MapPinSchema).default([]),
@@ -213,6 +215,8 @@ export const EpisodeSceneSchema = z.strictObject({
   anim_fps: z.number().int().positive().default(12),
   cold_open_end_ms: z.number().int().nonnegative().optional(),
   next_episode_tease: z.string().min(1).optional(),
+  thumbnail_title: z.string().min(1).optional(),
+  thumbnail_hooks: z.record(z.string().min(1), z.string().min(1)).optional(),
   previously_on: PreviouslyOnSchema.optional(),
   timeline: z.array(SceneShotSchema).min(1),
   shorts_clips: z.array(ShortsClipSchema).default([]),

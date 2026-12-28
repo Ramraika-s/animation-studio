@@ -233,13 +233,17 @@ export async function renderEpisodePipeline(
       shortPaths.push(outShort);
     }
 
-    // 3. 3 Thumbnail PNGs (1280x720)
+    // 3. 3 Thumbnail PNGs (1280x720) — clamp headlines strictly to punchy 3–5 word hooks
     const thumbnailPaths: string[] = [];
     for (const variant of THUMBNAIL_VARIANTS) {
+      const hookText =
+        staged.scene.thumbnail_hooks?.[variant] ??
+        staged.scene.shorts_clips[0]?.hook_line ??
+        staged.scene.title;
       const thumbProps = {
         variant,
-        title: staged.scene.title,
-        hookText: staged.scene.shorts_clips[0]?.hook_line ?? staged.scene.title,
+        title: staged.scene.thumbnail_title ?? staged.scene.title,
+        hookText,
         brand,
         stylePack: staged.scene.style_pack,
         language: staged.scene.language,

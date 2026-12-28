@@ -14,6 +14,7 @@ import {
   EpisodeCompositionContent,
   ThumbnailComposition,
   buildFontLicenseEntries,
+  clampThumbnailHeadline,
   computeBrandChromeTiming,
   computeResponsiveLayout,
   getGenreFontSpecs,
@@ -85,12 +86,12 @@ function makeTwoShotScene(stylePack: string, lipSyncMode: EpisodeScene["lip_sync
         map_overlay:
           stylePack === "oversimplified_vector"
             ? {
-                year_label: "1789",
-                stat_callout: "2x Taxes",
-                territories: [{ id: "t1", label: "Empire", color: "#E9C46A", path: "M 100 100 L 400 100 L 400 300 Z", highlight_at_progress: 0 }],
-                arrows: [{ from: [150, 150], to: [350, 220], color: "#E76F51", label: "March" }],
-                pins: [{ x: 350, y: 220, label: "Capital", color: "#E9C46A" }],
-              }
+              year_label: "1789",
+              stat_callout: "2x Taxes",
+              territories: [{ id: "t1", label: "Empire", color: "#E9C46A", path: "M 100 100 L 400 100 L 400 300 Z", highlight_at_progress: 0 }],
+              arrows: [{ from: [150, 150], to: [350, 220], color: "#E76F51", label: "March" }],
+              pins: [{ x: 350, y: 220, label: "Capital", color: "#E9C46A" }],
+            }
             : undefined,
         atmosphere: { rain: true, dust: true, vignette: 0.6 },
         props: [],
@@ -326,12 +327,22 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     }
     assert.deepEqual(rawPages, snapshotPages);
 
-    // All 3 Thumbnail variants
+    // All 3 Thumbnail variants render real hero SVG/image artwork (zero empty boxes) & clamp headlines
+    assert.equal(
+      clampThumbnailHeadline("The Most Cursed Naval Voyage in History (Russia's Baltic Fleet, 1904–1905)", 4),
+      "The Most Cursed Naval",
+    );
     for (const variant of ["dramatic_closeup", "versus_split", "hook_reaction"] as const) {
-      assert.match(
-        renderToStaticMarkup(createElement(ThumbnailComposition, { variant, title: "Contract", hookText: "RUN", brand: BRAND }) as ReactElement),
-        new RegExp(`data-variant="${variant}"`),
+      const thumbHtml = renderToStaticMarkup(
+        createElement(ThumbnailComposition, {
+          variant,
+          title: "18,000-Mile Disaster",
+          hookText: "Lost To Fishermen",
+          brand: BRAND,
+        }) as ReactElement,
       );
+      assert.match(thumbHtml, new RegExp(`data-variant="${variant}"`));
+      assert.match(thumbHtml, /data-style-pack="oversimplified_vector"/, `${variant} must render real hero artwork`);
     }
 
     // Chapter formatting (< 1h MM:SS, >= 1h HH:MM:SS) & strict validation
@@ -710,5 +721,71 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
       }
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("uses episode-absolute timeMs for oversimplified_vector lip-sync when frame is 0 (Short9x16)", () => {
+    const baseScene = makeTwoShotScene("oversimplified_vector", "rhubarb_mouth_flaps");
+    const speakingShot = {
+      ...baseScene.timeline[0]!,
+      characters: [
+        {
+          character_id: "british_skipper",
+          slot: "center" as const,
+          facing: "right" as const,
+          pose: "idle",
+          expression: "shocked",
+          is_speaking: true,
+          props: ["codfish"],
+          rig_overrides: { hat: "top_hat", outfit_color: "#8D6E48", ink_color: "#1C2522" },
+        },
+      ],
+    };
+    const silentShot = {
+      ...speakingShot,
+      characters: [{ ...speakingShot.characters[0]!, is_speaking: false }],
+    };
+    const layout = computeResponsiveLayout({
+      aspect: "9:16",
+      characters: speakingShot.characters,
+      reframeStrategy: "active_speaker",
+      camera: speakingShot.camera,
+      shotProgress: 0.5,
+    });
+    const lipsyncByCharacter = {
+      british_skipper: [
+        { start: 0, end: 259.0, value: "X" },
+        { start: 259.131, end: 259.271, value: "E" },
+      ],
+    };
+
+    const speakingHtml = renderToStaticMarkup(
+      getStylePack("oversimplified_vector").renderShot({
+        scene: baseScene,
+        shot: speakingShot,
+        frame: 0,
+        localFrame: 0,
+        timeMs: 259_200,
+        shotProgress: 0.5,
+        layout,
+        brand: BRAND,
+        lipsyncByCharacter,
+      }) as ReactElement,
+    );
+    assert.match(speakingHtml, /fill="#7B2428"/, "speaking Short9x16 frame=0 at timeMs=259200 must render open 'E' mouth");
+
+    const silentHtml = renderToStaticMarkup(
+      getStylePack("oversimplified_vector").renderShot({
+        scene: baseScene,
+        shot: silentShot,
+        frame: 0,
+        localFrame: 0,
+        timeMs: 259_200,
+        shotProgress: 0.5,
+        layout,
+        brand: BRAND,
+        lipsyncByCharacter,
+      }) as ReactElement,
+    );
+    assert.doesNotMatch(silentHtml, /fill="#7B2428"/, "non-speaking puppet must stay closed neutral");
   });
 });
