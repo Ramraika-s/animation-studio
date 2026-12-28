@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
+import { BrandChrome } from "../overlays/BrandChrome.js";
 import { VintageAtlasMap } from "./VintageAtlasMap.js";
 import type { VintageAtlasMapSpec } from "./schema.js";
 
@@ -9,8 +10,8 @@ import type { VintageAtlasMapSpec } from "./schema.js";
  */
 export const DEFAULT_VINTAGE_ATLAS_SPEC: VintageAtlasMapSpec = {
   projection: "natural_earth",
-  from_view: { center: [10, 24], zoom: 1.12 },
-  to_view: { center: [62, 6], zoom: 1.38 },
+  from_view: { center: [28, 16], zoom: 1.05 },
+  to_view: { center: [62, 6], zoom: 1.32 },
   year_label: "1904 – 1905",
   era_label: "Voyage of the Baltic Fleet",
   stat_callout: "18,000 Miles",
@@ -127,6 +128,55 @@ export function VintageAtlasPreview(props: VintageAtlasPreviewProps): ReactNode 
         fontFamily="Cinzel, Georgia, serif"
         accentColor="#E8B86D"
         uid={`atlas-preview-${width}x${height}`}
+      />
+    </AbsoluteFill>
+  );
+}
+
+/**
+ * Stage 4B native 9:16 Shorts verification composition combining the tall
+ * re-projected `d3-geo` Vintage Atlas map with adaptive luminance `@handle`
+ * watermark backing strictly inside YouTube Shorts safe margins.
+ */
+export function Stage4bShortsAtlasPreview(props: VintageAtlasPreviewProps): ReactNode {
+  const frame = useCurrentFrame();
+  const { width, height, fps } = useVideoConfig();
+  return (
+    <AbsoluteFill>
+      <VintageAtlasMap
+        spec={
+          props.spec ?? {
+            ...DEFAULT_VINTAGE_ATLAS_SPEC,
+            from_view: { center: [22, 12], zoom: 1.1 },
+            to_view: { center: [82, 10], zoom: 1.45 },
+          }
+        }
+        width={width}
+        height={height}
+        frame={frame}
+        fps={fps}
+        {...(props.progress !== undefined ? { progress: props.progress } : {})}
+        isVertical
+        fontFamily="Cinzel, Georgia, serif"
+        accentColor="#E8B86D"
+        uid={`stage4b-shorts-atlas-${width}x${height}`}
+      />
+      <BrandChrome
+        aspect="9:16"
+        stylePack="parchment_doodle_atlas"
+        language="en"
+        channelName="Buried Timeline"
+        handle="@buriedtimeline_zero"
+        burnWatermark9x16
+        watermarkOpacity={0.3}
+        position="top_left"
+        opacity={0.3}
+        fontFamily="Cinzel, Georgia, serif"
+        primaryColor="#E8B86D"
+        secondaryColor="#F5EAD4"
+        accentColor="#E8B86D"
+        backgroundColor="#EFE4CC"
+        textColor="#F5EAD4"
       />
     </AbsoluteFill>
   );

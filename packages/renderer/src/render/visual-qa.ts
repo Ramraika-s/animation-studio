@@ -701,6 +701,114 @@ export async function runVisualQaPipeline(options: RunVisualQaOptions): Promise<
   }
 }
 
+export interface TailBleedSample {
+  label: string;
+  offsetFromEndSec: number;
+  timestampSec: number;
+  imagePath: string;
+  metrics: FrameVarianceMetrics;
+}
+
+export interface TailBleedReport {
+  durationSec: number;
+  samples: TailBleedSample[];
+  hasBlankTailBleed: boolean;
+}
+
+/**
+ * Extracts MP4 tail boundary-bleed inspection frames at `-0.12s`, `-0.04s`, and
+ * the final frame via `ffprobe` + `ffmpeg`, flagging blank/black-flash tail frames.
+ */
+export async function extractMp4TailBleedFrames(
+  mp4Path: string,
+  outputDir: string,
+): Promise<TailBleedReport> {
+  const fullMp4 = resolve(mp4Path);
+  const outDir = resolve(outputDir);
+  mkdirSync(outDir, { recursive: true });
+
+  const { stdout } = await execFileAsync("ffprobe", [
+    "-v",
+    "error",
+    "-show_entries",
+    "format=duration",
+    "-of",
+    "json",
+    fullMp4,
+  ]);
+  const parsed = JSON.parse(stdout) as { format?: { duration?: string } };
+  const durationSec = Number(parsed.format?.duration ?? 0);
+  if (!Number.isFinite(durationSec) || durationSec <= 0) {
+    throw new Error(`Unable to determine MP4 duration for tail-bleed check: ${fullMp4}`);
+  }
+
+  const framesDir = join(outDir, ".tail_frames_tmp");
+  mkdirSync(framesDir, { recursive: true });
+  const { copyFileSync, readdirSync } = await import("node:fs");
+
+  try {
+    const tailWindowSec = Math.min(durationSec, 0.5);
+    await execFileAsync(
+      "ffmpeg",
+      [
+        "-y",
+        "-sseof",
+        `-${tailWindowSec.toFixed(3)}`,
+        "-i",
+        fullMp4,
+        "-fps_mode",
+        "passthrough",
+        join(framesDir, "f_%04d.png"),
+      ],
+      { maxBuffer: 16 * 1024 * 1024 },
+    );
+
+    const extracted = readdirSync(framesDir)
+      .filter((f) => f.endsWith(".png"))
+      .sort()
+      .map((f) => join(framesDir, f));
+    if (extracted.length === 0) {
+      throw new Error(`No tail frames could be extracted from MP4: ${fullMp4}`);
+    }
+
+    const secPerFrame = tailWindowSec / extracted.length;
+    const pickFromEnd = (offsetSec: number): string => {
+      const stepsBack = Math.round(offsetSec / Math.max(0.001, secPerFrame));
+      const idx = Math.max(0, Math.min(extracted.length - 1, extracted.length - 1 - stepsBack));
+      return extracted[idx]!;
+    };
+
+    const probes = [
+      { label: "TAIL_-0.12s", offsetFromEndSec: 0.12, src: pickFromEnd(0.12) },
+      { label: "TAIL_-0.04s", offsetFromEndSec: 0.04, src: pickFromEnd(0.04) },
+      { label: "TAIL_LAST", offsetFromEndSec: 0, src: extracted[extracted.length - 1]! },
+    ] as const;
+
+    const samples: TailBleedSample[] = [];
+    for (const probe of probes) {
+      const timestampSec = Math.max(0, Number((durationSec - probe.offsetFromEndSec).toFixed(3)));
+      const imagePath = join(outDir, `${probe.label.toLowerCase()}.png`);
+      copyFileSync(probe.src, imagePath);
+      const metrics = await analyzeFrameVariance(imagePath);
+      samples.push({
+        label: probe.label,
+        offsetFromEndSec: probe.offsetFromEndSec,
+        timestampSec,
+        imagePath,
+        metrics,
+      });
+    }
+
+    return {
+      durationSec: Number(durationSec.toFixed(3)),
+      samples,
+      hasBlankTailBleed: samples.some((s) => s.metrics.isBlank),
+    };
+  } finally {
+    rmSync(framesDir, { recursive: true, force: true });
+  }
+}
+
 /**
  * Validates that a passing, up-to-date `qa_report.json` exists for `scenePath`
  * inspecting every Short across all 5 points with zero blank/low-variance frames.

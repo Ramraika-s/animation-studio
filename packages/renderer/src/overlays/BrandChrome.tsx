@@ -503,6 +503,51 @@ export function MidVideoCtaToast(props: MidVideoCtaToastProps): ReactNode {
   );
 }
 
+export interface AdaptiveWatermarkPalette {
+  pillBg: string;
+  borderColor: string;
+  textColor: string;
+  theme: "dark_pill_for_light_bg" | "glass_pill_for_dark_bg";
+}
+
+function hexRelativeLuminance(hex?: string): number | null {
+  if (!hex) return null;
+  const m = hex.trim().match(/^#([0-9a-fA-F]{6})$/);
+  if (!m) return null;
+  const h = m[1]!;
+  const channels = [h.slice(0, 2), h.slice(2, 4), h.slice(4, 6)].map((part) => {
+    const s = parseInt(part, 16) / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  }) as [number, number, number];
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+/**
+ * Computes luminance-aware watermark pill backing so `@handle` maintains
+ * crisp readability over both bright parchment maps and dark noir frames.
+ */
+export function computeAdaptiveWatermarkPalette(
+  backgroundHex?: string,
+  preferredTextColor?: string,
+): AdaptiveWatermarkPalette {
+  const lum = hexRelativeLuminance(backgroundHex);
+  const isLightBackdrop = lum !== null && lum >= 0.42;
+  if (isLightBackdrop) {
+    return {
+      pillBg: "rgba(20, 24, 22, 0.88)",
+      borderColor: "rgba(232, 184, 109, 0.75)",
+      textColor: "#F5EAD4",
+      theme: "dark_pill_for_light_bg",
+    };
+  }
+  return {
+    pillBg: "rgba(16, 20, 18, 0.72)",
+    borderColor: "rgba(245, 234, 212, 0.35)",
+    textColor: preferredTextColor ?? "#FFFFFF",
+    theme: "glass_pill_for_dark_bg",
+  };
+}
+
 export interface BrandChromeProps {
   aspect?: AspectRatio;
   stylePack?: string;
@@ -569,6 +614,7 @@ export function BrandChrome(props: BrandChromeProps): ReactNode {
     ? Boolean(props.burnWatermark9x16)
     : Boolean(props.burnWatermark16x9);
   const hasWatermarkContent = Boolean(avatarSrc || watermarkText);
+  const adaptiveWm = computeAdaptiveWatermarkPalette(props.backgroundColor, props.textColor);
 
   return (
     <>
@@ -576,6 +622,7 @@ export function BrandChrome(props: BrandChromeProps): ReactNode {
         <div
           data-overlay="brand-watermark"
           data-aspect={aspect}
+          data-watermark-theme={adaptiveWm.theme}
           style={{
             position: "absolute",
             ...getWatermarkStyle(props.position, aspect),
@@ -587,8 +634,8 @@ export function BrandChrome(props: BrandChromeProps): ReactNode {
             gap: 10,
             padding: isShort ? "5px 12px 5px 6px" : "4px 10px 4px 5px",
             borderRadius: 999,
-            backgroundColor: "rgba(16, 20, 18, 0.72)",
-            border: "1px solid rgba(245, 234, 212, 0.35)",
+            backgroundColor: adaptiveWm.pillBg,
+            border: `1px solid ${adaptiveWm.borderColor}`,
           }}
         >
           {avatarSrc ? (
@@ -607,7 +654,7 @@ export function BrandChrome(props: BrandChromeProps): ReactNode {
                 fontWeight: 700,
                 fontSize: isShort ? 20 : 22,
                 letterSpacing: 0.4,
-                color: props.textColor ?? "#FFFFFF",
+                color: adaptiveWm.textColor,
                 textShadow: "0 1px 4px rgba(0,0,0,0.8)",
                 whiteSpace: "nowrap",
               }}

@@ -12,6 +12,7 @@ import {
   pointAndAngleAtFraction,
   projectRoutePoints,
   resolveAtlasLabels,
+  slicePolylineToFraction,
   type AtlasBox,
   type AtlasLabelCandidate,
 } from "./geo.js";
@@ -224,27 +225,39 @@ export function VintageAtlasMap(props: VintageAtlasMapProps): ReactNode {
     }
   }
 
+  // Explicit non-zooming HUD safe-zone insets (>= 5% on 16:9; YouTube Shorts safe zone on 9:16)
+  const hudInsetX = isVertical ? SHORTS_SAFE_ZONE.left + 16 : Math.round(width * 0.055);
+  const hudRight = isVertical ? SHORTS_SAFE_ZONE.right + 16 : Math.round(width * 0.055);
+  const hudTop = isVertical ? SHORTS_SAFE_ZONE.top + 48 : Math.round(height * 0.055);
+  const hudBottom = isVertical ? SHORTS_SAFE_ZONE.bottom + 32 : Math.round(height * 0.055);
+  const compassSize = 116;
+  const compassCenterX = hudInsetX + compassSize / 2;
+  const compassCenterY = height - hudBottom - compassSize / 2;
+
   const labelBounds = isVertical
     ? {
-        minX: SHORTS_SAFE_ZONE.left + 12,
-        maxX: width - SHORTS_SAFE_ZONE.right - 12,
-        minY: SHORTS_SAFE_ZONE.top + 130,
-        maxY: height - SHORTS_SAFE_ZONE.bottom - 20,
+        minX: hudInsetX + 6,
+        maxX: width - hudRight - 6,
+        minY: hudTop + 132,
+        maxY: height - hudBottom - 16,
       }
     : {
-        minX: 48,
-        maxX: width - 48,
-        minY: 110,
-        maxY: height - 56,
+        minX: hudInsetX + 8,
+        maxX: width - hudInsetX - 8,
+        minY: hudTop + 76,
+        maxY: height - hudBottom - 8,
       };
 
   const reservedBoxes: AtlasBox[] = projectedPins
     .filter((p) => p.visible)
     .map((p) => ({ x: p.x, y: p.y, width: 34, height: 34 }));
   if (spec.show_compass) {
-    const compassX = isVertical ? SHORTS_SAFE_ZONE.left + 72 : 108;
-    const compassY = isVertical ? height - SHORTS_SAFE_ZONE.bottom - 88 : height - 108;
-    reservedBoxes.push({ x: compassX, y: compassY, width: 120, height: 120 });
+    reservedBoxes.push({
+      x: compassCenterX,
+      y: compassCenterY,
+      width: compassSize + 12,
+      height: compassSize + 12,
+    });
   }
 
   const { placed: placedLabels } = resolveAtlasLabels(
@@ -252,9 +265,6 @@ export function VintageAtlasMap(props: VintageAtlasMapProps): ReactNode {
     labelBounds,
     reservedBoxes,
   );
-
-  const compassX = isVertical ? SHORTS_SAFE_ZONE.left + 72 : 108;
-  const compassY = isVertical ? height - SHORTS_SAFE_ZONE.bottom - 88 : height - 108;
 
   return (
     <div
@@ -348,60 +358,36 @@ export function VintageAtlasMap(props: VintageAtlasMapProps): ReactNode {
                 { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
               );
               const dashOffset = totalLen * (1 - drawFrac);
+              const traveledPts = slicePolylineToFraction(pts, drawFrac);
+              const traveledD = buildSvgPath(traveledPts);
               const tip = pointAndAngleAtFraction(pts, drawFrac);
 
               return (
                 <g key={`route-${route.id}`} data-route-id={route.id} data-route-mode={route.mode}>
-                  {/* Ink casing for crisp readability over parchment & sea */}
+                  {/* Ink casing animated via exact stroke-dashoffset */}
                   <path
                     d={d}
                     fill="none"
                     stroke={SEPIA_INK}
-                    strokeOpacity={0.38}
+                    strokeOpacity={0.36}
                     strokeWidth={route.stroke_width + 4}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     strokeDasharray={totalLen}
                     strokeDashoffset={dashOffset}
                   />
-                  {/* Primary animated dashed path driven via stroke-dashoffset */}
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke={route.color}
-                    strokeWidth={route.stroke_width}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeDasharray={route.dash_pattern}
-                    pathLength={totalLen}
-                    opacity={drawFrac > 0.005 ? 1 : 0}
-                    clipPath={`url(#${uid}-route-clip-${route.id})`}
-                  />
-                  <defs>
-                    <clipPath id={`${uid}-route-clip-${route.id}`}>
-                      <path
-                        d={d}
-                        fill="none"
-                        stroke="#000"
-                        strokeWidth={route.stroke_width + 18}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeDasharray={totalLen}
-                        strokeDashoffset={dashOffset}
-                      />
-                    </clipPath>
-                  </defs>
-                  {/* Exact solid stroke-dashoffset progress trace for deterministic verification */}
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke={route.color}
-                    strokeOpacity={0.22}
-                    strokeWidth={route.stroke_width + 1.5}
-                    strokeLinecap="round"
-                    strokeDasharray={totalLen}
-                    strokeDashoffset={dashOffset}
-                  />
+                  {/* Primary progressive dashed route — strictly traveled prefix, zero ghost dash ahead of ship */}
+                  {drawFrac > 0.005 && traveledPts.length >= 2 ? (
+                    <path
+                      d={traveledD}
+                      fill="none"
+                      stroke={route.color}
+                      strokeWidth={route.stroke_width}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeDasharray={route.dash_pattern}
+                    />
+                  ) : null}
                   {tip && drawFrac > 0.01 ? (
                     <g
                       transform={`translate(${tip.x.toFixed(1)}, ${tip.y.toFixed(1)}) rotate(${tip.angleDeg.toFixed(1)})`}
@@ -490,36 +476,6 @@ export function VintageAtlasMap(props: VintageAtlasMapProps): ReactNode {
           ))}
         </g>
 
-        {/* Vintage compass rose */}
-        {spec.show_compass ? (
-          <g
-            data-layer="atlas-compass"
-            transform={`translate(${compassX}, ${compassY})`}
-            opacity={0.86}
-          >
-            <circle cx={0} cy={0} r={40} fill={BADGE_BG} fillOpacity={0.82} stroke={accentColor} strokeWidth={2.2} />
-            <circle cx={0} cy={0} r={32} fill="none" stroke={BADGE_TEXT} strokeOpacity={0.45} strokeWidth={1.2} />
-            <polygon points="0,-30 7,-7 0,0 -7,-7" fill="#B83B3B" stroke={SEPIA_INK} strokeWidth={1} />
-            <polygon points="0,30 7,7 0,0 -7,7" fill={BADGE_TEXT} stroke={SEPIA_INK} strokeWidth={1} />
-            <polygon points="-30,0 -7,-7 0,0 -7,7" fill={BADGE_TEXT} stroke={SEPIA_INK} strokeWidth={1} />
-            <polygon points="30,0 7,-7 0,0 7,7" fill={BADGE_TEXT} stroke={SEPIA_INK} strokeWidth={1} />
-            <text
-              x={0}
-              y={-44}
-              fill={BADGE_TEXT}
-              stroke={SEPIA_INK}
-              strokeWidth={4}
-              paintOrder="stroke"
-              fontFamily={fontFamily}
-              fontWeight={900}
-              fontSize={16}
-              textAnchor="middle"
-            >
-              N
-            </text>
-          </g>
-        ) : null}
-
         {/* Subtle warm vignette */}
         {spec.vignette > 0 ? (
           <rect
@@ -533,49 +489,108 @@ export function VintageAtlasMap(props: VintageAtlasMapProps): ReactNode {
         ) : null}
       </svg>
 
-      {/* Safe-zone era / year banner */}
-      {(spec.year_label || spec.era_label) ? (
-        <div
-          style={{
-            position: "absolute",
-            top: isVertical ? SHORTS_SAFE_ZONE.top + 16 : 36,
-            left: isVertical ? SHORTS_SAFE_ZONE.left + 12 : 48,
-            padding: isVertical ? "10px 20px" : "12px 28px",
-            backgroundColor: BADGE_BG,
-            color: BADGE_TEXT,
-            border: `3px solid ${accentColor}`,
-            boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
-            fontFamily,
-            fontWeight: 900,
-            fontSize: isVertical ? 28 : 34,
-            letterSpacing: 1.4,
-          }}
-        >
-          {spec.year_label ?? spec.era_label}
-        </div>
-      ) : null}
+      {/* Fixed non-zooming HUD layer pinned strictly inside safe margins */}
+      <div
+        data-layer="atlas-hud"
+        data-hud-inset-x={hudInsetX}
+        data-hud-inset-top={hudTop}
+        data-hud-inset-bottom={hudBottom}
+        style={{
+          position: "absolute",
+          inset: 0,
+          pointerEvents: "none",
+          zIndex: 10,
+        }}
+      >
+        {(spec.year_label || spec.era_label) ? (
+          <div
+            data-hud-widget="year-badge"
+            style={{
+              position: "absolute",
+              top: hudTop,
+              left: hudInsetX,
+              padding: isVertical ? "10px 20px" : "12px 28px",
+              backgroundColor: BADGE_BG,
+              color: BADGE_TEXT,
+              border: `3px solid ${accentColor}`,
+              boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
+              fontFamily,
+              fontWeight: 900,
+              fontSize: isVertical ? 28 : 34,
+              letterSpacing: 1.4,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {spec.year_label ?? spec.era_label}
+          </div>
+        ) : null}
 
-      {spec.stat_callout ? (
-        <div
-          style={{
-            position: "absolute",
-            top: isVertical ? SHORTS_SAFE_ZONE.top + 82 : 36,
-            left: isVertical ? SHORTS_SAFE_ZONE.left + 12 : undefined,
-            right: isVertical ? undefined : 48,
-            padding: isVertical ? "10px 20px" : "12px 28px",
-            backgroundColor: accentColor,
-            color: SEPIA_INK,
-            border: `3px solid ${SEPIA_INK}`,
-            boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
-            fontFamily,
-            fontWeight: 900,
-            fontSize: isVertical ? 26 : 30,
-            letterSpacing: 1.2,
-          }}
-        >
-          {spec.stat_callout}
-        </div>
-      ) : null}
+        {spec.stat_callout ? (
+          <div
+            data-hud-widget="stat-callout"
+            style={{
+              position: "absolute",
+              top: isVertical ? hudTop + 68 : hudTop,
+              left: isVertical ? hudInsetX : undefined,
+              right: isVertical ? undefined : hudInsetX,
+              padding: isVertical ? "10px 20px" : "12px 28px",
+              backgroundColor: accentColor,
+              color: SEPIA_INK,
+              border: `3px solid ${SEPIA_INK}`,
+              boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
+              fontFamily,
+              fontWeight: 900,
+              fontSize: isVertical ? 26 : 30,
+              letterSpacing: 1.2,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {spec.stat_callout}
+          </div>
+        ) : null}
+
+        {spec.show_compass ? (
+          <div
+            data-layer="atlas-compass"
+            data-hud-widget="compass"
+            style={{
+              position: "absolute",
+              left: hudInsetX,
+              bottom: hudBottom,
+              width: compassSize,
+              height: compassSize,
+            }}
+          >
+            <svg
+              width={compassSize}
+              height={compassSize}
+              viewBox="-58 -58 116 116"
+              style={{ display: "block" }}
+            >
+              <circle cx={0} cy={4} r={38} fill={BADGE_BG} fillOpacity={0.86} stroke={accentColor} strokeWidth={2.4} />
+              <circle cx={0} cy={4} r={30} fill="none" stroke={BADGE_TEXT} strokeOpacity={0.45} strokeWidth={1.2} />
+              <polygon points="0,-24 7,-3 0,4 -7,-3" fill="#B83B3B" stroke={SEPIA_INK} strokeWidth={1} />
+              <polygon points="0,32 7,11 0,4 -7,11" fill={BADGE_TEXT} stroke={SEPIA_INK} strokeWidth={1} />
+              <polygon points="-28,4 -7,-3 0,4 -7,11" fill={BADGE_TEXT} stroke={SEPIA_INK} strokeWidth={1} />
+              <polygon points="28,4 7,-3 0,4 7,11" fill={BADGE_TEXT} stroke={SEPIA_INK} strokeWidth={1} />
+              <text
+                x={0}
+                y={-38}
+                fill={BADGE_TEXT}
+                stroke={SEPIA_INK}
+                strokeWidth={4}
+                paintOrder="stroke"
+                fontFamily={fontFamily}
+                fontWeight={900}
+                fontSize={16}
+                textAnchor="middle"
+              >
+                N
+              </text>
+            </svg>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

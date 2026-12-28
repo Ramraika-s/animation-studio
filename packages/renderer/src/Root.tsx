@@ -7,6 +7,7 @@ import {
 import { CANVAS_16X9, CANVAS_9X16 } from "./engine/layout.js";
 import {
   DEFAULT_VINTAGE_ATLAS_SPEC,
+  Stage4bShortsAtlasPreview,
   VintageAtlasPreview,
   type VintageAtlasPreviewProps,
 } from "./maps/VintageAtlasPreview.js";
@@ -189,6 +190,24 @@ export function RemotionRoot(): ReactNode {
         defaultProps={
           { spec: DEFAULT_VINTAGE_ATLAS_SPEC } as unknown as Record<string, unknown> &
             VintageAtlasPreviewProps
+        }
+      />
+
+      <Composition
+        id="Stage4bShortsAtlasPreview9x16"
+        component={Stage4bShortsAtlasPreview as unknown as React.ComponentType<Record<string, unknown>>}
+        durationInFrames={120}
+        fps={24}
+        width={CANVAS_9X16.width}
+        height={CANVAS_9X16.height}
+        defaultProps={
+          {
+            spec: {
+              ...DEFAULT_VINTAGE_ATLAS_SPEC,
+              from_view: { center: [22, 12], zoom: 1.1 },
+              to_view: { center: [82, 10], zoom: 1.45 },
+            },
+          } as unknown as Record<string, unknown> & VintageAtlasPreviewProps
         }
       />
     </>

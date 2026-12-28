@@ -284,6 +284,44 @@ export function buildSvgPath(points: ReadonlyArray<ProjectedPoint>): string {
     .join(" ");
 }
 
+/**
+ * Returns the exact traveled prefix of a projected polyline up to `fraction` in `[0, 1]`.
+ * Eliminates SVG clipPath dash-bleed artifacts ahead of the animated route head.
+ */
+export function slicePolylineToFraction(
+  points: ReadonlyArray<ProjectedPoint>,
+  fraction: number,
+): ProjectedPoint[] {
+  if (points.length === 0) return [];
+  if (points.length === 1) return [points[0]!];
+  const clamped = Math.min(1, Math.max(0, fraction));
+  if (clamped <= 0) return [points[0]!];
+  if (clamped >= 1) return [...points];
+
+  const totalLen = computePolylineLength(points);
+  if (totalLen <= 0.001) return [points[0]!];
+
+  const targetDist = clamped * totalLen;
+  const out: ProjectedPoint[] = [points[0]!];
+  let acc = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+    if (acc + segLen >= targetDist && segLen > 0.001) {
+      const localT = (targetDist - acc) / segLen;
+      out.push({
+        x: a.x + (b.x - a.x) * localT,
+        y: a.y + (b.y - a.y) * localT,
+      });
+      return out;
+    }
+    out.push(b);
+    acc += segLen;
+  }
+  return out;
+}
+
 export function pointAndAngleAtFraction(
   points: ReadonlyArray<ProjectedPoint>,
   fraction: number,

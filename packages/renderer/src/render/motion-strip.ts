@@ -152,6 +152,8 @@ export async function composeThreeFrameContactStrip(options: {
         `[bg_${idx}][fg_${idx}]overlay=(W-w)/2:${labelH}+(H-${labelH}-h)/2:shortest=1,` +
           `drawbox=x=0:y=0:w=${tileWidth}:h=${labelH}:color=0x1C2522:t=fill,` +
           `drawbox=x=0:y=${labelH - 2}:w=${tileWidth}:h=2:color=0xE8B86D:t=fill,` +
+          `drawbox=x=0:y=0:w=2:h=${totalTileH}:color=0x0E1413:t=fill,` +
+          `drawbox=x=${tileWidth - 2}:y=0:w=2:h=${totalTileH}:color=0x0E1413:t=fill,` +
           `drawtext=textfile='${labelTxt}':expansion=none:fontcolor=0xF5EAD4:fontsize=16:x=12:y=(${labelH}-text_h)/2,` +
           `format=rgba[tile_${idx}]`,
       );

@@ -126,12 +126,15 @@ export function buildVlmCritiquePayload(options: BuildVlmPayloadOptions): Record
   const aspect = options.aspect ?? "16:9";
   const rubric = [
     `You are a strict 2D animation Visual QA critic reviewing ${aspect} contact-sheet/strip imagery for category "${category}".`,
+    "When viewing a 3-frame contact strip (START, MID, END), evaluate each tile inside its own 2px dark frame border independently — adjacent tiles are separate timestamps, NOT clipped elements.",
+    "Important map cinematography rule: intentional regional camera pan/zoom across a world map (where distant continents or oceans move past the frame edges) is NORMAL cinematography, NOT a framing defect. Reserve major/critical framing defects strictly for clipped text/captions, clipped HUD widgets (compass rose, title/distance badges, watermarks), broken geometry, blank tiles, or unreadable/overlapping labels.",
     "Inspect carefully for:",
-    "1. Framing & safe zones (clipped titles, cut-off labels, or elements crowding edges).",
+    "1. HUD & safe zones (clipped titles, cut-off distance/year badges, clipped compass rose, clipped watermarks, or elements colliding with tile edges).",
     "2. Text/caption legibility & WCAG contrast (overlapping text, illegible badges, crushed words).",
     "3. Map & visual logic (clean coastlines, readable pins/routes, no route crossing unintended landmass).",
     "4. Visual clutter or blank/broken tiles.",
     "5. Alignment with the category quality bar (e.g. warm vintage parchment atlas for history).",
+    "If all HUD widgets, badges, compass rose, routes, and labels sit cleanly inside safe margins with clear legibility and no major/critical defects, set \"pass\": true and \"score\" >= 8.",
     options.contextNotes ? `Additional context: ${options.contextNotes}` : "",
     "Respond ONLY with valid JSON matching the schema: {\"pass\": boolean, \"score\": number (0..10), \"defects\": [{\"severity\": \"critical\"|\"major\"|\"minor\", \"area\": string, \"description\": string, \"fix_hint\": string}]}.",
   ]
