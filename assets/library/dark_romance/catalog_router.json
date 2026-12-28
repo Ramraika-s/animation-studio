@@ -2,8 +2,8 @@
   "schema_version": "2.0.0",
   "category": "dark_romance",
   "max_items_per_shard": 25,
-  "total_assets": 0,
-  "approved_assets": 0,
+  "total_assets": 9,
+  "approved_assets": 9,
   "counts_by_type": {
     "characters": 0,
     "archetypes": 0,
@@ -11,8 +11,26 @@
     "vehicles": 0,
     "locations": 0,
     "fx": 0,
-    "voices": 0
+    "voices": 9
   },
-  "updated_at": "2026-12-28T14:58:18.856Z",
-  "shards": []
+  "updated_at": "2026-12-28T20:10:00.000Z",
+  "shards": [
+    {
+      "shard_id": "voices_001",
+      "asset_type": "voices",
+      "path": "assets/library/dark_romance/shards/voices_001.json",
+      "item_count": 9,
+      "asset_ids": [
+        "male_velvet_01",
+        "male_velvet_02",
+        "male_velvet_03",
+        "male_velvet_04",
+        "female_velvet_01",
+        "female_velvet_02",
+        "female_velvet_03",
+        "female_velvet_04",
+        "female_velvet_05"
+      ]
+    }
+  ]
 }

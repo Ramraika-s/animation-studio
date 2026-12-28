@@ -1,0 +1,32 @@
+{
+  "schema_version": "2.0.0",
+  "voice_id": "female_velvet_01",
+  "character_id": "female_velvet_01",
+  "category": "dark_romance",
+  "model_preference": "voxcpm2",
+  "fallback_engines": [
+    "orpheus_3b"
+  ],
+  "language": "en",
+  "reference_wav": "reference.wav",
+  "reference_transcript": "Give him to me, father. I will put him behind the stove. He shall lie upon my shawl. You poor, dear, ugly little duckling! Poor duckling! The pond was freezing then! Why did they all treat him so, father?",
+  "clone_prompt_params": {
+    "cfg_value": 1.9,
+    "inference_timesteps": 15,
+    "denoise": false,
+    "retry_badcase": true,
+    "voxcpm_mode": "controllable_clone"
+  },
+  "register": "lyric_mezzo",
+  "speed": 1,
+  "role": "Midnight Alibi female lead candidate 01 (lyric mezzo)",
+  "pitch_hz": 222.2,
+  "post_preset": "velvet_girl",
+  "perspective": "velvet_intimate",
+  "clone_mode": "controllable_clone",
+  "source_provenance": "CC0 public-domain speech recording (source: Elizabeth), pre-polished via scripts/polish_voice.sh (velvet_girl, 48 kHz mono pcm_s16le).",
+  "voice_direction": "slow, warm, intimate, guarded",
+  "usage_notes": "Already polished (velvet_girl, 48 kHz mono pcm_s16le). Do NOT re-EQ raw reference. Duration: 13.97s.",
+  "world_tag": "dark_romance_voice_bank",
+  "gender": "female"
+}

@@ -9,17 +9,48 @@ import {
   validateEpisodeLicenseManifest,
   type StudioConfig,
 } from "@animation-studio/core";
+import { CANVAS_16X9, CANVAS_9X16, SHORTS_SAFE_ZONE, computeResponsiveLayout } from "../engine/layout.js";
+import { validateAtlasRoutePhysics } from "../maps/geo.js";
 import {
   EpisodeSceneSchema,
   computeFramingShifts,
   getEpisodeDurationMs,
   type EpisodeScene,
+  type SceneShot,
 } from "./schema.js";
 
 export const MIN_FRAMING_SHIFTS_PER_MINUTE = 3.0;
 export const MAX_SHORT_DURATION_SECONDS = 120;
 export const MAX_STATIC_HOLD_16X9_MS = 5000;
+export const MAX_DARK_ROMANCE_TENSION_HOLD_16X9_MS = 7500;
+export const MIN_COMEDY_DEADPAN_HOLD_MS = 1200;
+export const MAX_COMEDY_DEADPAN_HOLD_MS = 2500;
 export const MAX_STATIC_HOLD_9X16_MS = 3500;
+export const MAX_DARK_ROMANCE_SHORT_HOLD_9X16_MS = 4000;
+export const MIN_WCAG_CONTRAST_RATIO = 4.5;
+
+const WATERMARK_9X16_BOX = { x: 60, y: 150, width: 260, height: 48 } as const;
+
+const PRE_MODERN_WORLD_TAG_RE = /\b(?:gothic_manor|victorian|medieval|ancient|feudal|edwardian|renaissance|classical|imperial_1904)\b/i;
+const MODERN_ANACHRONISM_PROPS = new Set([
+  "smartphone",
+  "iphone",
+  "android_phone",
+  "laptop",
+  "tablet",
+  "ipad",
+  "smartwatch",
+  "drone",
+  "wifi_router",
+]);
+
+const LEAKED_TTS_TAG_RE =
+  /(?:<(?:laugh|laughs|sigh|sighs|gasp|whisper|cry|pause|beat|chuckle)[^>]*>|\[(?:BEAT|BGM CUT|ENERGETIC|DEADPAN|FAST LIST|WHISPER|INTERNAL MONOLOGUE|S1|S2|LAUGH|SIGH)(?:\s+[^\]]*)?\])/i;
+const CRUSHED_KNOWN_RE =
+  /\b(?:crossingtheir|intothe|fromthe|withthe|tothe|ofthe|onthe|inthe|forthe|atthe|bythe)\b/i;
+const MISSING_SPACE_PUNCT_RE = /[a-z][.!?][A-Z][a-z]/;
+const FORBIDDEN_PNG_CHUNKS = new Set(["tEXt", "iTXt", "zTXt", "eXIf", "caBX"]);
+const UNSCRUBBED_PATH_RE = /(?:_raw(?:\.[a-z0-9]+)?$|unscrubbed|\.xmp$)/i;
 
 export interface VerifySceneOptions {
   baseDir?: string;
@@ -44,6 +75,119 @@ function loadJson(path: string): unknown {
   return JSON.parse(readFileSync(path, "utf8")) as unknown;
 }
 
+function parseHexRgb(color: string): [number, number, number] | null {
+  const m = color.trim().match(/^#([0-9a-fA-F]{6})$/);
+  if (m) {
+    const hex = m[1]!;
+    return [
+      parseInt(hex.slice(0, 2), 16),
+      parseInt(hex.slice(2, 4), 16),
+      parseInt(hex.slice(4, 6), 16),
+    ];
+  }
+  const m3 = color.trim().match(/^#([0-9a-fA-F]{3})$/);
+  if (m3) {
+    const h = m3[1]!;
+    return [
+      parseInt(h[0]! + h[0]!, 16),
+      parseInt(h[1]! + h[1]!, 16),
+      parseInt(h[2]! + h[2]!, 16),
+    ];
+  }
+  return null;
+}
+
+function relativeLuminance(rgb: [number, number, number]): number {
+  const [r, g, b] = rgb.map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * Computes WCAG 2.1 contrast ratio between two `#RRGGBB` / `#RGB` colors.
+ * Returns `null` if either color is not a parseable hex color.
+ */
+export function computeContrastRatio(fgColor: string, bgColor: string): number | null {
+  const fg = parseHexRgb(fgColor);
+  const bg = parseHexRgb(bgColor);
+  if (!fg || !bg) return null;
+  const l1 = relativeLuminance(fg);
+  const l2 = relativeLuminance(bg);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return Number(((lighter + 0.05) / (darker + 0.05)).toFixed(2));
+}
+
+/**
+ * Lints diegetic art text, UI labels, or SRT text for leaked TTS direction tags
+ * and crushed words (e.g. `crossingtheir`, missing space after punctuation, or
+ * runaway unspaced alpha tokens >= 24 chars).
+ */
+export function lintDiegeticText(text: string): string[] {
+  const issues: string[] = [];
+  if (!text) return issues;
+  const tagMatch = text.match(LEAKED_TTS_TAG_RE);
+  if (tagMatch) {
+    issues.push(`leaked TTS/direction tag "${tagMatch[0]}"`);
+  }
+  const crushedMatch = text.match(CRUSHED_KNOWN_RE);
+  if (crushedMatch) {
+    issues.push(`crushed word "${crushedMatch[0]}"`);
+  }
+  const punctMatch = text.match(MISSING_SPACE_PUNCT_RE);
+  if (punctMatch) {
+    issues.push(`missing whitespace after punctuation ("${punctMatch[0]}")`);
+  }
+  // Ignore URLs when scanning for long unspaced alpha tokens.
+  const withoutUrls = text.replace(/https?:\/\/\S+/gi, " ");
+  for (const tok of withoutUrls.split(/\s+/)) {
+    const letters = tok.replace(/[^a-zA-Z]/g, "");
+    if (letters.length >= 24) {
+      issues.push(`suspiciously long unspaced word "${tok}" (${letters.length} chars)`);
+    }
+  }
+  return issues;
+}
+
+/**
+ * Scans a local PNG binary header/chunks for unscrubbed metadata/C2PA chunks
+ * (`tEXt`, `iTXt`, `zTXt`, `eXIf`, `caBX`).
+ */
+export function scanPngForMetadataChunks(filePath: string): string[] {
+  const buf = readFileSync(filePath);
+  const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (buf.length < 8 || !buf.subarray(0, 8).equals(sig)) {
+    return [];
+  }
+  const found: string[] = [];
+  let offset = 8;
+  while (offset + 12 <= buf.length) {
+    const len = buf.readUInt32BE(offset);
+    const type = buf.subarray(offset + 4, offset + 8).toString("ascii");
+    if (FORBIDDEN_PNG_CHUNKS.has(type)) {
+      found.push(type);
+    }
+    const next = offset + 12 + len;
+    if (next <= offset || next > buf.length || type === "IEND") break;
+    offset = next;
+  }
+  return Array.from(new Set(found));
+}
+
+function rectsOverlap(
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number },
+): boolean {
+  return !(
+    a.x + a.width <= b.x ||
+    a.x >= b.x + b.width ||
+    a.y + a.height <= b.y ||
+    a.y >= b.y + b.height
+  );
+}
+
 function hasActiveAudioTag(library: AudioLibrary, kind: "bgm" | "sfx", tag: string): boolean {
   const needle = tag.toLowerCase();
   return library.tracks.some(
@@ -56,21 +200,25 @@ function hasActiveAudioTag(library: AudioLibrary, kind: "bgm" | "sfx", tag: stri
   );
 }
 
-function hasExplicitMotionOrOverlay(shot: EpisodeScene["timeline"][number]): boolean {
+function hasExplicitMotionOrOverlay(shot: SceneShot): boolean {
   return Boolean(
     (shot.motion_preset && shot.motion_preset !== "none") ||
       shot.camera.shake > 0 ||
       shot.map_overlay ||
+      shot.vintage_atlas ||
       shot.cutaway_text ||
       shot.atmosphere?.rain ||
-      shot.atmosphere?.dust,
+      shot.atmosphere?.dust ||
+      shot.location_layers?.background ||
+      shot.location_layers?.midground ||
+      shot.location_layers?.foreground,
   );
 }
 
 function maxStaticSpanMs(
   segStartMs: number,
   segEndMs: number,
-  shot: EpisodeScene["timeline"][number],
+  shot: SceneShot,
 ): number {
   const beatTimes = (shot.visual_beats ?? [])
     .map((b) => shot.start_ms + b.at_ms)
@@ -87,6 +235,18 @@ function maxStaticSpanMs(
   return maxGap;
 }
 
+function parseEarliestYear(label?: string): number | null {
+  if (!label) return null;
+  const m = label.match(/\b(\d{4})\b/);
+  return m ? Number(m[1]) : null;
+}
+
+function isValidComedyDeadpanHold(category: string, shot: SceneShot): boolean {
+  if (category !== "comedy" || shot.hold_mode !== "deadpan_hold") return false;
+  const dur = shot.end_ms - shot.start_ms;
+  return dur >= MIN_COMEDY_DEADPAN_HOLD_MS && dur <= MAX_COMEDY_DEADPAN_HOLD_MS;
+}
+
 export function verifyScene(
   sceneInput: unknown,
   options?: VerifySceneOptions,
@@ -95,7 +255,6 @@ export function verifyScene(
   const warnings: string[] = [];
   const minShiftsPerMin = options?.minFramingShiftsPerMinute ?? MIN_FRAMING_SHIFTS_PER_MINUTE;
   const maxStatic16x9Ms = options?.maxStaticHold16x9Ms ?? MAX_STATIC_HOLD_16X9_MS;
-  const maxStatic9x16Ms = options?.maxStaticHold9x16Ms ?? MAX_STATIC_HOLD_9X16_MS;
 
   const parsed = EpisodeSceneSchema.safeParse(sceneInput);
   if (!parsed.success) {
@@ -112,6 +271,12 @@ export function verifyScene(
   }
 
   const scene = parsed.data;
+  const isDarkRomance = scene.category === "dark_romance";
+  const isComedy = scene.category === "comedy";
+  const maxStatic9x16Ms =
+    options?.maxStaticHold9x16Ms ??
+    (isDarkRomance ? MAX_DARK_ROMANCE_SHORT_HOLD_9X16_MS : MAX_STATIC_HOLD_9X16_MS);
+
   const workspaceRoot = (() => {
     try {
       return findWorkspaceRoot();
@@ -173,10 +338,7 @@ export function verifyScene(
           `Short "${clip.short_id}" ends at ${clip.end_ms}ms past episode end (${durationMs}ms)`,
         );
       }
-      if (
-        clipDurSec < shortPreset.min_duration_seconds ||
-        clipDurSec > maxShortSec
-      ) {
+      if (clipDurSec < shortPreset.min_duration_seconds || clipDurSec > maxShortSec) {
         errors.push(
           `Short "${clip.short_id}" duration ${clipDurSec.toFixed(1)}s is outside category bounds ` +
             `(${shortPreset.min_duration_seconds}–${maxShortSec}s)`,
@@ -185,7 +347,7 @@ export function verifyScene(
     }
   }
 
-  // 3b. Short9x16 timeline coverage (zero gaps / uncovered frames) & static-hold / blank checks
+  // 3b. Short9x16 timeline coverage, static-hold ceilings & safe-zone bounds
   const sortedTimeline = [...scene.timeline].sort((a, b) => a.start_ms - b.start_ms);
   for (const clip of scene.shorts_clips) {
     const overlapping = sortedTimeline.filter(
@@ -221,12 +383,37 @@ export function verifyScene(
         );
       }
 
-      if (segDur > maxStatic9x16Ms) {
+      if (shot.characters.length > 0) {
+        const layout9 = computeResponsiveLayout({
+          aspect: "9:16",
+          characters: shot.characters,
+          reframeStrategy: clip.reframe_strategy,
+          camera: shot.camera,
+        });
+        for (const p of layout9.placements) {
+          if (
+            p.x < SHORTS_SAFE_ZONE.left ||
+            p.y < SHORTS_SAFE_ZONE.top ||
+            p.x + p.width > CANVAS_9X16.width - SHORTS_SAFE_ZONE.right ||
+            p.y + p.height > CANVAS_9X16.height - SHORTS_SAFE_ZONE.bottom
+          ) {
+            errors.push(
+              `Safe-zone violation (9:16): Short "${clip.short_id}" shot "${shot.shot_id}" character "${p.character_id}" exits YouTube Shorts safe zone.`,
+            );
+          }
+        }
+      }
+
+      if (segDur > maxStatic9x16Ms && !isValidComedyDeadpanHold(scene.category, shot)) {
         const relStartSec = ((ovStart - clip.start_ms) / 1000).toFixed(2);
         const relEndSec = ((ovEnd - clip.start_ms) / 1000).toFixed(2);
         const maxGap = maxStaticSpanMs(ovStart, ovEnd, shot);
         const hasFocalSubject =
-          shot.characters.length > 0 || Boolean(shot.map_overlay) || Boolean(shot.cutaway_text);
+          shot.characters.length > 0 ||
+          Boolean(shot.map_overlay) ||
+          Boolean(shot.vintage_atlas) ||
+          Boolean(shot.cutaway_text) ||
+          (isComedy && shot.backdrop_mode === "emotion_stage");
 
         if (!hasFocalSubject && maxGap > maxStatic9x16Ms) {
           errors.push(
@@ -252,7 +439,7 @@ export function verifyScene(
     }
   }
 
-  // 4. Audio library validation for referenced sfx_tag and bgm_mood
+  // 4. Audio library validation
   const audioLibPath =
     options?.audioLibraryPath ?? join(workspaceRoot, "assets", "audio", "audio_library.json");
   let audioLib: AudioLibrary | null = null;
@@ -260,11 +447,13 @@ export function verifyScene(
     try {
       audioLib = AudioLibrarySchema.parse(loadJson(audioLibPath));
     } catch (err) {
-      errors.push(`Invalid audio_library.json at ${audioLibPath}: ${err instanceof Error ? err.message : String(err)}`);
+      errors.push(
+        `Invalid audio_library.json at ${audioLibPath}: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 
-  // 5. Character & Location Bibles, expressions, variants, lip-sync files, and SFX/BGM references
+  // 5. Character & Location Bibles
   const loadedCharBibles = new Map<string, ReturnType<typeof CharacterBibleSchema.parse>>();
   for (const [charId, relPath] of Object.entries(scene.character_bibles)) {
     const full = resolveAssetPath(relPath);
@@ -275,7 +464,9 @@ export function verifyScene(
     try {
       loadedCharBibles.set(charId, CharacterBibleSchema.parse(loadJson(full)));
     } catch (err) {
-      errors.push(`Invalid Character Bible for "${charId}": ${err instanceof Error ? err.message : String(err)}`);
+      errors.push(
+        `Invalid Character Bible for "${charId}": ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 
@@ -289,21 +480,69 @@ export function verifyScene(
     try {
       loadedLocBibles.set(locId, LocationBibleSchema.parse(loadJson(full)));
     } catch (err) {
-      errors.push(`Invalid Location Bible for "${locId}": ${err instanceof Error ? err.message : String(err)}`);
+      errors.push(
+        `Invalid Location Bible for "${locId}": ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 
   const requiresBibles = scene.style_pack === "noir_manhwa_cinema";
+  let prevContinuityShot: SceneShot | null = null;
+
+  const checkAssetScrubbing = (shotId: string, fieldName: string, assetPath: string) => {
+    if (/^(https?:\/\/|data:|blob:)/i.test(assetPath)) return;
+    if (UNSCRUBBED_PATH_RE.test(assetPath)) {
+      errors.push(
+        `Un-scrubbed asset reference in shot "${shotId}" (${fieldName}): "${assetPath}" looks like raw/unscrubbed media or sidecar.`,
+      );
+      return;
+    }
+    const full = resolveAssetPath(assetPath);
+    if (existsSync(full) && /\.png$/i.test(full)) {
+      const leaked = scanPngForMetadataChunks(full);
+      if (leaked.length > 0) {
+        errors.push(
+          `Un-scrubbed PNG metadata chunks (${leaked.join(", ")}) detected in shot "${shotId}" (${fieldName}): ${assetPath}`,
+        );
+      }
+    }
+  };
+
   for (const shot of scene.timeline) {
-    // 5a. Blank / empty frame check & 16:9 static-hold ceiling check
+    const shotDurMs = shot.end_ms - shot.start_ms;
+
+    // 5a. Mandatory visual_intent (strict v2)
+    if (!shot.visual_intent || shot.visual_intent.trim().length < 4) {
+      errors.push(
+        `Missing visual_intent in shot "${shot.shot_id}": every v2 shot must describe how visuals connect to the spoken beat.`,
+      );
+    }
+
+    // 5b. Dialogue-to-shot duration sync
+    if (shot.dialogue_duration_ms !== undefined && shot.dialogue_duration_ms > shotDurMs) {
+      errors.push(
+        `Dialogue sync violation in shot "${shot.shot_id}": dialogue_duration_ms (${shot.dialogue_duration_ms}ms) exceeds shot duration (${shotDurMs}ms).`,
+      );
+    }
+
+    // 5c. Whitelist backdrop_mode: "emotion_stage" strictly in comedy
+    if (shot.backdrop_mode === "emotion_stage" && !isComedy) {
+      errors.push(
+        `Invalid backdrop_mode "emotion_stage" in shot "${shot.shot_id}": emotion_stage is whitelisted ONLY for comedy (got "${scene.category}").`,
+      );
+    }
+
+    // 5d. Blank / empty frame check & genre-aware hold ceilings
     const hasVisualContent = Boolean(
       shot.location_image_src ||
         shot.location_layers?.background ||
         shot.cg_plate_src ||
         loadedLocBibles.has(shot.location_id) ||
         shot.map_overlay ||
+        shot.vintage_atlas ||
         shot.characters.length > 0 ||
         shot.cutaway_text ||
+        (isComedy && shot.backdrop_mode === "emotion_stage") ||
         (shot.visual_beats && shot.visual_beats.length > 0),
     );
     if (!hasVisualContent) {
@@ -313,8 +552,31 @@ export function verifyScene(
       );
     }
 
-    const shotDurMs = shot.end_ms - shot.start_ms;
-    if (shotDurMs > maxStatic16x9Ms && !hasExplicitMotionOrOverlay(shot)) {
+    if (shot.hold_mode === "deadpan_hold") {
+      if (!isComedy) {
+        errors.push(
+          `Invalid hold_mode "deadpan_hold" in shot "${shot.shot_id}": only allowed in comedy (got "${scene.category}").`,
+        );
+      } else if (shotDurMs < MIN_COMEDY_DEADPAN_HOLD_MS || shotDurMs > MAX_COMEDY_DEADPAN_HOLD_MS) {
+        errors.push(
+          `Comedy deadpan_hold violation in shot "${shot.shot_id}": duration ${shotDurMs}ms must stay within ${MIN_COMEDY_DEADPAN_HOLD_MS}–${MAX_COMEDY_DEADPAN_HOLD_MS}ms.`,
+        );
+      }
+    } else if (shot.hold_mode === "tension_hold") {
+      if (!isDarkRomance) {
+        errors.push(
+          `Invalid hold_mode "tension_hold" in shot "${shot.shot_id}": only allowed in dark_romance (got "${scene.category}").`,
+        );
+      } else if (shotDurMs > MAX_DARK_ROMANCE_TENSION_HOLD_16X9_MS) {
+        errors.push(
+          `Dark Romance tension_hold violation in shot "${shot.shot_id}": duration ${shotDurMs}ms exceeds ${MAX_DARK_ROMANCE_TENSION_HOLD_16X9_MS}ms ceiling.`,
+        );
+      } else if (!hasExplicitMotionOrOverlay(shot)) {
+        errors.push(
+          `Dark Romance tension_hold violation in shot "${shot.shot_id}": tension_hold requires active parallax, particle, atmosphere, or motion (never frozen).`,
+        );
+      }
+    } else if (shotDurMs > maxStatic16x9Ms && !hasExplicitMotionOrOverlay(shot)) {
       const maxGap = maxStaticSpanMs(shot.start_ms, shot.end_ms, shot);
       if (maxGap > maxStatic16x9Ms) {
         errors.push(
@@ -325,7 +587,213 @@ export function verifyScene(
       }
     }
 
-    // Location check
+    // 5e. Offline d3-geo Vintage Atlas route physics & label lint
+    if (shot.vintage_atlas) {
+      for (const route of shot.vintage_atlas.routes) {
+        const phys = validateAtlasRoutePhysics(route);
+        if (!phys.valid) {
+          for (const v of phys.violations) {
+            errors.push(`Domain physics violation in shot "${shot.shot_id}": ${v.message}`);
+          }
+        }
+        if (route.label) {
+          for (const issue of lintDiegeticText(route.label)) {
+            errors.push(`Diegetic text lint in shot "${shot.shot_id}" route "${route.id}": ${issue}`);
+          }
+        }
+      }
+      for (const pin of shot.vintage_atlas.pins) {
+        for (const issue of lintDiegeticText(pin.label)) {
+          errors.push(`Diegetic text lint in shot "${shot.shot_id}" pin "${pin.id}": ${issue}`);
+        }
+        if (pin.era_label) {
+          for (const issue of lintDiegeticText(pin.era_label)) {
+            errors.push(`Diegetic text lint in shot "${shot.shot_id}" pin "${pin.id}" era_label: ${issue}`);
+          }
+        }
+      }
+      for (const field of [
+        shot.vintage_atlas.era_label,
+        shot.vintage_atlas.year_label,
+        shot.vintage_atlas.stat_callout,
+      ]) {
+        if (field) {
+          for (const issue of lintDiegeticText(field)) {
+            errors.push(`Diegetic text lint in shot "${shot.shot_id}" vintage_atlas: ${issue}`);
+          }
+        }
+      }
+    }
+
+    // 5f. World-tag / era anachronism check
+    const effectiveWorldTag = shot.world_tag ?? scene.world_tag ?? "";
+    const effectiveYear =
+      scene.era_year ??
+      parseEarliestYear(shot.vintage_atlas?.year_label) ??
+      parseEarliestYear(shot.map_overlay?.year_label);
+    const isPreModern =
+      PRE_MODERN_WORLD_TAG_RE.test(effectiveWorldTag) ||
+      (effectiveYear !== null && effectiveYear < 1995);
+    if (isPreModern && shot.camera.shot_type !== "cutaway") {
+      const allProps = [
+        ...shot.props,
+        ...shot.characters.flatMap((c) => c.props),
+      ];
+      for (const prop of allProps) {
+        if (MODERN_ANACHRONISM_PROPS.has(prop.toLowerCase())) {
+          errors.push(
+            `World-tag anachronism in shot "${shot.shot_id}": modern prop "${prop}" inside "${effectiveWorldTag || effectiveYear}" (only allowed in cutaway gags).`,
+          );
+        }
+      }
+    }
+
+    // 5g. Continuity state check across consecutive shots in same location
+    if (shot.continuity_state) {
+      if (
+        prevContinuityShot &&
+        prevContinuityShot.location_id === shot.location_id &&
+        !shot.continuity_state.scene_break &&
+        prevContinuityShot.continuity_state
+      ) {
+        const prevC = prevContinuityShot.continuity_state;
+        const currC = shot.continuity_state;
+        for (const key of ["wardrobe", "outerwear", "hair"] as const) {
+          if (prevC[key] && currC[key] && prevC[key] !== currC[key]) {
+            errors.push(
+              `Continuity violation in shot "${shot.shot_id}": ${key} changed from "${prevC[key]}" to "${currC[key]}" without continuity_state.scene_break=true.`,
+            );
+          }
+        }
+        if (prevC.injuries && currC.injuries) {
+          const prevSet = [...prevC.injuries].sort().join("|");
+          const currSet = [...currC.injuries].sort().join("|");
+          if (prevSet !== currSet) {
+            errors.push(
+              `Continuity violation in shot "${shot.shot_id}": injuries changed from [${prevSet}] to [${currSet}] without continuity_state.scene_break=true.`,
+            );
+          }
+        }
+      }
+      prevContinuityShot = shot;
+    } else if (prevContinuityShot && prevContinuityShot.location_id !== shot.location_id) {
+      prevContinuityShot = null;
+    }
+
+    // 5h. 16:9 safe-zone layout check for characters
+    if (shot.characters.length > 0) {
+      const layout16 = computeResponsiveLayout({
+        aspect: "16:9",
+        characters: shot.characters,
+        camera: shot.camera,
+      });
+      for (const p of layout16.placements) {
+        if (
+          p.x < 0 ||
+          p.y < 0 ||
+          p.x + p.width > CANVAS_16X9.width ||
+          p.y + p.height > CANVAS_16X9.height
+        ) {
+          errors.push(
+            `Safe-zone violation (16:9): shot "${shot.shot_id}" character "${p.character_id}" exits 1920x1080 bounds.`,
+          );
+        }
+      }
+    }
+
+    // 5i. UI overlays: WCAG 4.5:1 contrast, safe-zone bounds, collisions & text lint
+    if (shot.ui_overlays && shot.ui_overlays.length > 0) {
+      const seenBoxes: Array<{ id: string; aspect: "16:9" | "9:16"; box: { x: number; y: number; width: number; height: number } }> = [];
+      for (const ui of shot.ui_overlays) {
+        const ratio = computeContrastRatio(ui.fg_color, ui.bg_color);
+        if (ratio !== null && ratio < MIN_WCAG_CONTRAST_RATIO) {
+          errors.push(
+            `WCAG contrast violation in shot "${shot.shot_id}" overlay "${ui.id}": ${ui.fg_color} on ${ui.bg_color} is ${ratio}:1 (< ${MIN_WCAG_CONTRAST_RATIO}:1 minimum).`,
+          );
+        }
+        for (const issue of lintDiegeticText(ui.text)) {
+          errors.push(`Diegetic text lint in shot "${shot.shot_id}" overlay "${ui.id}": ${issue}`);
+        }
+        if (ui.box) {
+          const aspect = ui.aspect ?? "16:9";
+          if (aspect === "9:16") {
+            if (
+              ui.box.x < SHORTS_SAFE_ZONE.left ||
+              ui.box.y < SHORTS_SAFE_ZONE.top ||
+              ui.box.x + ui.box.width > CANVAS_9X16.width - SHORTS_SAFE_ZONE.right ||
+              ui.box.y + ui.box.height > CANVAS_9X16.height - SHORTS_SAFE_ZONE.bottom
+            ) {
+              errors.push(
+                `Safe-zone violation (9:16) in shot "${shot.shot_id}" overlay "${ui.id}": box exits YouTube Shorts safe zone.`,
+              );
+            }
+            if (rectsOverlap(ui.box, WATERMARK_9X16_BOX)) {
+              errors.push(
+                `Watermark collision (9:16) in shot "${shot.shot_id}" overlay "${ui.id}": box overlaps top-left @handle watermark.`,
+              );
+            }
+          } else {
+            if (
+              ui.box.x < 24 ||
+              ui.box.y < 24 ||
+              ui.box.x + ui.box.width > CANVAS_16X9.width - 24 ||
+              ui.box.y + ui.box.height > CANVAS_16X9.height - 24
+            ) {
+              errors.push(
+                `Safe-zone violation (16:9) in shot "${shot.shot_id}" overlay "${ui.id}": box exits 1920x1080 safe margin.`,
+              );
+            }
+          }
+          for (const prev of seenBoxes) {
+            if (prev.aspect === aspect && rectsOverlap(ui.box, prev.box)) {
+              errors.push(
+                `Overlay collision (${aspect}) in shot "${shot.shot_id}": "${ui.id}" overlaps "${prev.id}".`,
+              );
+            }
+          }
+          seenBoxes.push({ id: ui.id, aspect, box: ui.box });
+        }
+      }
+    }
+
+    // 5j. Cutaway & visual beat text + contrast lint
+    if (shot.cutaway_text) {
+      for (const issue of lintDiegeticText(shot.cutaway_text)) {
+        errors.push(`Diegetic text lint in shot "${shot.shot_id}" cutaway_text: ${issue}`);
+      }
+    }
+    for (const beat of shot.visual_beats ?? []) {
+      if (beat.accent_color) {
+        const ratio = computeContrastRatio(beat.accent_color, "#1C2522");
+        if (ratio !== null && ratio < MIN_WCAG_CONTRAST_RATIO) {
+          errors.push(
+            `WCAG contrast violation in shot "${shot.shot_id}" visual_beat "${beat.kind}": accent ${beat.accent_color} on #1C2522 is ${ratio}:1 (< ${MIN_WCAG_CONTRAST_RATIO}:1 minimum).`,
+          );
+        }
+      }
+      if (beat.text) {
+        for (const issue of lintDiegeticText(beat.text)) {
+          errors.push(`Diegetic text lint in shot "${shot.shot_id}" visual_beat "${beat.kind}": ${issue}`);
+        }
+      }
+      if (beat.subtext) {
+        for (const issue of lintDiegeticText(beat.subtext)) {
+          errors.push(`Diegetic text lint in shot "${shot.shot_id}" visual_beat "${beat.kind}" subtext: ${issue}`);
+        }
+      }
+    }
+
+    // 5k. Scrubbed asset path checks
+    if (shot.location_image_src) checkAssetScrubbing(shot.shot_id, "location_image_src", shot.location_image_src);
+    if (shot.cg_plate_src) checkAssetScrubbing(shot.shot_id, "cg_plate_src", shot.cg_plate_src);
+    if (shot.location_layers) {
+      for (const plane of ["background", "midground", "foreground"] as const) {
+        const lp = shot.location_layers[plane];
+        if (lp) checkAssetScrubbing(shot.shot_id, `location_layers.${plane}`, lp);
+      }
+    }
+
+    // Location Bible check
     const locBible = loadedLocBibles.get(shot.location_id);
     if (requiresBibles && !locBible && !shot.cg_plate_src) {
       errors.push(
@@ -338,7 +806,6 @@ export function verifyScene(
           `Shot "${shot.shot_id}" references unknown variant "${shot.location_variant}" for location "${shot.location_id}"`,
         );
       } else {
-        // Dark Romance Checkpoint 2 Gate: only approved Location variants may render.
         if (requiresBibles && variant.status !== "approved") {
           errors.push(
             `Checkpoint 2 gate failed: location "${shot.location_id}/${shot.location_variant}" status is "${variant.status}" (must be "approved")`,
@@ -348,7 +815,9 @@ export function verifyScene(
         if (variant.image_path) {
           const imgFull = resolve(locDir, variant.image_path);
           if (!existsSync(imgFull)) {
-            errors.push(`Missing location variant PNG for "${shot.location_id}/${shot.location_variant}": ${imgFull}`);
+            errors.push(
+              `Missing location variant PNG for "${shot.location_id}/${shot.location_variant}": ${imgFull}`,
+            );
           }
         } else if (requiresBibles && !variant.layer_paths?.background && !shot.cg_plate_src) {
           errors.push(
@@ -372,17 +841,24 @@ export function verifyScene(
       for (const plane of ["background", "midground", "foreground"] as const) {
         const lp = shot.location_layers[plane];
         if (lp && !/^(https?:\/\/|data:|blob:)/i.test(lp) && !existsSync(resolveAssetPath(lp))) {
-          errors.push(`Shot "${shot.shot_id}" missing location_layers.${plane}: ${resolveAssetPath(lp)}`);
+          errors.push(
+            `Shot "${shot.shot_id}" missing location_layers.${plane}: ${resolveAssetPath(lp)}`,
+          );
         }
       }
     }
 
-    if (shot.cg_plate_src && !/^(https?:\/\/|data:|blob:)/i.test(shot.cg_plate_src) && !existsSync(resolveAssetPath(shot.cg_plate_src))) {
+    if (
+      shot.cg_plate_src &&
+      !/^(https?:\/\/|data:|blob:)/i.test(shot.cg_plate_src) &&
+      !existsSync(resolveAssetPath(shot.cg_plate_src))
+    ) {
       errors.push(`Shot "${shot.shot_id}" missing cg_plate_src: ${resolveAssetPath(shot.cg_plate_src)}`);
     }
 
     // Characters check
     for (const ch of shot.characters) {
+      if (ch.image_src) checkAssetScrubbing(shot.shot_id, `characters.${ch.character_id}.image_src`, ch.image_src);
       const charBible = loadedCharBibles.get(ch.character_id);
       if (requiresBibles && !charBible) {
         errors.push(
@@ -402,7 +878,6 @@ export function verifyScene(
             `Shot "${shot.shot_id}" references unknown ${ch.plate_slot ? "plate_slot" : "expression"} "${slotKey}" for character "${ch.character_id}"`,
           );
         } else {
-          // Dark Romance Checkpoint 2 Gate: only approved Character expressions/poses/CG plates may render.
           if (requiresBibles && slot.status !== "approved") {
             errors.push(
               `Checkpoint 2 gate failed: character "${ch.character_id}/${slotKey}" status is "${slot.status}" (must be "approved")`,
@@ -412,7 +887,9 @@ export function verifyScene(
             const charDir = dirname(resolveAssetPath(scene.character_bibles[ch.character_id]!));
             const imgFull = resolve(charDir, slot.image_path);
             if (!existsSync(imgFull)) {
-              errors.push(`Missing character plate PNG for "${ch.character_id}/${slotKey}": ${imgFull}`);
+              errors.push(
+                `Missing character plate PNG for "${ch.character_id}/${slotKey}": ${imgFull}`,
+              );
             }
           } else if (requiresBibles) {
             errors.push(
@@ -422,7 +899,6 @@ export function verifyScene(
         }
       }
 
-      // Dark Romance mouth_flaps requires a valid mouth_anchor on speaking characters.
       if (
         requiresBibles &&
         scene.lip_sync_mode === "mouth_flaps" &&
@@ -438,7 +914,9 @@ export function verifyScene(
       if (ch.lipsync_path) {
         const fullLip = resolveAssetPath(ch.lipsync_path);
         if (!existsSync(fullLip)) {
-          errors.push(`Shot "${shot.shot_id}" missing lipsync_path for "${ch.character_id}": ${fullLip}`);
+          errors.push(
+            `Shot "${shot.shot_id}" missing lipsync_path for "${ch.character_id}": ${fullLip}`,
+          );
         }
       }
     }
@@ -446,30 +924,44 @@ export function verifyScene(
     // BGM mood check
     if (shot.bgm_mood) {
       if (!audioLib) {
-        errors.push(`Shot "${shot.shot_id}" references bgm_mood "${shot.bgm_mood}" but audio_library.json was not found`);
+        errors.push(
+          `Shot "${shot.shot_id}" references bgm_mood "${shot.bgm_mood}" but audio_library.json was not found`,
+        );
       } else if (!hasActiveAudioTag(audioLib, "bgm", shot.bgm_mood)) {
-        errors.push(`Shot "${shot.shot_id}" references bgm_mood "${shot.bgm_mood}" not found in active audio_library.json tracks`);
+        errors.push(
+          `Shot "${shot.shot_id}" references bgm_mood "${shot.bgm_mood}" not found in active audio_library.json tracks`,
+        );
       }
     }
 
     // SFX tag check
     for (const sfx of shot.sfx_cues) {
       if (!audioLib) {
-        errors.push(`Shot "${shot.shot_id}" references sfx_tag "${sfx.sfx_tag}" but audio_library.json was not found`);
+        errors.push(
+          `Shot "${shot.shot_id}" references sfx_tag "${sfx.sfx_tag}" but audio_library.json was not found`,
+        );
       } else if (!hasActiveAudioTag(audioLib, "sfx", sfx.sfx_tag)) {
-        errors.push(`Shot "${shot.shot_id}" references sfx_tag "${sfx.sfx_tag}" not found in active audio_library.json tracks`);
+        errors.push(
+          `Shot "${shot.shot_id}" references sfx_tag "${sfx.sfx_tag}" not found in active audio_library.json tracks`,
+        );
       }
     }
   }
 
-  // 6. Top-level artifact existence + caption config alignment + license ledger check
+  // 6. Top-level artifact existence + SRT lint + caption config alignment + license ledger check
   if (scene.audio_master_path && !existsSync(resolveAssetPath(scene.audio_master_path))) {
     errors.push(`Missing audio_master_path: ${resolveAssetPath(scene.audio_master_path)}`);
   }
 
   for (const srt of scene.srt_paths) {
-    if (!existsSync(resolveAssetPath(srt))) {
-      errors.push(`Missing SRT track: ${resolveAssetPath(srt)}`);
+    const fullSrt = resolveAssetPath(srt);
+    if (!existsSync(fullSrt)) {
+      errors.push(`Missing SRT track: ${fullSrt}`);
+    } else {
+      const srtText = readFileSync(fullSrt, "utf8");
+      for (const issue of lintDiegeticText(srtText)) {
+        errors.push(`SRT lint failed in ${srt}: ${issue}`);
+      }
     }
   }
 
@@ -501,7 +993,9 @@ export function verifyScene(
           );
         }
       } catch (err) {
-        errors.push(`Failed to parse captions_pages_path: ${err instanceof Error ? err.message : String(err)}`);
+        errors.push(
+          `Failed to parse captions_pages_path: ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
     }
   }

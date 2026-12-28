@@ -146,8 +146,8 @@ export function generateColabTtsNotebook(
         `Runs **${job.pending_lines}** uncached dialogue line(s) for \`${job.episode_id}\` ` +
         `(\`${job.category}\` / \`${job.language}\`) using the locked commercial-safe voice stack ` +
         `(VoxCPM2 / Maya 2 Native / Dia 1.6B / Orpheus 3B / Indic Parler-TTS).\n\n` +
-        `> **Kaggle GPU Tier Note:** If running on Kaggle Web GUI instead of Colab, select **\`GPU P100\`** (` +
-        `1× quota burn) for single-GPU jobs, and reserve **\`GPU T4 x2\`** (2× burn) strictly for sharded multi-worker batches.\n\n` +
+        `> **Kaggle GPU Tier Note:** If running on Kaggle Web GUI instead of Colab, select **\`GPU T4 x2\`** (` +
+        `1× weekly quota clock — P100 retired Sept 15, 2026; shard heavy single-model batches across \`cuda:0\` + \`cuda:1\`; run multi-model proofs sequentially under 30 GiB host RAM).\n\n` +
         `Click **Runtime → Change runtime type → T4 GPU**, then **Runtime → Run all**.`,
     ),
     makeCodeCell(

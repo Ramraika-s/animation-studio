@@ -8,7 +8,10 @@ import { promisify } from "node:util";
 import { verifyExports } from "@animation-studio/core";
 import {
   buildAcousticPerspectiveFilter,
+  buildAgeCameoTuningFilter,
   buildMixFiltergraph,
+  buildVelvetCloseMicFiltergraph,
+  buildVelvetRainMixFiltergraph,
   computeJLCutOffsets,
   measureLoudness,
   mixAndMasterEpisode,
@@ -17,6 +20,7 @@ import {
   resolveEntityAssociatedSfxCues,
   resolveMixPlanInputs,
   resolvePauseMsForBeat,
+  semitonesToPitchRatio,
   sequenceDialogueCues,
 } from "../src/index.js";
 
@@ -381,6 +385,244 @@ describe("broadcast audio director, ducking, and -14 LUFS mastering", () => {
       assert.equal(probe.sample_rate_hz, 48000);
       const verify = await verifyExports(outWav);
       assert.equal(verify.passed, true, `Mastered WAV leaked metadata: ${JSON.stringify(verify.findings)}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("supports velvet_intimate (boy/girl, full/post_clone, WPM cadence guard), history_narrator, maya2_studio & formant-safe tuning presets", async () => {
+    // Velvet boy/girl full vs post_clone
+    const boyFull = buildAcousticPerspectiveFilter("velvet_intimate", {
+      register: "velvet_boy",
+      intensity: "full",
+      measuredWpm: 148,
+    });
+    assert.match(boyFull, /equalizer=f=115:t=q:w=1\.1:g=2\.5/);
+    assert.match(boyFull, /equalizer=f=310:t=q:w=1\.5:g=-2\.8/);
+    assert.match(boyFull, /asoftclip=type=tanh/);
+    assert.match(boyFull, /atempo=0\.95/);
+    assert.match(boyFull, /aecho=/);
+
+    const girlPost = buildAcousticPerspectiveFilter("velvet_intimate", {
+      register: "velvet_girl",
+      intensity: "post_clone",
+      measuredWpm: 120,
+    });
+    assert.match(girlPost, /highpass=f=105:poles=2/);
+    assert.match(girlPost, /equalizer=f=215:t=q:w=1\.2:g=1\.1/);
+    assert.match(girlPost, /asoftclip=type=quintic/);
+    assert.doesNotMatch(girlPost, /atempo=0\.95/);
+
+    const velvetGraph = buildVelvetCloseMicFiltergraph({
+      register: "velvet_girl",
+      intensity: "post_clone",
+      measuredWpm: 142,
+    });
+    assert.match(velvetGraph, /lowpass=f=3000/);
+    assert.match(velvetGraph, /volume=-24dB/);
+    assert.match(velvetGraph, /atempo=0\.95/);
+
+    assert.match(buildAcousticPerspectiveFilter("history_narrator"), /equalizer=f=135/);
+    assert.match(buildAcousticPerspectiveFilter("history_narrator", { measuredWpm: 174 }), /atempo=0\.95/);
+    assert.doesNotMatch(buildAcousticPerspectiveFilter("history_narrator", { measuredWpm: 155 }), /atempo=0\.95/);
+    assert.match(buildAcousticPerspectiveFilter("maya2_studio"), /equalizer=f=175/);
+
+    // Charvi & Ahana MUST use ZERO rubberband / ZERO asetrate (clean leveling + presence EQ + Charvi 1.03x atempo)
+    const charviClean = buildAgeCameoTuningFilter("charvi_teen_13_15");
+    assert.doesNotMatch(charviClean, /rubberband|asetrate/i);
+    assert.match(charviClean, /loudnorm=I=-16/);
+    assert.match(charviClean, /atempo=1\.03/);
+    const ahanaClean = buildAgeCameoTuningFilter("ahana_college_18_19");
+    assert.doesNotMatch(ahanaClean, /rubberband|asetrate/i);
+    assert.match(ahanaClean, /loudnorm=I=-16/);
+    assert.match(ahanaClean, /equalizer=f=4500:t=q:w=1\.2:g=1\.5/);
+    assert.doesNotMatch(ahanaClean, /atempo=/);
+
+    // cameo_shift is strictly OFF by default (zero rubberband unless explicitly opted in), capped ±1.0 semitone
+    const cameoDefault = buildAgeCameoTuningFilter("cameo_shift", { semitones: 0.8 });
+    assert.doesNotMatch(cameoDefault, /rubberband|asetrate/i);
+    const cameoClampedHigh = buildAgeCameoTuningFilter("cameo_shift", { semitones: 5.0, useRubberband: true });
+    assert.equal(cameoClampedHigh, `rubberband=pitch=${semitonesToPitchRatio(1.0)}:formant=preserved`);
+    const cameoClampedLow = buildAgeCameoTuningFilter("cameo_shift", { semitones: -4.0, useRubberband: true });
+    assert.equal(cameoClampedLow, `rubberband=pitch=${semitonesToPitchRatio(-1.0)}:formant=preserved`);
+
+    // Fallback NEVER uses raw asetrate chipmunk distortion
+    for (const preset of ["charvi_teen_13_15", "ahana_college_18_19", "cameo_shift"] as const) {
+      const fb = buildAgeCameoTuningFilter(preset, { semitones: 0.8, useRubberband: false });
+      assert.doesNotMatch(fb, /asetrate/i);
+    }
+
+    // Real FFmpeg smoke render on velvet_intimate split graph, duration-exact rain mix & clean Charvi/Ahana presets
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-velvet-"));
+    try {
+      const src = join(dir, "src.wav");
+      const outVelvet = join(dir, "velvet.wav");
+      const outCharvi = join(dir, "charvi.wav");
+      const outAhana = join(dir, "ahana.wav");
+      const voice6s = join(dir, "voice_6s.wav");
+      const rainLoop = join(dir, "rain_2p5s.wav");
+      const outRainMix = join(dir, "velvet_rain_mix.wav");
+      const outRainSlowMix = join(dir, "velvet_rain_slow_mix.wav");
+      writeSineWav(src, 190, 0.8, 0.3);
+      writeSineWav(voice6s, 200, 6.0, 0.28);
+      writeSineWav(rainLoop, 80, 2.5, 0.06);
+
+      await execFileAsync("ffmpeg", [
+        "-y",
+        "-i",
+        src,
+        "-filter_complex",
+        velvetGraph,
+        "-map",
+        "[out]",
+        "-ar",
+        "48000",
+        "-ac",
+        "1",
+        "-c:a",
+        "pcm_s16le",
+        "-map_metadata",
+        "-1",
+        "-fflags",
+        "+bitexact",
+        "-flags:a",
+        "+bitexact",
+        outVelvet,
+      ]);
+      const vProbe = await probeAudioFile(outVelvet);
+      assert.equal(vProbe.sample_rate_hz, 48000);
+      assert.equal((await verifyExports(outVelvet)).passed, true);
+
+      // Duration-exact velvet + rain mix (MUST stay within ±0.15s — zero ~3s loudnorm truncation!)
+      const rainFg = buildVelvetRainMixFiltergraph({
+        register: "velvet_girl",
+        intensity: "post_clone",
+        measuredWpm: 120,
+        voiceDurationSec: 6.0,
+        rainGainDb: -36,
+      });
+      await execFileAsync("ffmpeg", [
+        "-y",
+        "-i",
+        voice6s,
+        "-stream_loop",
+        "-1",
+        "-i",
+        rainLoop,
+        "-filter_complex",
+        rainFg,
+        "-map",
+        "[out]",
+        "-ar",
+        "48000",
+        "-ac",
+        "1",
+        "-c:a",
+        "pcm_s16le",
+        "-map_metadata",
+        "-1",
+        "-fflags",
+        "+bitexact",
+        "-flags:a",
+        "+bitexact",
+        outRainMix,
+      ]);
+      const rmProbe = await probeAudioFile(outRainMix);
+      assert.ok(
+        Math.abs(rmProbe.duration_sec - 6.0) <= 0.15,
+        `expected velvet+rain duration ~6.00s (±0.15s), got ${rmProbe.duration_sec}s`,
+      );
+      assert.equal((await verifyExports(outRainMix)).passed, true);
+
+      // With WPM > 135 (atempo=0.95 -> ~6.316s expected duration)
+      const rainSlowFg = buildVelvetRainMixFiltergraph({
+        register: "velvet_boy",
+        intensity: "post_clone",
+        measuredWpm: 150,
+        voiceDurationSec: 6.0,
+        rainGainDb: -36,
+      });
+      await execFileAsync("ffmpeg", [
+        "-y",
+        "-i",
+        voice6s,
+        "-stream_loop",
+        "-1",
+        "-i",
+        rainLoop,
+        "-filter_complex",
+        rainSlowFg,
+        "-map",
+        "[out]",
+        "-ar",
+        "48000",
+        "-ac",
+        "1",
+        "-c:a",
+        "pcm_s16le",
+        outRainSlowMix,
+      ]);
+      const rmsProbe = await probeAudioFile(outRainSlowMix);
+      assert.ok(
+        Math.abs(rmsProbe.duration_sec - 6.0 / 0.95) <= 0.15,
+        `expected slowed velvet+rain duration ~${(6.0 / 0.95).toFixed(3)}s (±0.15s), got ${rmsProbe.duration_sec}s`,
+      );
+
+      for (const [filter, dst] of [
+        [charviClean, outCharvi],
+        [ahanaClean, outAhana],
+      ] as const) {
+        await execFileAsync("ffmpeg", [
+          "-y",
+          "-i",
+          src,
+          "-af",
+          filter,
+          "-ar",
+          "48000",
+          "-ac",
+          "1",
+          "-c:a",
+          "pcm_s16le",
+          dst,
+        ]);
+        assert.equal((await probeAudioFile(dst)).sample_rate_hz, 48000);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("levels quiet Maya 2 Native built-in lines cleanly to match loud cloned lines via per-line loudnorm", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-line-level-"));
+    try {
+      const quietWav = join(dir, "quiet_builtin.wav");
+      const loudWav = join(dir, "loud_clone.wav");
+      const outWav = join(dir, "leveled_mix.wav");
+      writeSineWav(quietWav, 300, 1.2, 0.05); // ~ -29 dBFS
+      writeSineWav(loudWav, 300, 1.2, 0.45); // ~ -10 dBFS (~19 dB hotter!)
+
+      await mixAndMasterEpisode(
+        {
+          episode_id: "line_level_test",
+          normalize_dialogue_lines: true,
+          dialogue_line_target_lufs: -16,
+          total_duration_ms: 3200,
+          dialogue: [
+            { line_id: "quiet", wav_path: quietWav, start_ms: 100, gain_db: 0 },
+            { line_id: "loud", wav_path: loudWav, start_ms: 1700, gain_db: 0 },
+          ],
+        },
+        outWav,
+      );
+
+      const quietMean = await measureWindowMeanDb(outWav, 0.25, 0.8);
+      const loudMean = await measureWindowMeanDb(outWav, 1.85, 0.8);
+      const deltaDb = Math.abs(loudMean - quietMean);
+      assert.ok(
+        deltaDb <= 2.5,
+        `expected per-line loudness delta <= 2.5 dB; got quiet=${quietMean.toFixed(1)} dB, loud=${loudMean.toFixed(1)} dB (delta=${deltaDb.toFixed(2)} dB)`,
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -2,8 +2,8 @@
   "schema_version": "2.0.0",
   "category": "history",
   "max_items_per_shard": 25,
-  "total_assets": 0,
-  "approved_assets": 0,
+  "total_assets": 2,
+  "approved_assets": 2,
   "counts_by_type": {
     "characters": 0,
     "archetypes": 0,
@@ -11,8 +11,19 @@
     "vehicles": 0,
     "locations": 0,
     "fx": 0,
-    "voices": 0
+    "voices": 2
   },
-  "updated_at": "2026-12-28T14:58:18.847Z",
-  "shards": []
+  "updated_at": "2026-12-28T20:10:00.000Z",
+  "shards": [
+    {
+      "shard_id": "voices_001",
+      "asset_type": "voices",
+      "path": "assets/library/history/shards/voices_001.json",
+      "item_count": 2,
+      "asset_ids": [
+        "narrator_prime",
+        "authority_elder"
+      ]
+    }
+  ]
 }

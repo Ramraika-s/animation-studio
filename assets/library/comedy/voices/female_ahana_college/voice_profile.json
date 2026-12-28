@@ -1,0 +1,22 @@
+{
+  "schema_version": "2.0.0",
+  "voice_id": "female_ahana_college",
+  "character_id": "female_ahana_college",
+  "category": "comedy",
+  "model_preference": "maya2_native",
+  "fallback_engines": [
+    "indic_parler_tts"
+  ],
+  "language": "hinglish",
+  "register": "young_indian_female_bright",
+  "speed": 1,
+  "role": "Casual young classmate (18–19 via clean ahana_college_18_19: zero pitch-shift, -16 LUFS + crisp presence EQ)",
+  "post_preset": "maya2",
+  "perspective": "maya2_studio",
+  "tuning_preset": "ahana_college_18_19",
+  "clone_mode": "built_in",
+  "built_in_voice": "Ahana",
+  "attribution_text": "Audio codec: Kyutai Mimi (CC-BY-4.0), used by Maya 2 Native (Apache-2.0).",
+  "usage_notes": "Built-in Maya 2 Native persona \"Ahana\" (24 kHz -> 48 kHz resample). ZERO rubberband pitch-shifting: apply clean -16 LUFS leveling and gentle crisp presence EQ (+1.5 dB @ 4.5 kHz, ahana_college_18_19).",
+  "world_tag": "comedy_shared"
+}

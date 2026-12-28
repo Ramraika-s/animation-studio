@@ -9,7 +9,21 @@ import {
   type LanguageCode,
 } from "@animation-studio/core";
 import { z } from "zod";
+import {
+  AcousticPerspectiveSchema,
+  AgeCameoTuningPresetSchema,
+} from "../mastering/perspective.js";
 import type { CharacterVoiceLock } from "./router.js";
+
+export const MoodReferenceEntrySchema = z.strictObject({
+  reference_wav: z.string().min(1),
+  reference_transcript: z.string().min(1),
+  duration_sec: z.number().positive().optional(),
+  sample_rate_hz: z.number().int().positive().optional(),
+  pitch_hz: z.number().positive().optional(),
+  exceeds_10s_warning: z.boolean().optional(),
+});
+export type MoodReferenceEntry = z.infer<typeof MoodReferenceEntrySchema>;
 
 export const ClonePromptParamsSchema = z.strictObject({
   temperature: z.number().positive().max(2).optional(),
@@ -44,6 +58,19 @@ export const VoiceProfileSchema = z
     register: z.string().min(1).optional(),
     default_wpm: z.number().positive().max(300).optional(),
     speed: z.number().min(0.5).max(2.0).default(1.0),
+    role: z.string().min(1).optional(),
+    gender: z.enum(["female", "male"]).optional(),
+    pitch_hz: z.number().positive().optional(),
+    post_preset: z.enum(["velvet_boy", "velvet_girl", "history_boy", "maya2"]).optional(),
+    perspective: AcousticPerspectiveSchema.optional(),
+    tuning_preset: AgeCameoTuningPresetSchema.optional(),
+    clone_mode: z
+      .enum(["controllable_clone", "hifi_continuation", "icl_spk", "icl", "spk", "built_in"])
+      .optional(),
+    built_in_voice: z.string().min(1).optional(),
+    attribution_text: z.string().min(1).optional(),
+    source_provenance: z.string().min(1).optional(),
+    mood_references: z.record(z.string().min(1), MoodReferenceEntrySchema).optional(),
     voice_direction: z.string().min(1).optional(),
     lora_adapter_path: z.string().min(1).optional(),
     usage_notes: z.string().min(1).optional(),
@@ -192,6 +219,19 @@ export function voiceProfileToCharacterLock(
   const language: LanguageCode | undefined = profile.language;
 
   const params = profile.clone_prompt_params;
+  const inferredGender: "female" | "male" | undefined =
+    profile.gender ??
+    (profile.post_preset === "velvet_girl"
+      ? "female"
+      : profile.post_preset === "velvet_boy" || profile.post_preset === "history_boy"
+        ? "male"
+        : profile.pitch_hz !== undefined
+          ? profile.pitch_hz >= 165
+            ? "female"
+            : profile.pitch_hz <= 145
+              ? "male"
+              : undefined
+          : undefined);
   return {
     engine,
     voice_id: profile.voice_id,
@@ -200,6 +240,8 @@ export function voiceProfileToCharacterLock(
     ...(resolvedRefWav ? { reference_audio_path: resolvedRefWav } : {}),
     ...(profile.reference_transcript ? { reference_transcript: profile.reference_transcript } : {}),
     ...(profile.voice_direction ? { voice_direction: profile.voice_direction } : {}),
+    ...(inferredGender ? { expected_gender: inferredGender } : {}),
+    ...(profile.pitch_hz !== undefined ? { expected_f0_hz: profile.pitch_hz } : {}),
     ...(params?.voxcpm_mode ? { voxcpm_mode: params.voxcpm_mode } : {}),
     ...(params?.cfg_value !== undefined ? { cfg_value: params.cfg_value } : {}),
     ...(params?.inference_timesteps !== undefined

@@ -1,0 +1,62 @@
+{
+  "schema_version": "2.0.0",
+  "category": "history",
+  "asset_type": "voices",
+  "shard_id": "voices_001",
+  "shard_index": 1,
+  "max_items": 25,
+  "updated_at": "2026-12-28T20:10:00.000Z",
+  "items": [
+    {
+      "asset_id": "narrator_prime",
+      "asset_type": "voices",
+      "name": "Buried Timeline Main Narrator",
+      "manifest_path": "assets/library/history/voices/narrator_prime/manifest.json",
+      "master_reference": "assets/library/history/voices/narrator_prime/reference.wav",
+      "world_tag": "history_shared",
+      "origin_type": "voice_reference",
+      "reusable_as_cameo": true,
+      "approval_status": "approved",
+      "silhouette_shape": "audio_waveform",
+      "dominant_colors": [],
+      "tags": [
+        "history",
+        "narrator",
+        "baritone",
+        "voxcpm2",
+        "approved"
+      ],
+      "associated_sfx_ids": [],
+      "pose_count": 0,
+      "cycle_count": 0,
+      "wardrobe_count": 0,
+      "updated_at": "2026-12-28T20:10:00.000Z"
+    },
+    {
+      "asset_id": "authority_elder",
+      "asset_type": "voices",
+      "name": "Historical Authority Elder",
+      "manifest_path": "assets/library/history/voices/authority_elder/manifest.json",
+      "master_reference": "assets/library/history/voices/authority_elder/reference.wav",
+      "world_tag": "history_shared",
+      "origin_type": "voice_reference",
+      "reusable_as_cameo": true,
+      "approval_status": "approved",
+      "silhouette_shape": "audio_waveform",
+      "dominant_colors": [],
+      "tags": [
+        "history",
+        "authority",
+        "elder",
+        "admiral",
+        "voxcpm2",
+        "approved"
+      ],
+      "associated_sfx_ids": [],
+      "pose_count": 0,
+      "cycle_count": 0,
+      "wardrobe_count": 0,
+      "updated_at": "2026-12-28T20:10:00.000Z"
+    }
+  ]
+}

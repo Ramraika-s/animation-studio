@@ -14,6 +14,10 @@ import {
   type ThumbnailVariant,
 } from "../scene/schema.js";
 import { verifySceneFile } from "../scene/verify.js";
+import {
+  composeThreeFrameContactStrip,
+  computeThreeFrameStripIndices,
+} from "./motion-strip.js";
 import { stageEpisodePublicAssets } from "./staging.js";
 
 const execFileAsync = promisify(execFile);
@@ -96,6 +100,7 @@ export interface VisualQaReport {
   generated_at: string;
   passed: boolean;
   contact_sheet_path: string;
+  motion_strips?: string[];
   shorts_inspected: string[];
   blank_frames: string[];
   low_variance_frames: string[];
@@ -622,6 +627,52 @@ export async function runVisualQaPipeline(options: RunVisualQaOptions): Promise<
       outputPath: contactSheetPath,
     });
 
+    // 4. Generate 3-frame motion/transition strip for the first transition or vintage_atlas shot
+    const motionStrips: string[] = [];
+    const targetShot =
+      staged.scene.timeline.find((s) => Boolean(s.vintage_atlas)) ??
+      staged.scene.timeline.find((s) => s.camera.transition !== "cut") ??
+      staged.scene.timeline[0];
+    if (targetShot) {
+      const stripMode = targetShot.vintage_atlas ? "start_mid_end" : "transition_trio";
+      const shotStartFrame = Math.floor((targetShot.start_ms / 1000) * epComp.fps);
+      const shotEndFrame = Math.max(
+        shotStartFrame + 2,
+        Math.floor((targetShot.end_ms / 1000) * epComp.fps) - 1,
+      );
+      const localSpecs = computeThreeFrameStripIndices({
+        totalFrames: shotEndFrame - shotStartFrame + 1,
+        fps: epComp.fps,
+        mode: stripMode,
+      });
+      const stripFrames = [];
+      for (let i = 0; i < localSpecs.length; i += 1) {
+        const sp = localSpecs[i]!;
+        const absFrame = Math.min(epComp.durationInFrames - 1, shotStartFrame + sp.frame);
+        const pngPath = join(stillsDir, `strip_${targetShot.shot_id}_${i}.png`);
+        await renderStill({
+          composition: epComp,
+          serveUrl,
+          frame: absFrame,
+          output: pngPath,
+          inputProps: baseInputProps,
+        });
+        stripFrames.push({
+          label: sp.label,
+          frame: absFrame,
+          timeSec: Number((absFrame / epComp.fps).toFixed(2)),
+          imagePath: pngPath,
+        });
+      }
+      const stripPath = join(outDir, `motion_strip_${targetShot.shot_id}.png`);
+      await composeThreeFrameContactStrip({
+        title: `3-FRAME MOTION STRIP — ${targetShot.shot_id} (${stripMode})`,
+        frames: stripFrames,
+        outputPath: stripPath,
+      });
+      motionStrips.push(stripPath);
+    }
+
     const report: VisualQaReport = {
       schema_version: "1.0.0",
       episode_id: staged.scene.episode_id,
@@ -629,6 +680,7 @@ export async function runVisualQaPipeline(options: RunVisualQaOptions): Promise<
       generated_at: new Date().toISOString(),
       passed: failureReasons.length === 0,
       contact_sheet_path: contactSheetPath,
+      motion_strips: motionStrips,
       shorts_inspected: plan.shortSampleRows.map((r) => r.shortId),
       blank_frames: blankFrames,
       low_variance_frames: lowVarianceFrames,

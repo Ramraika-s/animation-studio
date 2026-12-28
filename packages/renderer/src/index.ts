@@ -13,3 +13,4 @@ export * from "./scene/schema.js";
 export * from "./engine/index.js";
 export * from "./styles/index.js";
 export * from "./overlays/index.js";
+export * from "./maps/index.js";

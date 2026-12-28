@@ -25,6 +25,8 @@ export const DialogueJobLineSchema = z.strictObject({
   reference_audio_path: z.string().min(1).optional(),
   reference_transcript: z.string().min(1).optional(),
   voice_direction: z.string().min(1).optional(),
+  expected_gender: z.enum(["female", "male"]).optional(),
+  expected_f0_hz: z.number().positive().optional(),
   voxcpm_mode: z.enum(["controllable_clone", "hifi_continuation"]).optional(),
   cfg_value: z.number().min(0.5).max(5.0).optional(),
   inference_timesteps: z.number().int().min(4).max(50).optional(),
@@ -102,6 +104,8 @@ export function exportDialogueJob(options: ExportDialogueJobOptions): DialogueJo
         ? { reference_transcript: item.line.referenceTranscript }
         : {}),
       ...(item.line.voiceDirection ? { voice_direction: item.line.voiceDirection } : {}),
+      ...(item.line.expectedGender ? { expected_gender: item.line.expectedGender } : {}),
+      ...(item.line.expectedF0Hz !== null ? { expected_f0_hz: item.line.expectedF0Hz } : {}),
       ...(item.line.voxcpmMode ? { voxcpm_mode: item.line.voxcpmMode } : {}),
       ...(item.line.cfgValue !== null ? { cfg_value: item.line.cfgValue } : {}),
       ...(item.line.inferenceTimesteps !== null

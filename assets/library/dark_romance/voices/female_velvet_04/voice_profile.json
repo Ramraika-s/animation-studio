@@ -1,0 +1,32 @@
+{
+  "schema_version": "2.0.0",
+  "voice_id": "female_velvet_04",
+  "character_id": "female_velvet_04",
+  "category": "dark_romance",
+  "model_preference": "voxcpm2",
+  "fallback_engines": [
+    "orpheus_3b"
+  ],
+  "language": "en",
+  "reference_wav": "reference.wav",
+  "reference_transcript": "I thought of taking another school, but I have decided to come back to Avonlea. To tell the truth, I’ve grown so interested in my pupils here that I found I couldn’t leave them. So I’ll stay and see you through.",
+  "clone_prompt_params": {
+    "cfg_value": 1.9,
+    "inference_timesteps": 15,
+    "denoise": false,
+    "retry_badcase": true,
+    "voxcpm_mode": "controllable_clone"
+  },
+  "register": "poised_mezzo",
+  "speed": 1,
+  "role": "Midnight Alibi female lead candidate 04 (poised mezzo)",
+  "pitch_hz": 195.1,
+  "post_preset": "velvet_girl",
+  "perspective": "velvet_intimate",
+  "clone_mode": "controllable_clone",
+  "source_provenance": "CC0 public-domain speech recording (source: Moody_Spurgeon_McPherson), pre-polished via scripts/polish_voice.sh (velvet_girl, 48 kHz mono pcm_s16le).",
+  "voice_direction": "slow, warm, intimate, restrained",
+  "usage_notes": "Already polished (velvet_girl, 48 kHz mono pcm_s16le). Do NOT re-EQ raw reference. Duration: 14.15s.",
+  "world_tag": "dark_romance_voice_bank",
+  "gender": "female"
+}

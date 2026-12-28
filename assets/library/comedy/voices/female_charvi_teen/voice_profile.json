@@ -1,0 +1,22 @@
+{
+  "schema_version": "2.0.0",
+  "voice_id": "female_charvi_teen",
+  "character_id": "female_charvi_teen",
+  "category": "comedy",
+  "model_preference": "maya2_native",
+  "fallback_engines": [
+    "indic_parler_tts"
+  ],
+  "language": "hinglish",
+  "register": "young_indian_female_energetic",
+  "speed": 1,
+  "role": "Energetic/upbeat younger friend (13–15 cadence via clean charvi_teen_13_15: zero pitch-shift, -16 LUFS + 1.03x atempo)",
+  "post_preset": "maya2",
+  "perspective": "maya2_studio",
+  "tuning_preset": "charvi_teen_13_15",
+  "clone_mode": "built_in",
+  "built_in_voice": "Charvi",
+  "attribution_text": "Audio codec: Kyutai Mimi (CC-BY-4.0), used by Maya 2 Native (Apache-2.0).",
+  "usage_notes": "Built-in Maya 2 Native persona \"Charvi\" (24 kHz -> 48 kHz resample). ZERO rubberband pitch-shifting: apply clean -16 LUFS leveling, gentle crisp presence EQ, and subtle 1.03x clean atempo (charvi_teen_13_15).",
+  "world_tag": "comedy_shared"
+}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { VintageAtlasMapSpecSchema } from "../maps/schema.js";
 
 export const AspectRatioSchema = z.enum(["16:9", "9:16"]);
 export type AspectRatio = z.infer<typeof AspectRatioSchema>;
@@ -184,6 +185,38 @@ export const LocationParallaxLayersSchema = z.strictObject({
 });
 export type LocationParallaxLayers = z.infer<typeof LocationParallaxLayersSchema>;
 
+export const HoldModeSchema = z.enum(["standard", "tension_hold", "deadpan_hold"]);
+export type HoldMode = z.infer<typeof HoldModeSchema>;
+
+export const BackdropModeSchema = z.enum(["location", "emotion_stage", "atlas", "cutaway"]);
+export type BackdropMode = z.infer<typeof BackdropModeSchema>;
+
+export const ContinuityStateSchema = z.strictObject({
+  wardrobe: z.string().min(1).optional(),
+  outerwear: z.string().min(1).optional(),
+  hair: z.string().min(1).optional(),
+  injuries: z.array(z.string().min(1)).optional(),
+  scene_break: z.boolean().optional(),
+});
+export type ContinuityState = z.infer<typeof ContinuityStateSchema>;
+
+export const UiOverlayBoxSchema = z.strictObject({
+  x: z.number(),
+  y: z.number(),
+  width: z.number().positive(),
+  height: z.number().positive(),
+});
+
+export const UiOverlaySchema = z.strictObject({
+  id: z.string().min(1),
+  text: z.string().min(1),
+  fg_color: z.string().min(1),
+  bg_color: z.string().min(1),
+  box: UiOverlayBoxSchema.optional(),
+  aspect: AspectRatioSchema.optional(),
+});
+export type UiOverlay = z.infer<typeof UiOverlaySchema>;
+
 export const SceneShotSchema = z
   .strictObject({
     shot_id: z.string().min(1),
@@ -198,12 +231,20 @@ export const SceneShotSchema = z
     characters: z.array(ShotCharacterSchema).default([]),
     props: z.array(z.string().min(1)).default([]),
     map_overlay: MapOverlaySchema.optional(),
+    vintage_atlas: VintageAtlasMapSpecSchema.optional(),
     atmosphere: AtmosphereSchema.optional(),
     bgm_mood: z.string().min(1).optional(),
     sfx_cues: z.array(ShotSfxCueSchema).default([]),
     cutaway_text: z.string().optional(),
     motion_preset: MotionPresetSchema.optional(),
     visual_beats: z.array(VisualBeatOverlaySchema).optional(),
+    visual_intent: z.string().min(1).optional(),
+    hold_mode: HoldModeSchema.optional(),
+    backdrop_mode: BackdropModeSchema.optional(),
+    world_tag: z.string().min(1).optional(),
+    dialogue_duration_ms: z.number().int().nonnegative().optional(),
+    continuity_state: ContinuityStateSchema.optional(),
+    ui_overlays: z.array(UiOverlaySchema).optional(),
   })
   .superRefine((val, ctx) => {
     if (val.end_ms <= val.start_ms) {
@@ -250,12 +291,15 @@ export const PreviouslyOnSchema = z.strictObject({
 export type PreviouslyOn = z.infer<typeof PreviouslyOnSchema>;
 
 export const EpisodeSceneSchema = z.strictObject({
-  schema_version: z.literal("1.0.0"),
+  schema_version: z.enum(["1.0.0", "2.0.0"]).default("2.0.0"),
   episode_id: z.string().min(1),
   category: z.string().regex(/^[a-z][a-z0-9_]*$/),
   series_id: z.string().min(1).optional(),
   season: z.number().int().positive().optional(),
   episode_number: z.number().int().positive().optional(),
+  world_tag: z.string().min(1).optional(),
+  era_year: z.number().int().optional(),
+  shorts_only: z.boolean().optional(),
   title: z.string().min(1),
   language: z.enum(["en", "hi", "hinglish"]),
   style_pack: z.string().regex(/^[a-z0-9]+(?:_[a-z0-9]+)*$/),

@@ -436,6 +436,15 @@ with zipfile.ZipFile(zp, "w") as zf:
       assert.doesNotMatch(ttsSrc, /import maya_tts|import orpheus_tts|import maya_transcribe/);
       assert.match(ttsSrc, /from voxcpm import VoxCPM/);
       assert.match(ttsSrc, /from maya3 import Maya3TTS/);
+      assert.match(ttsSrc, /filter_maya3_pyproject_dependencies/);
+      assert.match(ttsSrc, /install_maya2_native_kaggle/);
+      assert.match(ttsSrc, /MayaResearch\/maya2-native\.git/);
+      assert.match(ttsSrc, /\/tmp\/maya2-native/);
+      assert.match(ttsSrc, /no_deps=True/);
+      assert.match(ttsSrc, /build_voxcpm_from_pretrained_kwargs/);
+      assert.match(ttsSrc, /load_denoiser/);
+      assert.match(ttsSrc, /kwargs\["optimize"\]\s*=\s*False/);
+      assert.match(ttsSrc, /synthesize_voxcpm2_with_gender_guard/);
       assert.match(ttsSrc, /from dia\.model import Dia/);
       assert.match(ttsSrc, /reference_wav_path/);
       assert.match(ttsSrc, /cfg_value/);
@@ -456,6 +465,84 @@ with zipfile.ZipFile(zp, "w") as zf:
       assert.match(ttsSrc, /unsloth\/orpheus-3b-0\.1-ft/);
       assert.match(ttsSrc, /canopylabs\/orpheus-3b-0\.1-ft/);
       assert.match(ttsSrc, /default=5400/);
+
+      // 7b. Unit-test filter_maya3_pyproject_dependencies stripping torch/torchaudio/torchvision pins
+      const filterRes = await execFileAsync("python3", [
+        "-c",
+        [
+          "import importlib.util, json, sys",
+          "spec = importlib.util.spec_from_file_location('ktw', sys.argv[1])",
+          "mod = importlib.util.module_from_spec(spec)",
+          "spec.loader.exec_module(mod)",
+          "toml = '[project]\\nname = \"maya3\"\\ndependencies = [\"torch==2.8.0\", \"torchaudio==2.8.0\", \"torchvision>=0.20\", \"transformers>=4.48\", \"soundfile\", \"einops>=0.7\"]\\n'",
+          "print(json.dumps(mod.filter_maya3_pyproject_dependencies(toml)))",
+        ].join("\n"),
+        TTS_WORKER_PY,
+      ]);
+      assert.deepEqual(JSON.parse(filterRes.stdout), [
+        "transformers>=4.48",
+        "soundfile",
+        "einops>=0.7",
+      ]);
+
+      // 7c. Unit-test F0 gender-lock guard, Hi-Fi fallback with sibling .txt, and T4 optimize=False
+      const guardPy = [
+        "import importlib.util, json, math, os, sys, tempfile",
+        "import numpy as np",
+        "spec = importlib.util.spec_from_file_location('ktw', sys.argv[1])",
+        "mod = importlib.util.module_from_spec(spec)",
+        "spec.loader.exec_module(mod)",
+        "sr = 48000",
+        "t = np.arange(int(sr * 0.6), dtype=np.float32) / sr",
+        "f_wave = 0.35 * np.sin(2.0 * math.pi * 210.0 * t)",
+        "m_wave = 0.35 * np.sin(2.0 * math.pi * 110.0 * t)",
+        "f0_f = mod.estimate_median_f0_hz(f_wave, sr)",
+        "f0_m = mod.estimate_median_f0_hz(m_wave, sr)",
+        "assert f0_f is not None and 200 <= f0_f <= 220, f'bad female f0: {f0_f}'",
+        "assert f0_m is not None and 100 <= f0_m <= 120, f'bad male f0: {f0_m}'",
+        "assert mod.check_f0_gender_lock(f0_f, 'female')['passed'] is True",
+        "assert mod.check_f0_gender_lock(130.0, 'female')['passed'] is False",
+        "assert mod.check_f0_gender_lock(f0_m, 'male')['passed'] is True",
+        "assert mod.check_f0_gender_lock(175.0, 'male')['passed'] is False",
+        "def fn_with_opt(repo_id, load_denoiser=False, optimize=True): pass",
+        "def fn_no_opt(repo_id, load_denoiser=False): pass",
+        "assert mod.build_voxcpm_from_pretrained_kwargs(fn_with_opt, False, 'cuda:0', (7, 5)) == {'load_denoiser': False, 'optimize': False}",
+        "assert mod.build_voxcpm_from_pretrained_kwargs(fn_with_opt, True, 'cuda:0', (8, 6)) == {'load_denoiser': True}",
+        "assert mod.build_voxcpm_from_pretrained_kwargs(fn_no_opt, False, 'cuda:0', (7, 5)) == {'load_denoiser': False}",
+        "with tempfile.TemporaryDirectory() as td:",
+        "    ref_wav = os.path.join(td, 'reference.wav')",
+        "    ref_txt = os.path.join(td, 'reference.txt')",
+        "    open(ref_wav, 'wb').close()",
+        "    open(ref_txt, 'w', encoding='utf-8').write('Reference transcript line.')",
+        "    calls = []",
+        "    seeds = []",
+        "    class FakeMdl:",
+        "        def generate(self, **kw):",
+        "            calls.append(kw)",
+        "            return m_wave if len(calls) < 3 else f_wave",
+        "    audio, meta = mod.synthesize_voxcpm2_with_gender_guard(",
+        "        FakeMdl(),",
+        "        {'text': 'Stay right there.', 'voice_direction': 'slow, warm, intimate', 'expected_gender': 'female', 'reference_audio_path': ref_wav},",
+        "        max_rerolls=2,",
+        "        seed_base=100,",
+        "        set_seed_fn=lambda s: seeds.append(s),",
+        "    )",
+        "    assert len(calls) == 3, calls",
+        "    assert seeds == [100, 101, 102], seeds",
+        "    assert calls[0]['text'].startswith('(slow, warm, intimate) ')",
+        "    assert calls[2]['text'] == 'Stay right there.'",
+        "    assert calls[2]['prompt_wav_path'] == ref_wav",
+        "    assert calls[2]['prompt_text'] == 'Reference transcript line.'",
+        "    assert calls[2]['reference_wav_path'] == ref_wav",
+        "    assert meta['mode_used'] == 'hifi_fallback'",
+        "    assert meta['fallback_triggered'] is True",
+        "    assert meta['passed'] is True",
+        "print(json.dumps({'ok': True, 'f0_f': f0_f, 'f0_m': f0_m, 'attempts': meta['attempts']}))",
+      ].join("\n");
+      const guardRes = await execFileAsync("python3", ["-c", guardPy, TTS_WORKER_PY]);
+      const guardParsed = JSON.parse(guardRes.stdout) as { ok: boolean; attempts: number };
+      assert.equal(guardParsed.ok, true);
+      assert.equal(guardParsed.attempts, 3);
 
       const afSrc = readFileSync(resolve(THIS_DIR, "..", "python", "kaggle_audio_forge_worker.py"), "utf8");
       assert.doesNotMatch(afSrc, /import moss_soundeffect|import acestep/);

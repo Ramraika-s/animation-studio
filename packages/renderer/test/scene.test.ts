@@ -142,6 +142,7 @@ function makeValidDarkRomanceScene(dir: string) {
         props: [],
         bgm_mood: "tense",
         sfx_cues: [{ sfx_tag: "thunder", offset_ms: 500, gain_db: -4 }],
+        visual_intent: "Establish rainy penthouse mood as thunder rolls in.",
       },
       {
         shot_id: "s2",
@@ -155,6 +156,7 @@ function makeValidDarkRomanceScene(dir: string) {
         props: [],
         bgm_mood: "tense",
         sfx_cues: [],
+        visual_intent: "Tighten to medium shot as Aria delivers her warning.",
       },
       {
         shot_id: "s3",
@@ -167,6 +169,7 @@ function makeValidDarkRomanceScene(dir: string) {
         characters: [{ character_id: "aria", slot: "center", facing: "right", pose: "idle", expression: "neutral", is_speaking: true, props: [] }],
         props: [],
         sfx_cues: [],
+        visual_intent: "Hold close-up on Aria realizing the betrayal.",
       },
       {
         shot_id: "s4",
@@ -179,6 +182,7 @@ function makeValidDarkRomanceScene(dir: string) {
         characters: [{ character_id: "aria", slot: "center", facing: "right", pose: "idle", expression: "neutral", is_speaking: true, props: [] }],
         props: [],
         sfx_cues: [],
+        visual_intent: "Extreme close-up on Aria's eyes before cutting to black.",
       },
     ],
     shorts_clips: [
@@ -411,6 +415,7 @@ describe("EpisodeSceneSchema & verify:scene anti-template + Checkpoint 2 gate", 
         ],
         props: [],
         sfx_cues: [],
+        visual_intent: `Shot ${i + 1} pacing beat framing Aria.`,
       }));
 
       const longScene = {
@@ -469,7 +474,7 @@ describe("EpisodeSceneSchema & verify:scene anti-template + Checkpoint 2 gate", 
       const beat16Res = verifyScene(beat16x9, { baseDir: dir, audioLibraryPath: audioLibPath });
       assert.equal(beat16Res.valid, true, beat16Res.errors.join("\n"));
 
-      // 2. Static 9:16 hold (> 3.5s) MUST fail
+      // 2. Static 9:16 hold (> 3.5s History/Comedy, > 4.0s Dark Romance) MUST fail
       const shortShots = Array.from({ length: 15 }, (_, i) => ({
         shot_id: `sh_${i + 1}`,
         start_ms: i * 4000,
@@ -488,6 +493,7 @@ describe("EpisodeSceneSchema & verify:scene anti-template + Checkpoint 2 gate", 
         characters: [{ character_id: "aria", slot: "center" as const, facing: "right" as const, pose: "idle", expression: "neutral", is_speaking: true, props: [] }],
         props: [],
         sfx_cues: [],
+        visual_intent: `Short pacing beat ${i + 1}.`,
       }));
       const static9x16 = {
         ...structuredClone(scene),
@@ -496,14 +502,24 @@ describe("EpisodeSceneSchema & verify:scene anti-template + Checkpoint 2 gate", 
           { short_id: "s9", title: "Static 4s", hook_line: "Too static", start_ms: 0, end_ms: 36000, reframe_strategy: "active_speaker" as const },
         ],
       };
-      const res9 = verifyScene(static9x16, { baseDir: dir, audioLibraryPath: audioLibPath });
+      // Dark Romance allows up to 4000ms on 9:16 Shorts; 4000ms History MUST fail (> 3500ms)
+      assert.equal(verifyScene(static9x16, { baseDir: dir, audioLibraryPath: audioLibPath }).valid, true);
+      const static9x16Hist = {
+        ...structuredClone(static9x16),
+        category: "history",
+        style_pack: "parchment_doodle_atlas",
+        lip_sync_mode: "rhubarb_mouth_flaps" as const,
+        character_bibles: {},
+        location_bibles: {},
+      };
+      const res9 = verifyScene(static9x16Hist, { baseDir: dir, audioLibraryPath: audioLibPath });
       assert.equal(res9.valid, false);
       assert.ok(res9.errors.some((e) => /Static hold violation \(9:16\)/i.test(e)));
 
       // 3. Empty-background Short stretch (> 3.5s with characters: [] and no map/cutaway/beats) MUST fail
       const emptyShort = {
-        ...structuredClone(static9x16),
-        timeline: static9x16.timeline.map((s) => ({
+        ...structuredClone(static9x16Hist),
+        timeline: static9x16Hist.timeline.map((s) => ({
           ...s,
           motion_preset: "ken_burns_in" as const,
           characters: [],
@@ -542,6 +558,7 @@ describe("EpisodeSceneSchema & verify:scene anti-template + Checkpoint 2 gate", 
             characters: [],
             props: [],
             sfx_cues: [],
+            visual_intent: "Blank frame test shot 1.",
           },
           {
             shot_id: "blank_2",
@@ -553,6 +570,7 @@ describe("EpisodeSceneSchema & verify:scene anti-template + Checkpoint 2 gate", 
             characters: [],
             props: [],
             sfx_cues: [],
+            visual_intent: "Blank frame test shot 2.",
           },
         ],
       };

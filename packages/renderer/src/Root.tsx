@@ -6,6 +6,11 @@ import {
 } from "./compositions/EpisodeComposition.js";
 import { CANVAS_16X9, CANVAS_9X16 } from "./engine/layout.js";
 import {
+  DEFAULT_VINTAGE_ATLAS_SPEC,
+  VintageAtlasPreview,
+  type VintageAtlasPreviewProps,
+} from "./maps/VintageAtlasPreview.js";
+import {
   THUMBNAIL_HEIGHT,
   THUMBNAIL_WIDTH,
   ThumbnailComposition,
@@ -37,7 +42,7 @@ const DEFAULT_BRAND = {
 };
 
 const DEFAULT_SCENE: EpisodeScene = {
-  schema_version: "1.0.0",
+  schema_version: "2.0.0",
   episode_id: "studio_preview_placeholder",
   category: "comedy",
   title: "Studio Preview",
@@ -75,6 +80,7 @@ const DEFAULT_SCENE: EpisodeScene = {
       ],
       props: [],
       sfx_cues: [],
+      visual_intent: "Default studio preview wide shot of host on stage.",
     },
   ],
   shorts_clips: [],
@@ -158,6 +164,32 @@ export function RemotionRoot(): ReactNode {
         width={THUMBNAIL_WIDTH}
         height={THUMBNAIL_HEIGHT}
         defaultProps={DEFAULT_THUMBNAIL_PROPS as unknown as Record<string, unknown>}
+      />
+
+      <Composition
+        id="VintageAtlasPreview16x9"
+        component={VintageAtlasPreview as unknown as React.ComponentType<Record<string, unknown>>}
+        durationInFrames={120}
+        fps={24}
+        width={CANVAS_16X9.width}
+        height={CANVAS_16X9.height}
+        defaultProps={
+          { spec: DEFAULT_VINTAGE_ATLAS_SPEC } as unknown as Record<string, unknown> &
+            VintageAtlasPreviewProps
+        }
+      />
+
+      <Composition
+        id="VintageAtlasPreview9x16"
+        component={VintageAtlasPreview as unknown as React.ComponentType<Record<string, unknown>>}
+        durationInFrames={120}
+        fps={24}
+        width={CANVAS_9X16.width}
+        height={CANVAS_9X16.height}
+        defaultProps={
+          { spec: DEFAULT_VINTAGE_ATLAS_SPEC } as unknown as Record<string, unknown> &
+            VintageAtlasPreviewProps
+        }
       />
     </>
   );

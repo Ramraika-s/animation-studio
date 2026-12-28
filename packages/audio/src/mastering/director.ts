@@ -8,6 +8,8 @@ import type { AudioLibrary, AudioLibraryTrack, AudioTrackKind } from "../library
 import {
   AcousticPerspectiveSchema,
   BeatTagSchema,
+  PostProcessIntensitySchema,
+  VocalRegisterSchema,
   buildAcousticPerspectiveFilter,
 } from "./perspective.js";
 
@@ -19,6 +21,9 @@ export const DialogueCueSchema = z.strictObject({
   start_ms: z.number().int().nonnegative(),
   gain_db: z.number().min(-24).max(12).default(0),
   perspective: AcousticPerspectiveSchema.default("clean_close"),
+  vocal_register: VocalRegisterSchema.optional(),
+  perspective_intensity: PostProcessIntensitySchema.optional(),
+  measured_wpm: z.number().positive().optional(),
   beat_tag: BeatTagSchema.optional(),
   audio_lead_ms: z.number().int().nonnegative().max(500).default(0),
   visual_lead_ms: z.number().int().nonnegative().max(500).default(0),
@@ -87,6 +92,8 @@ export const MixPlanSchema = z.strictObject({
   ducking_release_ms: z.number().int().positive().default(350),
   enable_room_tone: z.boolean().default(false),
   room_tone_dbfs: z.number().min(-72).max(-40).default(-55),
+  normalize_dialogue_lines: z.boolean().default(true),
+  dialogue_line_target_lufs: z.number().min(-24).max(-10).default(-16),
   dialogue: z.array(DialogueCueSchema).min(1),
   ambience: z.array(AmbienceBedSchema).default([]),
   sfx: z.array(SfxCueSchema).default([]),
@@ -238,7 +245,10 @@ export function resolveMixPlanInputs(
   return { plan, inputs, dialogueIndices, ambienceIndices, sfxIndices, bgmIndices };
 }
 
-export function buildMixFiltergraph(resolved: ResolvedMixPlan): {
+export function buildMixFiltergraph(
+  resolved: ResolvedMixPlan,
+  options?: { skipLineNormIndices?: ReadonlySet<number> },
+): {
   filterComplex: string;
   inputArgs: string[];
   outputLabel: string;
@@ -265,13 +275,22 @@ export function buildMixFiltergraph(resolved: ResolvedMixPlan): {
   const dlgLabels: string[] = [];
   dialogueIndices.forEach(({ idx, cue }, i) => {
     const label = `dlg_${i}`;
-    const perspFilter = buildAcousticPerspectiveFilter(cue.perspective);
+    const perspFilter = buildAcousticPerspectiveFilter(cue.perspective, {
+      ...(cue.vocal_register ? { register: cue.vocal_register } : {}),
+      ...(cue.perspective_intensity ? { intensity: cue.perspective_intensity } : {}),
+      ...(cue.measured_wpm !== undefined ? { measuredWpm: cue.measured_wpm } : {}),
+    });
+    const shouldNormLine =
+      plan.normalize_dialogue_lines && !options?.skipLineNormIndices?.has(idx);
+    const lineNormClause = shouldNormLine
+      ? `,loudnorm=I=${plan.dialogue_line_target_lufs}:TP=-1.5:LRA=11,aresample=48000,asetpts=PTS-STARTPTS`
+      : "";
     const fadeClause =
       cue.crossfade_ms > 0 ? `,afade=t=in:st=0:d=${(cue.crossfade_ms / 1000).toFixed(3)}` : "";
     const effectiveStartMs = Math.max(0, cue.start_ms - cue.audio_lead_ms);
     dlgLabels.push(`[${label}]`);
     chains.push(
-      `[${idx}:a]${fmt},${perspFilter}${fadeClause},volume=${cue.gain_db}dB,adelay=${effectiveStartMs}|${effectiveStartMs}[${label}]`,
+      `[${idx}:a]${fmt},${perspFilter}${lineNormClause}${fadeClause},volume=${cue.gain_db}dB,adelay=${effectiveStartMs}|${effectiveStartMs}[${label}]`,
     );
   });
 
@@ -313,10 +332,10 @@ export function buildMixFiltergraph(resolved: ResolvedMixPlan): {
       bgmLabels.push(`[${label}]`);
       chains.push(
         `[${idx}:a]${fmt},atrim=0:${durSec},asetpts=PTS-STARTPTS,` +
-          `afade=t=in:st=0:d=${fadeInSec},` +
-          `afade=t=out:st=${fadeOutStartSec}:d=${fadeOutSec},` +
-          `volume=${seg.gain_db}dB,` +
-          `adelay=${seg.start_ms}|${seg.start_ms}[${label}]`,
+        `afade=t=in:st=0:d=${fadeInSec},` +
+        `afade=t=out:st=${fadeOutStartSec}:d=${fadeOutSec},` +
+        `volume=${seg.gain_db}dB,` +
+        `adelay=${seg.start_ms}|${seg.start_ms}[${label}]`,
       );
     });
 
@@ -331,11 +350,11 @@ export function buildMixFiltergraph(resolved: ResolvedMixPlan): {
     if (plan.bgm_cuts.length > 0) {
       chains.push(
         `[bgm_raw][dlg_sc]sidechaincompress=` +
-          `threshold=${plan.ducking_threshold}:` +
-          `ratio=${plan.ducking_ratio}:` +
-          `attack=${plan.ducking_attack_ms}:` +
-          `release=${plan.ducking_release_ms}:` +
-          `makeup=1[bgm_ducked_pre]`,
+        `threshold=${plan.ducking_threshold}:` +
+        `ratio=${plan.ducking_ratio}:` +
+        `attack=${plan.ducking_attack_ms}:` +
+        `release=${plan.ducking_release_ms}:` +
+        `makeup=1[bgm_ducked_pre]`,
       );
       const cutFilters = plan.bgm_cuts.map(
         (c) =>
@@ -345,11 +364,11 @@ export function buildMixFiltergraph(resolved: ResolvedMixPlan): {
     } else {
       chains.push(
         `[bgm_raw][dlg_sc]sidechaincompress=` +
-          `threshold=${plan.ducking_threshold}:` +
-          `ratio=${plan.ducking_ratio}:` +
-          `attack=${plan.ducking_attack_ms}:` +
-          `release=${plan.ducking_release_ms}:` +
-          `makeup=1[bgm_ducked]`,
+        `threshold=${plan.ducking_threshold}:` +
+        `ratio=${plan.ducking_ratio}:` +
+        `attack=${plan.ducking_attack_ms}:` +
+        `release=${plan.ducking_release_ms}:` +
+        `makeup=1[bgm_ducked]`,
       );
     }
     finalMixLabels.push("[bgm_ducked]");
@@ -370,10 +389,10 @@ export function buildMixFiltergraph(resolved: ResolvedMixPlan): {
       ambLabels.push(`[${label}]`);
       chains.push(
         `[${idx}:a]${fmt},atrim=0:${durSec},asetpts=PTS-STARTPTS,` +
-          `afade=t=in:st=0:d=${fadeInSec},` +
-          `afade=t=out:st=${fadeOutStartSec}:d=${fadeOutSec},` +
-          `volume=${bed.gain_db}dB,` +
-          `adelay=${bed.start_ms}|${bed.start_ms}[${label}]`,
+        `afade=t=in:st=0:d=${fadeInSec},` +
+        `afade=t=out:st=${fadeOutStartSec}:d=${fadeOutSec},` +
+        `volume=${bed.gain_db}dB,` +
+        `adelay=${bed.start_ms}|${bed.start_ms}[${label}]`,
       );
     });
     if (ambLabels.length === 1) {
@@ -503,6 +522,22 @@ export interface MixAndMasterResult {
   skippedLoudnormBecauseSilent: boolean;
 }
 
+async function isAudioNearSilent(wavPath: string): Promise<boolean> {
+  try {
+    const { stderr } = await execFileAsync(
+      "ffmpeg",
+      ["-nostats", "-i", wavPath, "-af", "volumedetect", "-f", "null", "-"],
+      { maxBuffer: 4 * 1024 * 1024 },
+    );
+    const match = stderr.match(/max_volume:\s*(-?\d+(?:\.\d+)?|-inf)\s*dB/i);
+    if (!match?.[1]) return false;
+    if (match[1].toLowerCase() === "-inf") return true;
+    return Number(match[1]) < -70;
+  } catch {
+    return false;
+  }
+}
+
 export async function mixAndMasterEpisode(
   planInput: MixPlanInput,
   outputPath: string,
@@ -510,7 +545,20 @@ export async function mixAndMasterEpisode(
 ): Promise<MixAndMasterResult> {
   const resolved = resolveMixPlanInputs(planInput, options);
   const { plan } = resolved;
-  const { filterComplex, inputArgs, outputLabel } = buildMixFiltergraph(resolved);
+
+  // Skip per-line loudnorm on pure/near digital silence so FFmpeg 9.x loudnorm never boosts DC/dither floor.
+  const skipLineNormIndices = new Set<number>();
+  if (plan.normalize_dialogue_lines) {
+    for (const { idx, cue } of resolved.dialogueIndices) {
+      if (await isAudioNearSilent(cue.wav_path)) {
+        skipLineNormIndices.add(idx);
+      }
+    }
+  }
+
+  const { filterComplex, inputArgs, outputLabel } = buildMixFiltergraph(resolved, {
+    skipLineNormIndices,
+  });
 
   const tempDir = mkdtempSync(join(tmpdir(), "anim-studio-master-"));
   const preMasterPath = join(tempDir, "pre_master.wav");

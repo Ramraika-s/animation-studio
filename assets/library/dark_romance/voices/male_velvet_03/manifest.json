@@ -1,0 +1,59 @@
+{
+  "schema_version": "2.0.0",
+  "asset_id": "male_velvet_03",
+  "category": "dark_romance",
+  "asset_type": "voices",
+  "name": "Dark Romance Male Velvet 03",
+  "master_reference": "assets/library/dark_romance/voices/male_velvet_03/reference.wav",
+  "visual_descriptors": {
+    "dominant_colors": [],
+    "silhouette_shape": "audio_waveform",
+    "style_notes": "warm_baritone (109.6 Hz median F0) — Midnight Alibi male lead candidate 03 (warm baritone)",
+    "tags": [
+      "dark_romance",
+      "male",
+      "warm_baritone",
+      "velvet",
+      "voxcpm2"
+    ]
+  },
+  "layout_metrics": {
+    "scale_ratio": 1,
+    "facing_default": "none",
+    "ground_anchor_y": 0.95,
+    "framing_mode": "full_body"
+  },
+  "associated_sfx": [],
+  "world_tag": "dark_romance_voice_bank",
+  "origin_type": "voice_reference",
+  "reusable_as_cameo": false,
+  "approval_status": "approved",
+  "license": {
+    "asset_id": "voice_ref_dark_romance_male_velvet_03",
+    "kind": "other",
+    "name": "Dark Romance Male Velvet 03",
+    "provider_or_author": "Studio Voice Bank (CC0 Public-Domain Source)",
+    "license": "CC0-1.0",
+    "language": "en",
+    "usage_stage": "final",
+    "local_path": "assets/library/dark_romance/voices/male_velvet_03/reference.wav",
+    "attribution_required": false,
+    "verified_at": "2026-12-28T20:10:00.000Z",
+    "notes": "CC0 public-domain speech recording (source: Ormin_a_bore), pre-polished via scripts/polish_voice.sh (velvet_boy, 48 kHz mono pcm_s16le)."
+  },
+  "poses": [],
+  "action_cycles": [],
+  "parts": [],
+  "wardrobe": [],
+  "lighting_profiles": [],
+  "voice_profile": {
+    "voice_id": "male_velvet_03",
+    "model_preference": "voxcpm2",
+    "reference_wav": "reference.wav",
+    "reference_transcript": "Though a matter of great consequence brings me here, I wished that man to leave before speaking to you. At all events assist me, for you are the first to whom I have spoken of it. If you would lend me a couple of pistoles, you could repay yourself out of the profits of the scheme",
+    "register": "warm_baritone",
+    "usage_notes": "Midnight Alibi male lead candidate 03 (warm baritone)"
+  },
+  "created_at": "2026-12-28T20:10:00.000Z",
+  "updated_at": "2026-12-28T20:10:00.000Z"
+}

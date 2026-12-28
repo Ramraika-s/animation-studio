@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Split-GPU TTS worker for Kaggle (GPU P100 1x for single-GPU; GPU T4 x2 2x strictly
-for sharded multi-worker batch jobs actively splitting cuda:0 + cuda:1).
+"""Split-GPU TTS worker for Kaggle GPU T4 x2 (1x weekly quota clock; P100 retired Sept 15, 2026.
+Shard heavy single-model batches across cuda:0 + cuda:1 for 2x speed at 1x cost;
+run multi-model proof/audition runs sequentially to stay safely under 30 GiB host RAM).
 
 Consumes `dialogue_job.json` exported by `@animation-studio/audio`, shards
 uncached lines across available CUDA devices (`cuda:0`, `cuda:1`) using Python
@@ -38,6 +39,8 @@ import ctypes
 from datetime import datetime, timezone
 import gc
 import importlib.metadata
+import importlib.util
+import inspect
 import json
 import math
 import multiprocessing as mp
@@ -47,10 +50,14 @@ import struct
 import subprocess
 import sys
 import time
+import tomllib
 from typing import Any
+import wave
 
 SAMPLE_RATE_24K = 24000
 SAMPLE_RATE_48K = 48000
+FEMALE_MIN_F0_HZ = 145.0
+MALE_MAX_F0_HZ = 160.0
 TORCH_CONSTRAINTS_PATH = Path("/tmp/torch_constraints.txt")
 DEFAULT_INDIC_SPEAK_SPEAKER = "Amit"
 MAYA2_MIMI_ATTRIBUTION = "Audio codec: Kyutai Mimi (CC-BY-4.0), used by Maya 2 Native (Apache-2.0)."
@@ -184,6 +191,40 @@ def _pip_install(packages: list[str], no_deps: bool = False) -> None:
         raise RuntimeError(f"pip install failed ({proc.returncode}): {tail}")
 
 
+def filter_maya3_pyproject_dependencies(pyproject_text: str) -> list[str]:
+    """Reads [project].dependencies via tomllib and strips torch/torchaudio/torchvision pins."""
+    data = tomllib.loads(pyproject_text)
+    deps = data.get("project", {}).get("dependencies", []) or []
+    filtered: list[str] = []
+    for raw in deps:
+        if not isinstance(raw, str):
+            continue
+        req = raw.strip()
+        if not req:
+            continue
+        pkg_name = re.split(r"[\s\[<>=!~;@]", req, maxsplit=1)[0].strip().lower().replace("_", "-")
+        if pkg_name in ("torch", "torchaudio", "torchvision"):
+            continue
+        filtered.append(req)
+    return filtered
+
+
+def install_maya2_native_kaggle(clone_dir: Path = Path("/tmp/maya2-native")) -> list[str]:
+    """Bulletproof Kaggle install for maya3 (avoids torch==2.8.0 conflict with Kaggle torch==2.11.0+cu130)."""
+    write_torch_constraints()
+    if not (clone_dir / "pyproject.toml").is_file():
+        subprocess.run(
+            ["git", "clone", "--depth", "1", "https://github.com/MayaResearch/maya2-native.git", str(clone_dir)],
+            check=True,
+        )
+    pyproject_text = (clone_dir / "pyproject.toml").read_text(encoding="utf-8")
+    filtered_deps = filter_maya3_pyproject_dependencies(pyproject_text)
+    if filtered_deps:
+        _pip_install(filtered_deps, no_deps=False)
+    _pip_install([str(clone_dir)], no_deps=True)
+    return filtered_deps
+
+
 def _resample_to_mono_48k(audio: Any, orig_sr: int) -> Any:
     import numpy as np  # type: ignore
 
@@ -314,6 +355,386 @@ def select_torch_dtype(device: str) -> Any:
         return torch.float32
     major, _minor = torch.cuda.get_device_capability(0)
     return torch.float16 if major < 8 else torch.bfloat16
+
+
+def should_disable_voxcpm_optimize(
+    device: str,
+    compute_capability: tuple[int, int] | None = None,
+) -> bool:
+    """Return True when CUDA compute capability < 8.0 (e.g., Tesla T4 sm_75) to skip torch.compile warmup."""
+    if compute_capability is not None:
+        return int(compute_capability[0]) < 8
+    if not device.startswith("cuda"):
+        return False
+    try:
+        import torch  # type: ignore
+
+        if not torch.cuda.is_available():
+            return False
+        dev_idx = 0
+        if ":" in device:
+            try:
+                dev_idx = int(device.split(":", 1)[1])
+            except ValueError:
+                dev_idx = 0
+        if dev_idx >= torch.cuda.device_count():
+            dev_idx = 0
+        major, _minor = torch.cuda.get_device_capability(dev_idx)
+        return int(major) < 8
+    except Exception:
+        return False
+
+
+def build_voxcpm_from_pretrained_kwargs(
+    from_pretrained_fn: Any,
+    denoise: bool,
+    device: str,
+    compute_capability: tuple[int, int] | None = None,
+) -> dict[str, Any]:
+    """Build safe VoxCPM.from_pretrained kwargs (load_denoiser + optimize=False on T4 / sm_<8.0)."""
+    params = set(inspect.signature(from_pretrained_fn).parameters.keys())
+    kwargs: dict[str, Any] = {}
+    if "load_denoiser" in params:
+        kwargs["load_denoiser"] = bool(denoise)
+    if "optimize" in params and should_disable_voxcpm_optimize(device, compute_capability):
+        kwargs["optimize"] = False
+    return kwargs
+
+
+def _read_wav_mono_f32_stdlib(wav_path: Path) -> tuple[Any, int]:
+    """Read mono float32 waveform using stdlib wave (PCM_16), falling back to soundfile if needed."""
+    import numpy as np  # type: ignore
+
+    try:
+        with wave.open(str(wav_path), "rb") as wf:
+            channels = wf.getnchannels()
+            sample_width = wf.getsampwidth()
+            sr = wf.getframerate()
+            raw = wf.readframes(wf.getnframes())
+        if sample_width == 2:
+            arr = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
+            if channels > 1:
+                arr = arr.reshape(-1, channels).mean(axis=1)
+            return arr, int(sr)
+    except (wave.Error, OSError, ValueError):
+        pass
+
+    import soundfile as sf  # type: ignore
+
+    audio, sr = sf.read(str(wav_path), dtype="float32", always_2d=False)
+    arr = np.asarray(audio, dtype=np.float32)
+    if arr.ndim > 1:
+        arr = arr.mean(axis=1)
+    return arr, int(sr)
+
+
+def estimate_median_f0_hz(
+    audio_or_path: Any,
+    sample_rate: int = SAMPLE_RATE_48K,
+    fmin: float = 65.0,
+    fmax: float = 360.0,
+) -> float | None:
+    """Estimate median voiced F0 (Hz) using frame-wise YIN cumulative-mean normalized difference."""
+    import numpy as np  # type: ignore
+
+    sr = max(1, int(sample_rate))
+    if isinstance(audio_or_path, (str, Path)):
+        arr, sr = _read_wav_mono_f32_stdlib(Path(audio_or_path))
+    else:
+        raw = audio_or_path[0] if isinstance(audio_or_path, tuple) else audio_or_path
+        if hasattr(raw, "detach"):
+            arr = raw.detach().float().cpu().numpy().squeeze()
+        else:
+            arr = np.asarray(raw, dtype=np.float32).squeeze()
+        arr = np.asarray(arr, dtype=np.float32)
+        if arr.ndim > 1:
+            arr = arr.mean(axis=0 if arr.shape[0] <= 4 and arr.shape[1] > arr.shape[0] else 1)
+
+    arr = np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
+    if arr.size < max(64, int(sr * 0.04)):
+        return None
+
+    # Downsample to ~16 kHz for fast accurate YIN autocorrelation.
+    if sr > 16000:
+        stride = max(1, int(round(sr / 16000.0)))
+        arr = arr[::stride]
+        sr = max(1, int(round(sr / float(stride))))
+
+    win_len = int(sr * 0.040)
+    hop_len = max(1, int(sr * 0.010))
+    tau_min = max(2, int(sr / max(1.0, float(fmax))))
+    tau_max = min(win_len // 2, int(sr / max(1.0, float(fmin))))
+    if tau_max <= tau_min + 2 or arr.size < win_len:
+        return None
+
+    peak_rms = float(np.sqrt(np.mean(arr * arr))) if arr.size else 0.0
+    # Compute maximum frame RMS for relative silence gating.
+    rms_values: list[float] = []
+    for start in range(0, arr.size - win_len + 1, hop_len):
+        frame = arr[start : start + win_len]
+        rms_values.append(float(np.sqrt(np.mean(frame * frame))))
+    if not rms_values:
+        return None
+    max_rms = max(rms_values)
+    rms_gate = max(0.015, 0.15 * max_rms, 0.15 * peak_rms)
+
+    f0s: list[float] = []
+    n_fft = 1 << int(math.ceil(math.log2(win_len * 2)))
+    for idx, start in enumerate(range(0, arr.size - win_len + 1, hop_len)):
+        if rms_values[idx] < rms_gate:
+            continue
+        frame = arr[start : start + win_len]
+        frame = frame - float(np.mean(frame))
+        # Fast FFT-based squared difference function for lags 0..tau_max.
+        spec = np.fft.rfft(frame, n=n_fft)
+        acf = np.fft.irfft(spec * np.conj(spec), n=n_fft)[: tau_max + 1]
+        energy = float(acf[0])
+        if energy <= 1e-8:
+            continue
+        # Accurate sliding energy difference (standard YIN numerator).
+        csum = np.concatenate(([0.0], np.cumsum(frame * frame)))
+        lags = np.arange(1, tau_max + 1)
+        e1 = csum[win_len - lags]
+        e2 = csum[win_len] - csum[lags]
+        diff_true = np.maximum(0.0, e1 + e2 - 2.0 * acf[1 : tau_max + 1])
+
+        cmnd = np.ones(tau_max + 1, dtype=np.float32)
+        running = np.cumsum(diff_true)
+        nonzero = running > 1e-10
+        cmnd_body = np.ones(tau_max, dtype=np.float32)
+        cmnd_body[nonzero] = (diff_true[nonzero] * lags[nonzero]) / running[nonzero]
+        cmnd[1:] = cmnd_body
+
+        # Pick first local minimum below 0.30 inside [tau_min, tau_max].
+        chosen_tau: float | None = None
+        for tau in range(tau_min, tau_max):
+            if cmnd[tau] < 0.30 and cmnd[tau] <= cmnd[tau - 1] and cmnd[tau] <= cmnd[tau + 1]:
+                # Parabolic interpolation around dip
+                denom = cmnd[tau - 1] - 2.0 * cmnd[tau] + cmnd[tau + 1]
+                delta = 0.0
+                if abs(denom) > 1e-8:
+                    delta = 0.5 * (cmnd[tau - 1] - cmnd[tau + 1]) / denom
+                    delta = max(-0.5, min(0.5, float(delta)))
+                chosen_tau = float(tau) + delta
+                break
+        if chosen_tau is None:
+            sub = cmnd[tau_min : tau_max + 1]
+            min_idx = int(np.argmin(sub))
+            if float(sub[min_idx]) < 0.30:
+                chosen_tau = float(tau_min + min_idx)
+        if chosen_tau and chosen_tau > 0:
+            freq = float(sr) / chosen_tau
+            if fmin <= freq <= fmax:
+                f0s.append(freq)
+
+    if not f0s:
+        return None
+    return round(float(np.median(np.asarray(f0s, dtype=np.float32))), 1)
+
+
+def infer_expected_gender(line: dict[str, Any]) -> str | None:
+    """Infer expected speaker gender ('female' | 'male') from job line metadata."""
+    explicit = str(line.get("expected_gender") or line.get("gender") or "").strip().lower()
+    if explicit in ("female", "male"):
+        return explicit
+    pitch_raw = line.get("expected_f0_hz")
+    if pitch_raw is None:
+        pitch_raw = line.get("pitch_hz")
+    if isinstance(pitch_raw, (int, float)) and not isinstance(pitch_raw, bool):
+        if pitch_raw >= 165.0:
+            return "female"
+        if pitch_raw <= 145.0:
+            return "male"
+    preset = str(line.get("post_preset") or "").strip().lower()
+    if preset == "velvet_girl":
+        return "female"
+    if preset in ("velvet_boy", "history_boy"):
+        return "male"
+    ident = f"{line.get('voice_id', '')} {line.get('character_id', '')}".lower()
+    if "female" in ident:
+        return "female"
+    if "male" in ident or "narrator_prime" in ident or "authority_elder" in ident:
+        return "male"
+    return None
+
+
+def check_f0_gender_lock(
+    median_f0_hz: float | None,
+    expected_gender: str | None,
+    expected_f0_hz: float | None = None,
+) -> dict[str, Any]:
+    """Enforce F0 gender bounds: female >= 145 Hz, male <= 160 Hz."""
+    if expected_gender not in ("female", "male"):
+        return {
+            "passed": True,
+            "expected_gender": expected_gender,
+            "measured_f0_hz": median_f0_hz,
+            "expected_f0_hz": expected_f0_hz,
+            "reason": None,
+        }
+    if median_f0_hz is None:
+        return {
+            "passed": False,
+            "expected_gender": expected_gender,
+            "measured_f0_hz": None,
+            "expected_f0_hz": expected_f0_hz,
+            "reason": f"unable to measure voiced F0 for expected {expected_gender} speaker",
+        }
+    if expected_gender == "female" and median_f0_hz < FEMALE_MIN_F0_HZ:
+        return {
+            "passed": False,
+            "expected_gender": expected_gender,
+            "measured_f0_hz": median_f0_hz,
+            "expected_f0_hz": expected_f0_hz,
+            "reason": f"F0 {median_f0_hz:.1f} Hz < female floor {FEMALE_MIN_F0_HZ:.1f} Hz",
+        }
+    if expected_gender == "male" and median_f0_hz > MALE_MAX_F0_HZ:
+        return {
+            "passed": False,
+            "expected_gender": expected_gender,
+            "measured_f0_hz": median_f0_hz,
+            "expected_f0_hz": expected_f0_hz,
+            "reason": f"F0 {median_f0_hz:.1f} Hz > male ceiling {MALE_MAX_F0_HZ:.1f} Hz",
+        }
+    return {
+        "passed": True,
+        "expected_gender": expected_gender,
+        "measured_f0_hz": median_f0_hz,
+        "expected_f0_hz": expected_f0_hz,
+        "reason": None,
+    }
+
+
+def resolve_reference_transcript(line: dict[str, Any]) -> str | None:
+    """Resolve reference transcript from line metadata or sibling .txt beside reference_audio_path."""
+    direct = str(line.get("reference_transcript") or "").strip()
+    if direct:
+        return direct
+    ref_audio = line.get("reference_audio_path")
+    if not ref_audio:
+        return None
+    ref_path = Path(str(ref_audio))
+    for candidate in (ref_path.with_suffix(".txt"), ref_path.parent / "reference.txt"):
+        try:
+            if candidate.is_file():
+                text = candidate.read_text(encoding="utf-8").strip()
+                if text:
+                    return text
+        except OSError:
+            continue
+    return None
+
+
+def _default_set_seed(seed: int) -> None:
+    try:
+        import torch  # type: ignore
+
+        torch.manual_seed(int(seed))
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(int(seed))
+    except Exception:
+        pass
+
+
+def synthesize_voxcpm2_with_gender_guard(
+    mdl: Any,
+    line: dict[str, Any],
+    *,
+    max_rerolls: int = 2,
+    seed_base: int = 42,
+    set_seed_fn: Any = None,
+    sample_rate: int = SAMPLE_RATE_48K,
+) -> tuple[Any, dict[str, Any]]:
+    """Generate VoxCPM2 audio with F0 gender-lock rerolls and Hi-Fi Ultimate Cloning fallback."""
+    ref_audio = line.get("reference_audio_path")
+    ref_text = resolve_reference_transcript(line)
+    requested_mode = str(line.get("voxcpm_mode") or "controllable_clone")
+    cfg_value = float(line.get("cfg_value", 1.75))
+    inference_timesteps = int(line.get("inference_timesteps", 15))
+    denoise = bool(line.get("denoise", False))
+    retry_badcase = bool(line.get("retry_badcase", True))
+    raw_prompt_text = str(line["text"]).strip()
+    direction = str(line.get("voice_direction") or "").strip()
+    expected_gender = infer_expected_gender(line)
+    expected_f0_raw = line.get("expected_f0_hz")
+    expected_f0_hz = (
+        float(expected_f0_raw)
+        if isinstance(expected_f0_raw, (int, float)) and not isinstance(expected_f0_raw, bool)
+        else None
+    )
+    seeder = set_seed_fn if set_seed_fn is not None else _default_set_seed
+
+    def _build_kwargs(mode: str) -> dict[str, Any]:
+        kwargs: dict[str, Any] = {
+            "cfg_value": cfg_value,
+            "inference_timesteps": inference_timesteps,
+            "denoise": denoise,
+            "retry_badcase": retry_badcase,
+        }
+        if mode in ("hifi_continuation", "hifi_fallback") and ref_audio and ref_text:
+            # Hi-Fi / Ultimate Cloning: exact reference transcript, NO parenthesized style tag
+            kwargs["text"] = raw_prompt_text
+            kwargs["prompt_wav_path"] = ref_audio
+            kwargs["prompt_text"] = ref_text
+            kwargs["reference_wav_path"] = ref_audio
+        else:
+            prompt_text = raw_prompt_text
+            if direction:
+                dir_clean = direction.strip("()")
+                prompt_text = f"({dir_clean}) {prompt_text}"
+            kwargs["text"] = prompt_text
+            if ref_audio:
+                kwargs["reference_wav_path"] = ref_audio
+        return kwargs
+
+    total_attempts = max(1, 1 + max(0, int(max_rerolls)))
+    seeds_tried: list[int] = []
+    last_audio: Any = None
+    last_check: dict[str, Any] = {
+        "passed": True,
+        "expected_gender": expected_gender,
+        "measured_f0_hz": None,
+        "expected_f0_hz": expected_f0_hz,
+        "reason": None,
+    }
+    mode_used = (
+        "hifi_continuation"
+        if (requested_mode == "hifi_continuation" and ref_audio and ref_text)
+        else "controllable_clone"
+    )
+    fallback_triggered = False
+
+    for attempt in range(total_attempts):
+        seed = int(seed_base) + attempt
+        seeds_tried.append(seed)
+        seeder(seed)
+        is_final_retry = attempt == total_attempts - 1 and attempt > 0
+        if is_final_retry and mode_used == "controllable_clone" and ref_audio and ref_text:
+            mode_used = "hifi_fallback"
+            fallback_triggered = True
+        gen_kwargs = _build_kwargs(mode_used)
+        audio = mdl.generate(**gen_kwargs)
+        last_audio = audio
+        if expected_gender is None:
+            measured = estimate_median_f0_hz(audio, sample_rate=sample_rate)
+            last_check = check_f0_gender_lock(measured, None, expected_f0_hz)
+            break
+        measured = estimate_median_f0_hz(audio, sample_rate=sample_rate)
+        last_check = check_f0_gender_lock(measured, expected_gender, expected_f0_hz)
+        if last_check["passed"]:
+            break
+
+    return last_audio, {
+        "attempts": len(seeds_tried),
+        "seeds_tried": seeds_tried,
+        "mode_used": mode_used,
+        "fallback_triggered": fallback_triggered,
+        "expected_gender": last_check["expected_gender"],
+        "measured_f0_hz": last_check["measured_f0_hz"],
+        "expected_f0_hz": last_check["expected_f0_hz"],
+        "passed": last_check["passed"],
+        "reason": last_check["reason"],
+    }
 
 
 def _strip_emotion_tags(text: str) -> str:
@@ -761,44 +1182,35 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
             import torch  # type: ignore  # pragma: no cover
             from voxcpm import VoxCPM  # type: ignore  # pragma: no cover
 
-            cache_key = f"voxcpm2:{repo_id}"
-            if cache_key not in model_cache:
-                model_cache[cache_key] = VoxCPM.from_pretrained(repo_id)
-            mdl = model_cache[cache_key]
-            ref_audio = line.get("reference_audio_path")
-            ref_text = line.get("reference_transcript")
-            voxcpm_mode = str(line.get("voxcpm_mode") or "controllable_clone")
-            cfg_value = float(line.get("cfg_value", 1.65))
-            inference_timesteps = int(line.get("inference_timesteps", 15))
             denoise = bool(line.get("denoise", False))
-            retry_badcase = bool(line.get("retry_badcase", True))
-            prompt_text = str(line["text"]).strip()
-            direction = str(line.get("voice_direction") or "").strip()
-
-            gen_kwargs: dict[str, Any] = {
-                "cfg_value": cfg_value,
-                "inference_timesteps": inference_timesteps,
-                "denoise": denoise,
-                "retry_badcase": retry_badcase,
-            }
-            if voxcpm_mode == "hifi_continuation" and ref_audio and ref_text:
-                # Hi-Fi Continuation Mode: exact cadence matching (VoxCPM2 ignores parenthesized tags here)
-                gen_kwargs["text"] = prompt_text
-                gen_kwargs["prompt_wav_path"] = ref_audio
-                gen_kwargs["prompt_text"] = ref_text
-                gen_kwargs["reference_wav_path"] = ref_audio
-            else:
-                # Default Controllable Voice Cloning: parenthesized emotion/pace direction + reference_wav_path
-                if direction:
-                    dir_clean = direction.strip("()")
-                    prompt_text = f"({dir_clean}) {prompt_text}"
-                gen_kwargs["text"] = prompt_text
-                if ref_audio:
-                    gen_kwargs["reference_wav_path"] = ref_audio
+            cache_key = f"voxcpm2:{repo_id}:{denoise}"
+            if cache_key not in model_cache:
+                init_kwargs = build_voxcpm_from_pretrained_kwargs(
+                    VoxCPM.from_pretrained,
+                    denoise=denoise,
+                    device=device,
+                )
+                model_cache[cache_key] = VoxCPM.from_pretrained(repo_id, **init_kwargs)
+            mdl = model_cache[cache_key]
             with torch.no_grad():
-                audio = mdl.generate(**gen_kwargs)
+                audio, guard_meta = synthesize_voxcpm2_with_gender_guard(
+                    mdl,
+                    line,
+                    max_rerolls=2,
+                    seed_base=42 + idx * 10,
+                    sample_rate=SAMPLE_RATE_48K,
+                )
+            print(
+                f"[voxcpm2-f0-guard] {line.get('line_id')}: mode={guard_meta['mode_used']} "
+                f"f0={guard_meta['measured_f0_hz']}Hz expected={guard_meta['expected_gender']} "
+                f"attempts={guard_meta['attempts']} passed={guard_meta['passed']} "
+                f"fallback={guard_meta['fallback_triggered']}",
+                flush=True,
+            )
             _save_wav_array(audio, wav_path, sample_rate=SAMPLE_RATE_48K)
         elif engine == "maya2_native":
+            if importlib.util.find_spec("maya3") is None:
+                install_maya2_native_kaggle()
             from maya3 import Maya3TTS  # type: ignore  # pragma: no cover
 
             cache_key = f"maya2_native:{repo_id}"
@@ -814,17 +1226,35 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
                     tts.load_lora_adapter(lora_adapter)
                 elif hasattr(tts, "set_lora"):
                     tts.set_lora(lora_adapter)
-            if ref_audio and ref_text and hasattr(tts, "register_voice"):
-                tts.register_voice(voice_id, ref_audio, ref_text)
             line_lang = str(line.get("language") or "hinglish")
             maya_lang = "hi" if line_lang in ("hi", "hinglish") else "en"
             normalized_text = normalize_text_for_maya2(str(line["text"]), line_lang)
-            audio = tts.generate(
-                normalized_text,
-                lang=maya_lang,
-                voice=voice_id,
-                normalize=True,
-            )
+            if ref_audio and ref_text:
+                if hasattr(tts, "register_voice"):
+                    tts.register_voice(voice_id, ref_audio, ref_text)
+                    audio = tts.generate(
+                        normalized_text,
+                        lang=maya_lang,
+                        voice=voice_id,
+                        normalize=True,
+                    )
+                else:
+                    # NEVER pass voice= alongside ref_audio= and NEVER pass icl_spk kwarg
+                    audio = tts.generate(
+                        normalized_text,
+                        lang=maya_lang,
+                        ref_audio=ref_audio,
+                        ref_text=ref_text,
+                        ref_lang=maya_lang,
+                        normalize=True,
+                    )
+            else:
+                audio = tts.generate(
+                    normalized_text,
+                    lang=maya_lang,
+                    voice=voice_id,
+                    normalize=True,
+                )
             audio_48k = _resample_to_mono_48k(audio, SAMPLE_RATE_24K)
             _save_wav_array(audio_48k, wav_path, sample_rate=SAMPLE_RATE_48K)
         elif engine == "qwen3_tts":

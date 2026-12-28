@@ -10,6 +10,7 @@ import {
   type RhubarbMouthShape,
 } from "../engine/motion.js";
 import { getGenreTypography } from "../overlays/fonts.js";
+import { VintageAtlasMap } from "../maps/VintageAtlasMap.js";
 import type { MapOverlay, ShotCharacter, VisualBeatOverlay } from "../scene/schema.js";
 import type { StylePackDefinition, StylePackRendererProps } from "./registry.js";
 
@@ -1388,8 +1389,24 @@ function renderParchmentDoodleAtlasShot(props: StylePackRendererProps): ReactNod
         </div>
       ) : null}
 
-      {/* Full-bleed Animated SVG Map */}
-      {shot.map_overlay ? (
+      {/* Full-bleed offline d3-geo Vintage Atlas Map */}
+      {shot.vintage_atlas ? (
+        <VintageAtlasMap
+          spec={shot.vintage_atlas}
+          width={layout.canvasWidth}
+          height={layout.canvasHeight}
+          progress={shotProgress}
+          frame={frame}
+          fps={scene.fps}
+          isVertical={isVertical}
+          fontFamily={typo.displayStack}
+          accentColor={brand.accent}
+          uid={`${shot.shot_id}-va-${isVertical ? "v" : "h"}`}
+        />
+      ) : null}
+
+      {/* Legacy Animated SVG Map */}
+      {!shot.vintage_atlas && shot.map_overlay ? (
         <AnimatedSvgMap
           overlay={shot.map_overlay}
           progress={shotProgress}

@@ -1,0 +1,32 @@
+{
+  "schema_version": "2.0.0",
+  "voice_id": "authority_elder",
+  "character_id": "authority_elder",
+  "category": "history",
+  "model_preference": "voxcpm2",
+  "fallback_engines": [
+    "orpheus_3b"
+  ],
+  "language": "en",
+  "reference_wav": "reference.wav",
+  "reference_transcript": "It is really two days since you had the letter. We should have acted before this. You have no further evidence, I suppose, than that which you have placed before us—no suggestive detail which might help us? that of all our cases we have had none more fantastic than this.",
+  "clone_prompt_params": {
+    "cfg_value": 1.75,
+    "inference_timesteps": 15,
+    "denoise": false,
+    "retry_badcase": true,
+    "voxcpm_mode": "controllable_clone"
+  },
+  "register": "authoritative_baritone",
+  "speed": 1,
+  "role": "Admirals, generals, kings, serious historical quotes",
+  "pitch_hz": 101.6,
+  "post_preset": "history_boy",
+  "perspective": "history_narrator",
+  "clone_mode": "controllable_clone",
+  "source_provenance": "CC0 public-domain speech recording (LibriVox/archive source: Dr_John_Watson), pre-polished via scripts/polish_voice.sh (history_boy, 48 kHz mono pcm_s16le).",
+  "voice_direction": "commanding, measured, steady, authoritative",
+  "usage_notes": "Already polished (history_boy, 48 kHz mono pcm_s16le). Do NOT re-EQ raw reference. Duration: 17.1s.",
+  "world_tag": "history_shared",
+  "gender": "male"
+}

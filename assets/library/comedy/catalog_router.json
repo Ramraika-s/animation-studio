@@ -2,8 +2,8 @@
   "schema_version": "2.0.0",
   "category": "comedy",
   "max_items_per_shard": 25,
-  "total_assets": 0,
-  "approved_assets": 0,
+  "total_assets": 6,
+  "approved_assets": 6,
   "counts_by_type": {
     "characters": 0,
     "archetypes": 0,
@@ -11,8 +11,23 @@
     "vehicles": 0,
     "locations": 0,
     "fx": 0,
-    "voices": 0
+    "voices": 6
   },
-  "updated_at": "2026-12-28T14:58:18.853Z",
-  "shards": []
+  "updated_at": "2026-12-28T20:10:00.000Z",
+  "shards": [
+    {
+      "shard_id": "voices_001",
+      "asset_type": "voices",
+      "path": "assets/library/comedy/shards/voices_001.json",
+      "item_count": 6,
+      "asset_ids": [
+        "lead_main",
+        "female_nivedita",
+        "female_charvi_teen",
+        "female_ahana_college",
+        "female_jahnavi_mom",
+        "female_vaidehi_adult"
+      ]
+    }
+  ]
 }

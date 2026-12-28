@@ -1,0 +1,60 @@
+{
+  "schema_version": "2.0.0",
+  "asset_id": "authority_elder",
+  "category": "history",
+  "asset_type": "voices",
+  "name": "Historical Authority Elder",
+  "master_reference": "assets/library/history/voices/authority_elder/reference.wav",
+  "visual_descriptors": {
+    "dominant_colors": [],
+    "silhouette_shape": "audio_waveform",
+    "style_notes": "authoritative_baritone (101.6 Hz median F0) — Admirals, generals, kings, serious historical quotes",
+    "tags": [
+      "history",
+      "authority",
+      "elder",
+      "admiral",
+      "voxcpm2",
+      "approved"
+    ]
+  },
+  "layout_metrics": {
+    "scale_ratio": 1,
+    "facing_default": "none",
+    "ground_anchor_y": 0.95,
+    "framing_mode": "full_body"
+  },
+  "associated_sfx": [],
+  "world_tag": "history_shared",
+  "origin_type": "voice_reference",
+  "reusable_as_cameo": true,
+  "approval_status": "approved",
+  "license": {
+    "asset_id": "voice_ref_history_authority_elder",
+    "kind": "other",
+    "name": "Historical Authority Elder",
+    "provider_or_author": "Studio Voice Bank (CC0 Public-Domain Source)",
+    "license": "CC0-1.0",
+    "language": "en",
+    "usage_stage": "final",
+    "local_path": "assets/library/history/voices/authority_elder/reference.wav",
+    "attribution_required": false,
+    "verified_at": "2026-12-28T20:10:00.000Z",
+    "notes": "CC0 public-domain speech recording (LibriVox/archive source: Dr_John_Watson), pre-polished via scripts/polish_voice.sh (history_boy, 48 kHz mono pcm_s16le)."
+  },
+  "poses": [],
+  "action_cycles": [],
+  "parts": [],
+  "wardrobe": [],
+  "lighting_profiles": [],
+  "voice_profile": {
+    "voice_id": "authority_elder",
+    "model_preference": "voxcpm2",
+    "reference_wav": "reference.wav",
+    "reference_transcript": "It is really two days since you had the letter. We should have acted before this. You have no further evidence, I suppose, than that which you have placed before us—no suggestive detail which might help us? that of all our cases we have had none more fantastic than this.",
+    "register": "authoritative_baritone",
+    "usage_notes": "Admirals, generals, kings, serious historical quotes"
+  },
+  "created_at": "2026-12-28T20:10:00.000Z",
+  "updated_at": "2026-12-28T20:10:00.000Z"
+}

@@ -1,0 +1,63 @@
+{
+  "schema_version": "2.0.0",
+  "asset_id": "lead_main",
+  "category": "comedy",
+  "asset_type": "voices",
+  "name": "Comedy Lead Main (3 Mood Refs)",
+  "master_reference": "assets/library/comedy/voices/lead_main/lead_banter.wav",
+  "visual_descriptors": {
+    "dominant_colors": [],
+    "silhouette_shape": "audio_waveform",
+    "style_notes": "Permanent Zero Survival Skills lead voice (banter 142.9Hz, panic 160.0Hz, deadpan 134.5Hz).",
+    "tags": [
+      "comedy",
+      "hinglish",
+      "male",
+      "lead",
+      "maya2_native",
+      "icl_spk",
+      "approved"
+    ]
+  },
+  "layout_metrics": {
+    "scale_ratio": 1,
+    "facing_default": "none",
+    "ground_anchor_y": 0.95,
+    "framing_mode": "full_body"
+  },
+  "associated_sfx": [],
+  "world_tag": "comedy_shared",
+  "origin_type": "voice_reference",
+  "reusable_as_cameo": true,
+  "approval_status": "approved",
+  "license": {
+    "asset_id": "voice_ref_comedy_lead_main",
+    "kind": "voice_model",
+    "name": "Comedy Lead Main Reference (Maya 2 Native icl_spk)",
+    "provider_or_author": "Studio Creator (Original Voice) + Maya Research / Kyutai Mimi",
+    "license": "CC-BY-4.0",
+    "language": "hinglish",
+    "usage_stage": "final",
+    "source_url": "https://huggingface.co/maya-research/maya2-native",
+    "local_path": "assets/library/comedy/voices/lead_main/lead_banter.wav",
+    "attribution_required": true,
+    "attribution_text": "Audio codec: Kyutai Mimi (CC-BY-4.0), used by Maya 2 Native (Apache-2.0).",
+    "verified_at": "2026-12-28T20:10:00.000Z",
+    "notes": "Creator's own original voice (Original-Work); CC-BY-4.0 credit logged for Kyutai Mimi codec used by Maya 2 Native."
+  },
+  "poses": [],
+  "action_cycles": [],
+  "parts": [],
+  "wardrobe": [],
+  "lighting_profiles": [],
+  "voice_profile": {
+    "voice_id": "lead_main",
+    "model_preference": "maya2_native",
+    "reference_wav": "lead_banter.wav",
+    "reference_transcript": "भाई, मैं कोई genius नहीं हूँ, पर exam से एक रात पहले पूरा syllabus खत्म नहीं होता! फिर भी हर बार चाय का thermos भर के ऐसे बैठ जाता हूँ जैसे कल Nobel Prize जीतना हो।",
+    "register": "expressive_indian_male",
+    "usage_notes": "3 mood refs: lead_banter.wav (16.54s), lead_panic.wav (13.27s), lead_deadpan.wav (17.47s)."
+  },
+  "created_at": "2026-12-28T20:10:00.000Z",
+  "updated_at": "2026-12-28T20:10:00.000Z"
+}

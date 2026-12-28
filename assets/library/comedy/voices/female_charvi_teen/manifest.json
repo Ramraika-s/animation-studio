@@ -1,0 +1,58 @@
+{
+  "schema_version": "2.0.0",
+  "asset_id": "female_charvi_teen",
+  "category": "comedy",
+  "asset_type": "voices",
+  "name": "Charvi (Maya 2 Native — Teen 13–15)",
+  "visual_descriptors": {
+    "dominant_colors": [],
+    "silhouette_shape": "audio_waveform",
+    "style_notes": "Energetic/upbeat younger friend (13–15 cadence via clean charvi_teen_13_15: zero pitch-shift, -16 LUFS + 1.03x atempo)",
+    "tags": [
+      "comedy",
+      "hinglish",
+      "female",
+      "teen",
+      "maya2_native",
+      "built_in",
+      "approved"
+    ]
+  },
+  "layout_metrics": {
+    "scale_ratio": 1,
+    "facing_default": "none",
+    "ground_anchor_y": 0.95,
+    "framing_mode": "full_body"
+  },
+  "associated_sfx": [],
+  "world_tag": "comedy_shared",
+  "origin_type": "voice_reference",
+  "reusable_as_cameo": true,
+  "approval_status": "approved",
+  "license": {
+    "asset_id": "voice_builtin_comedy_female_charvi_teen",
+    "kind": "voice_model",
+    "name": "Charvi (Maya 2 Native — Teen 13–15)",
+    "provider_or_author": "Maya Research (Kyutai Mimi CC-BY-4.0)",
+    "license": "CC-BY-4.0",
+    "language": "hinglish",
+    "usage_stage": "final",
+    "source_url": "https://huggingface.co/maya-research/maya2-native",
+    "attribution_required": true,
+    "attribution_text": "Audio codec: Kyutai Mimi (CC-BY-4.0), used by Maya 2 Native (Apache-2.0).",
+    "verified_at": "2026-12-28T20:10:00.000Z"
+  },
+  "poses": [],
+  "action_cycles": [],
+  "parts": [],
+  "wardrobe": [],
+  "lighting_profiles": [],
+  "voice_profile": {
+    "voice_id": "female_charvi_teen",
+    "model_preference": "maya2_native",
+    "register": "young_indian_female_energetic",
+    "usage_notes": "Energetic/upbeat younger friend (13–15 cadence via clean charvi_teen_13_15: zero pitch-shift, -16 LUFS + 1.03x atempo)"
+  },
+  "created_at": "2026-12-28T20:10:00.000Z",
+  "updated_at": "2026-12-28T20:10:00.000Z"
+}

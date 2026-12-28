@@ -13,6 +13,9 @@ import {
 } from "@animation-studio/core";
 import {
   AudioLineCache,
+  DEFAULT_DARK_ROMANCE_VOICE_DIRECTION,
+  DEFAULT_HISTORY_NARRATOR_DIRECTION,
+  VoiceProfileSchema,
   buildVoiceLicenseEntries,
   checkKaggleQuotaGuard,
   computeDialogueLineHash,
@@ -24,7 +27,9 @@ import {
   normalizeDialogueText,
   normalizeTextForMaya2Native,
   planLocalTtsBootstrap,
+  resolveDefaultVoxCpmCfg,
   resolveVoiceForLine,
+  validateStyleOnlyVoiceDirection,
 } from "../src/index.js";
 
 const execFileAsync = promisify(execFile);
@@ -84,11 +89,26 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
     assert.equal(enKaggle.repoId, "openbmb/VoxCPM2");
     assert.equal(enKaggle.license, "Apache-2.0");
     assert.equal(enKaggle.voxcpmMode, "controllable_clone");
-    assert.equal(enKaggle.cfgValue, 1.65);
+    assert.equal(enKaggle.cfgValue, 1.75);
     assert.equal(enKaggle.inferenceTimesteps, 15);
     assert.equal(enKaggle.denoise, false);
     assert.equal(enKaggle.retryBadcase, true);
     assert.equal(enKaggle.voiceDirection, "low dangerous whisper");
+
+    // Category-aware VoxCPM2 defaults: Dark Romance 1.9, History 1.75, strictly 3-5 style-only words
+    assert.equal(resolveDefaultVoxCpmCfg("dark_romance"), 1.9);
+    assert.equal(resolveDefaultVoxCpmCfg("history"), 1.75);
+    assert.equal(DEFAULT_DARK_ROMANCE_VOICE_DIRECTION, "slow, warm, intimate");
+    assert.equal(DEFAULT_HISTORY_NARRATOR_DIRECTION, "lively, witty, conversational");
+    assert.equal(validateStyleOnlyVoiceDirection(DEFAULT_DARK_ROMANCE_VOICE_DIRECTION).valid, true);
+    assert.equal(validateStyleOnlyVoiceDirection(DEFAULT_HISTORY_NARRATOR_DIRECTION).valid, true);
+    assert.equal(validateStyleOnlyVoiceDirection("low deep baritone alto mezzo").valid, false);
+    assert.equal(validateStyleOnlyVoiceDirection("slow warm intimate guarded composed dramatic").valid, false);
+    const drDefault = resolveVoiceForLine(
+      { line_id: "dr_1", character_id: "lead", text: "Stay." },
+      { config, language: "en", category: "dark_romance", computeTarget: "kaggle" },
+    );
+    assert.equal(drDefault.cfgValue, 1.9);
 
     const hiKaggle = resolveVoiceForLine(
       { line_id: "l2", character_id: "hero", text: "[sighs] Arre yaar ₹500 gaye!" },
@@ -219,6 +239,35 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
       normalizeTextForMaya2Native("Paid ₹500 and $20 on 2026-05-12 at https://example.com/a", "en"),
       "Paid five hundred rupees and twenty dollars on twelve May two thousand twenty six at example dot com slash a",
     );
+  });
+
+  it("validates style-only cloning tags and gender across all 11 dark_romance and history voice profiles", async () => {
+    const { existsSync, readdirSync } = await import("node:fs");
+    const repoRoot = join(import.meta.dirname, "..", "..", "..");
+    let count = 0;
+    for (const category of ["dark_romance", "history"] as const) {
+      const voicesRoot = join(repoRoot, "assets", "library", category, "voices");
+      for (const entry of readdirSync(voicesRoot, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const profilePath = join(voicesRoot, entry.name, "voice_profile.json");
+        if (!existsSync(profilePath)) continue;
+        const raw = JSON.parse(readFileSync(profilePath, "utf8")) as Record<string, unknown>;
+        const profile = VoiceProfileSchema.parse(raw);
+        assert.ok(
+          profile.gender === "female" || profile.gender === "male",
+          `${profilePath} must declare gender`,
+        );
+        assert.ok(profile.voice_direction, `${profilePath} must declare voice_direction`);
+        const check = validateStyleOnlyVoiceDirection(profile.voice_direction);
+        assert.equal(
+          check.valid,
+          true,
+          `${profilePath} failed style-only direction check: ${check.errors.join("; ")}`,
+        );
+        count += 1;
+      }
+    }
+    assert.equal(count, 11);
   });
 
   it("enforces interactive 80% Kaggle GPU quota prompt policy", () => {
@@ -416,7 +465,7 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
       );
       assert.equal(job.lines[0]?.repo_id, "openbmb/VoxCPM2");
       assert.equal(job.lines[0]?.voxcpm_mode, "controllable_clone");
-      assert.equal(job.lines[0]?.cfg_value, 1.65);
+      assert.equal(job.lines[0]?.cfg_value, 1.75);
       assert.equal(job.lines[0]?.inference_timesteps, 15);
       assert.equal(job.lines[0]?.denoise, false);
       assert.equal(job.lines[0]?.retry_badcase, true);

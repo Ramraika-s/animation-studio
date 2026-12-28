@@ -1,0 +1,59 @@
+{
+  "schema_version": "2.0.0",
+  "asset_id": "female_velvet_04",
+  "category": "dark_romance",
+  "asset_type": "voices",
+  "name": "Dark Romance Female Velvet 04",
+  "master_reference": "assets/library/dark_romance/voices/female_velvet_04/reference.wav",
+  "visual_descriptors": {
+    "dominant_colors": [],
+    "silhouette_shape": "audio_waveform",
+    "style_notes": "poised_mezzo (195.1 Hz median F0) — Midnight Alibi female lead candidate 04 (poised mezzo)",
+    "tags": [
+      "dark_romance",
+      "female",
+      "poised_mezzo",
+      "velvet",
+      "voxcpm2"
+    ]
+  },
+  "layout_metrics": {
+    "scale_ratio": 1,
+    "facing_default": "none",
+    "ground_anchor_y": 0.95,
+    "framing_mode": "full_body"
+  },
+  "associated_sfx": [],
+  "world_tag": "dark_romance_voice_bank",
+  "origin_type": "voice_reference",
+  "reusable_as_cameo": false,
+  "approval_status": "approved",
+  "license": {
+    "asset_id": "voice_ref_dark_romance_female_velvet_04",
+    "kind": "other",
+    "name": "Dark Romance Female Velvet 04",
+    "provider_or_author": "Studio Voice Bank (CC0 Public-Domain Source)",
+    "license": "CC0-1.0",
+    "language": "en",
+    "usage_stage": "final",
+    "local_path": "assets/library/dark_romance/voices/female_velvet_04/reference.wav",
+    "attribution_required": false,
+    "verified_at": "2026-12-28T20:10:00.000Z",
+    "notes": "CC0 public-domain speech recording (source: Moody_Spurgeon_McPherson), pre-polished via scripts/polish_voice.sh (velvet_girl, 48 kHz mono pcm_s16le)."
+  },
+  "poses": [],
+  "action_cycles": [],
+  "parts": [],
+  "wardrobe": [],
+  "lighting_profiles": [],
+  "voice_profile": {
+    "voice_id": "female_velvet_04",
+    "model_preference": "voxcpm2",
+    "reference_wav": "reference.wav",
+    "reference_transcript": "I thought of taking another school, but I have decided to come back to Avonlea. To tell the truth, I’ve grown so interested in my pupils here that I found I couldn’t leave them. So I’ll stay and see you through.",
+    "register": "poised_mezzo",
+    "usage_notes": "Midnight Alibi female lead candidate 04 (poised mezzo)"
+  },
+  "created_at": "2026-12-28T20:10:00.000Z",
+  "updated_at": "2026-12-28T20:10:00.000Z"
+}

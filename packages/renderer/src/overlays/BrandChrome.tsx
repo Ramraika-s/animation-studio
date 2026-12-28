@@ -587,7 +587,8 @@ export function BrandChrome(props: BrandChromeProps): ReactNode {
             gap: 10,
             padding: isShort ? "5px 12px 5px 6px" : "4px 10px 4px 5px",
             borderRadius: 999,
-            backgroundColor: "rgba(0, 0, 0, 0.32)",
+            backgroundColor: "rgba(16, 20, 18, 0.72)",
+            border: "1px solid rgba(245, 234, 212, 0.35)",
           }}
         >
           {avatarSrc ? (

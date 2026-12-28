@@ -25,6 +25,64 @@ export function isDisallowedVoiceModel(name: string): boolean {
 export const VoxCpmModeSchema = z.enum(["controllable_clone", "hifi_continuation"]);
 export type VoxCpmMode = z.infer<typeof VoxCpmModeSchema>;
 
+export const DEFAULT_VOXCPM_CFG_BY_CATEGORY = {
+  dark_romance: 1.9,
+  history: 1.75,
+} as const;
+
+export const DEFAULT_DARK_ROMANCE_VOICE_DIRECTION =
+  "slow, warm, intimate" as const;
+
+export const DEFAULT_HISTORY_NARRATOR_DIRECTION =
+  "lively, witty, conversational" as const;
+
+export const FORBIDDEN_CLONE_REGISTER_PATTERN =
+  /\b(?:low|deep|alto|mezzo|baritone|tenor|soprano|bass|contralto|voiced)\b/gi;
+
+export interface StyleOnlyDirectionCheck {
+  valid: boolean;
+  wordCount: number;
+  forbiddenTerms: string[];
+  errors: string[];
+}
+
+export function validateStyleOnlyVoiceDirection(direction: string): StyleOnlyDirectionCheck {
+  const cleaned = direction.trim().replace(/^\(|\)$/g, "").trim();
+  const words = cleaned
+    .split(/[\s,;/]+/)
+    .map((w) => w.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, ""))
+    .filter(Boolean);
+  const wordCount = words.length;
+  const forbiddenSet = new Set<string>();
+  for (const match of cleaned.matchAll(FORBIDDEN_CLONE_REGISTER_PATTERN)) {
+    forbiddenSet.add(match[0].toLowerCase());
+  }
+  const forbiddenTerms = Array.from(forbiddenSet).sort();
+  const errors: string[] = [];
+  if (wordCount === 0) {
+    errors.push("Voice direction must contain 1-5 style-only words.");
+  } else if (wordCount > 5) {
+    errors.push(`Voice direction has ${wordCount} words (max 5 style-only words): "${cleaned}"`);
+  }
+  if (forbiddenTerms.length > 0) {
+    errors.push(
+      `Voice direction contains forbidden vocal-register/pitch terms (${forbiddenTerms.join(", ")}) that can fight reference_wav timbre/gender.`,
+    );
+  }
+  return {
+    valid: errors.length === 0,
+    wordCount,
+    forbiddenTerms,
+    errors,
+  };
+}
+
+export function resolveDefaultVoxCpmCfg(category?: string): number {
+  if (category === "dark_romance") return DEFAULT_VOXCPM_CFG_BY_CATEGORY.dark_romance;
+  if (category === "history") return DEFAULT_VOXCPM_CFG_BY_CATEGORY.history;
+  return DEFAULT_VOXCPM_CFG_BY_CATEGORY.history;
+}
+
 export const CharacterVoiceLockSchema = z.strictObject({
   engine: ApprovedVoiceEngineSchema,
   model: z
@@ -43,6 +101,8 @@ export const CharacterVoiceLockSchema = z.strictObject({
   reference_audio_path: z.string().min(1).optional(),
   reference_transcript: z.string().min(1).optional(),
   voice_direction: z.string().min(1).optional(),
+  expected_gender: z.enum(["female", "male"]).optional(),
+  expected_f0_hz: z.number().positive().optional(),
   voxcpm_mode: VoxCpmModeSchema.optional(),
   cfg_value: z.number().min(0.5).max(5.0).optional(),
   inference_timesteps: z.number().int().min(4).max(50).optional(),
@@ -66,6 +126,8 @@ export const DialogueLineSchema = z.strictObject({
   language: LanguageCodeSchema.optional(),
   emotion_tag: z.string().min(1).optional(),
   voice_direction: z.string().min(1).optional(),
+  expected_gender: z.enum(["female", "male"]).optional(),
+  expected_f0_hz: z.number().positive().optional(),
   voxcpm_mode: VoxCpmModeSchema.optional(),
   cfg_value: z.number().min(0.5).max(5.0).optional(),
   speed: z.number().min(0.5).max(2.0).default(1.0),
@@ -101,6 +163,8 @@ export interface ResolvedVoiceLine {
   referenceAudioPath: string | null;
   referenceTranscript: string | null;
   voiceDirection: string | null;
+  expectedGender: "female" | "male" | null;
+  expectedF0Hz: number | null;
   voxcpmMode: VoxCpmMode | null;
   cfgValue: number | null;
   inferenceTimesteps: number | null;
@@ -113,6 +177,7 @@ export interface ResolvedVoiceLine {
 export interface ResolveVoiceOptions {
   config: StudioConfig;
   language: LanguageCode;
+  category?: string;
   computeTarget?: ComputeMode;
   characterVoiceLocks?: Record<string, CharacterVoiceLock>;
   lexicon?: PronunciationLexicon;
@@ -161,6 +226,8 @@ export function resolveVoiceForLine(
       referenceAudioPath: null,
       referenceTranscript: null,
       voiceDirection: null,
+      expectedGender: null,
+      expectedF0Hz: null,
       voxcpmMode: null,
       cfgValue: null,
       inferenceTimesteps: null,
@@ -222,12 +289,16 @@ export function resolveVoiceForLine(
       referenceAudioPath: lock.reference_audio_path ?? null,
       referenceTranscript: lock.reference_transcript ?? null,
       voiceDirection: line.voice_direction ?? lock.voice_direction ?? null,
+      expectedGender: line.expected_gender ?? lock.expected_gender ?? null,
+      expectedF0Hz: line.expected_f0_hz ?? lock.expected_f0_hz ?? null,
       voxcpmMode:
         lock.engine === "voxcpm2"
           ? (line.voxcpm_mode ?? lock.voxcpm_mode ?? "controllable_clone")
           : null,
       cfgValue:
-        lock.engine === "voxcpm2" ? (line.cfg_value ?? lock.cfg_value ?? 1.65) : null,
+        lock.engine === "voxcpm2"
+          ? (line.cfg_value ?? lock.cfg_value ?? resolveDefaultVoxCpmCfg(options.category))
+          : null,
       inferenceTimesteps:
         lock.engine === "voxcpm2" ? (lock.inference_timesteps ?? 15) : null,
       denoise: lock.engine === "voxcpm2" ? (lock.denoise ?? false) : null,
@@ -278,6 +349,8 @@ export function resolveVoiceForLine(
       referenceAudioPath: null,
       referenceTranscript: null,
       voiceDirection: line.voice_direction ?? null,
+      expectedGender: line.expected_gender ?? null,
+      expectedF0Hz: line.expected_f0_hz ?? null,
       voxcpmMode: null,
       cfgValue: null,
       inferenceTimesteps: null,
@@ -334,9 +407,14 @@ export function resolveVoiceForLine(
     referenceAudioPath: null,
     referenceTranscript: null,
     voiceDirection: line.voice_direction ?? null,
+    expectedGender: line.expected_gender ?? null,
+    expectedF0Hz: line.expected_f0_hz ?? null,
     voxcpmMode:
       route.engine === "voxcpm2" ? (line.voxcpm_mode ?? "controllable_clone") : null,
-    cfgValue: route.engine === "voxcpm2" ? (line.cfg_value ?? 1.65) : null,
+    cfgValue:
+      route.engine === "voxcpm2"
+        ? (line.cfg_value ?? resolveDefaultVoxCpmCfg(options.category))
+        : null,
     inferenceTimesteps: route.engine === "voxcpm2" ? 15 : null,
     denoise: route.engine === "voxcpm2" ? false : null,
     retryBadcase: route.engine === "voxcpm2" ? true : null,

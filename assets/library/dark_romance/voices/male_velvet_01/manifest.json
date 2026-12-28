@@ -1,0 +1,59 @@
+{
+  "schema_version": "2.0.0",
+  "asset_id": "male_velvet_01",
+  "category": "dark_romance",
+  "asset_type": "voices",
+  "name": "Dark Romance Male Velvet 01",
+  "master_reference": "assets/library/dark_romance/voices/male_velvet_01/reference.wav",
+  "visual_descriptors": {
+    "dominant_colors": [],
+    "silhouette_shape": "audio_waveform",
+    "style_notes": "deep_baritone (96.4 Hz median F0) — Midnight Alibi male lead candidate 01 (deepest baritone)",
+    "tags": [
+      "dark_romance",
+      "male",
+      "deep_baritone",
+      "velvet",
+      "voxcpm2"
+    ]
+  },
+  "layout_metrics": {
+    "scale_ratio": 1,
+    "facing_default": "none",
+    "ground_anchor_y": 0.95,
+    "framing_mode": "full_body"
+  },
+  "associated_sfx": [],
+  "world_tag": "dark_romance_voice_bank",
+  "origin_type": "voice_reference",
+  "reusable_as_cameo": false,
+  "approval_status": "approved",
+  "license": {
+    "asset_id": "voice_ref_dark_romance_male_velvet_01",
+    "kind": "other",
+    "name": "Dark Romance Male Velvet 01",
+    "provider_or_author": "Studio Voice Bank (CC0 Public-Domain Source)",
+    "license": "CC0-1.0",
+    "language": "en",
+    "usage_stage": "final",
+    "local_path": "assets/library/dark_romance/voices/male_velvet_01/reference.wav",
+    "attribution_required": false,
+    "verified_at": "2026-12-28T20:10:00.000Z",
+    "notes": "CC0 public-domain speech recording (source: Little_John), pre-polished via scripts/polish_voice.sh (velvet_boy, 48 kHz mono pcm_s16le)."
+  },
+  "poses": [],
+  "action_cycles": [],
+  "parts": [],
+  "wardrobe": [],
+  "lighting_profiles": [],
+  "voice_profile": {
+    "voice_id": "male_velvet_01",
+    "model_preference": "voxcpm2",
+    "reference_wav": "reference.wav",
+    "reference_transcript": "If all men knew how to make arrows, their skill in shooting would seem greater. Look to your arrows, say I, before you shoot. This song is well enough in its way, but for me, I should much prefer a good dinner. The morning's work has given me a fine appetite and I long for food.",
+    "register": "deep_baritone",
+    "usage_notes": "Midnight Alibi male lead candidate 01 (deepest baritone)"
+  },
+  "created_at": "2026-12-28T20:10:00.000Z",
+  "updated_at": "2026-12-28T20:10:00.000Z"
+}

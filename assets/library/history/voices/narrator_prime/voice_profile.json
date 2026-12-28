@@ -1,0 +1,33 @@
+{
+  "schema_version": "2.0.0",
+  "voice_id": "narrator_prime",
+  "character_id": "narrator_prime",
+  "category": "history",
+  "model_preference": "voxcpm2",
+  "fallback_engines": [
+    "orpheus_3b"
+  ],
+  "language": "en",
+  "reference_wav": "reference.wav",
+  "reference_transcript": "If all men knew how to make arrows, their skill in shooting would seem greater. Look to your arrows, say I, before you shoot. This song is well enough in its way, but for me, I should much prefer a good dinner. The morning's work has given me a fine appetite and I long for food.",
+  "clone_prompt_params": {
+    "cfg_value": 1.75,
+    "inference_timesteps": 15,
+    "denoise": false,
+    "retry_badcase": true,
+    "voxcpm_mode": "controllable_clone"
+  },
+  "register": "deep_baritone",
+  "speed": 1,
+  "role": "Permanent Buried Timeline main narrator",
+  "pitch_hz": 96.4,
+  "post_preset": "history_boy",
+  "perspective": "history_narrator",
+  "clone_mode": "controllable_clone",
+  "source_provenance": "CC0 public-domain speech recording (LibriVox/archive source: Little_John), pre-polished via scripts/polish_voice.sh (history_boy, 48 kHz mono pcm_s16le).",
+  "voice_direction": "lively, witty, conversational",
+  "usage_notes": "Already polished (history_boy, 48 kHz mono pcm_s16le). Do NOT re-EQ raw reference. Duration: 17.64s. Target 150-160 WPM; apply optional 0.95x atempo guard if > 165 WPM.",
+  "world_tag": "history_shared",
+  "default_wpm": 155,
+  "gender": "male"
+}

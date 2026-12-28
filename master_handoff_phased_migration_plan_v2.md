@@ -47,7 +47,7 @@ Whenever an earlier doc conflicts with a later studio-wide upgrade, apply this e
 7. **Permanent Kaggle Execution Rule (GUI-vs-API Checkpoint & GPU Tier Guidance):**
    - Before ANY Kaggle run (TTS synthesis, Voice Audition, Image Forge, Video FLF2V/I2V), save the ready-to-run `.ipynb` + job bundle locally and **STOP to ask the user**: *"Do you want to run this notebook yourself in the Kaggle Web GUI (and return the outputs), or should I push it via the Kaggle API?"*
    - **NEVER** auto-push a Kaggle kernel via API without explicit user approval for that run (API runs suffer long queue waits; GUI runs let the user start immediately and choose GPU tier).
-   - Recommend **`GPU P100`** (`1×` quota burn) for single-GPU jobs/auditions, and reserve **`GPU T4 x2`** (`2×` quota burn) strictly for sharded multi-worker batch jobs actively splitting work across `cuda:0` and `cuda:1`.
+   - Use **`GPU T4 x2`** (`1×` weekly quota clock — P100 retired Sept 15, 2026; shard heavy single-model batches across `cuda:0` and `cuda:1` for `2×` speed at `1×` cost; run multi-model proof/audition runs sequentially to stay safely under `30 GiB` host RAM).
 
 ---
 
