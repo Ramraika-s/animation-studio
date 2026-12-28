@@ -26,6 +26,12 @@ describe("studio_config.json & loader", () => {
     assert.equal(config.global.audio_loudness_target_lufs, -14);
     assert.equal(config.global.compute_mode, "local");
     assert.equal(config.global.kaggle_quota_guard.max_weekly_quota_percent, 80);
+    assert.equal(config.global.local_vlm.backend, "llama_cpp");
+    assert.equal(config.global.local_vlm.server_binary, "llama.cpp/build/bin/llama-server");
+    assert.equal(config.global.local_vlm.model_path, "models/Qwen3.5-4B-UD-Q8_K_XL.gguf");
+    assert.equal(config.global.local_vlm.mmproj_path, "models/mmproj-F16.gguf");
+    assert.equal(config.global.local_vlm.reasoning_budget, 0);
+    assert.equal(config.global.local_vlm.lifecycle, "on_demand");
     assert.equal(config.global.kaggle_quota_guard.on_quota_exceeded, "prompt_user");
     assert.deepEqual(config.global.kaggle_quota_guard.quota_exceeded_choices, [
       "colab_fallback",
@@ -92,12 +98,7 @@ describe("studio_config.json & loader", () => {
     assert.equal(config.voice_routing.kaggle.hi.repo_url, "https://huggingface.co/maya-research/maya2-native");
     assert.equal(config.global.strict_commercial_licenses, true);
 
-    const standardPresets = {
-      en: { burn_captions_16x9: true, burn_captions_9x16: true, export_srt: true },
-      hi: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
-      hinglish: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
-    };
-    const comedyPresets = {
+    const unburnedPresets = {
       en: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
       hi: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
       hinglish: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
@@ -107,7 +108,7 @@ describe("studio_config.json & loader", () => {
       const cat = config.categories[id];
       assert.ok(cat, `missing category ${id}`);
       assert.ok(["en", "hi", "hinglish"].includes(cat.active_language));
-      assert.deepEqual(cat.language_presets, id === "comedy" ? comedyPresets : standardPresets);
+      assert.deepEqual(cat.language_presets, unburnedPresets);
       assert.equal(cat.brand_profile.intro_style, "cold_open_then_sting");
       assert.equal(cat.brand_profile.burn_watermark_16x9, false);
       assert.equal(cat.brand_profile.burn_watermark_9x16, true);
@@ -120,7 +121,7 @@ describe("studio_config.json & loader", () => {
       assert.equal(cat.format_presets.shorts.min_count_per_episode, 2);
       assert.equal(cat.format_presets.shorts.max_count_per_episode, 4);
       assert.equal(cat.format_presets.shorts.min_duration_seconds, 30);
-      assert.equal(cat.format_presets.shorts.max_duration_seconds, 60);
+      assert.equal(cat.format_presets.shorts.max_duration_seconds, 120);
     }
 
     // Locked channel brand profiles & palettes
@@ -139,8 +140,8 @@ describe("studio_config.json & loader", () => {
     assert.equal(config.categories.history?.brand_profile.channel_name, "Buried Timeline");
     assert.equal(config.categories.history?.brand_profile.handle, "@buriedtimeline_zero");
     assert.equal(config.categories.history?.brand_profile.logo_path, "assets/shared/branding/buried-timeline.png");
-    assert.equal(config.categories.history?.brand_profile.burn_captions_16x9, true);
-    assert.equal(config.categories.history?.brand_profile.burn_captions_9x16, true);
+    assert.equal(config.categories.history?.brand_profile.burn_captions_16x9, false);
+    assert.equal(config.categories.history?.brand_profile.burn_captions_9x16, false);
     assert.equal(config.categories.history?.brand_profile.color_palette.primary, "#E8B86D");
     assert.equal(config.categories.history?.brand_profile.color_palette.secondary, "#F5EAD4");
     assert.equal(config.categories.history?.brand_profile.color_palette.background, "#1C2522");
@@ -150,8 +151,8 @@ describe("studio_config.json & loader", () => {
     assert.equal(config.categories.dark_romance?.brand_profile.channel_name, "Midnight Alibi");
     assert.equal(config.categories.dark_romance?.brand_profile.handle, "@midnight_alibi");
     assert.equal(config.categories.dark_romance?.brand_profile.logo_path, "assets/shared/branding/midnight-alibi.png");
-    assert.equal(config.categories.dark_romance?.brand_profile.burn_captions_16x9, true);
-    assert.equal(config.categories.dark_romance?.brand_profile.burn_captions_9x16, true);
+    assert.equal(config.categories.dark_romance?.brand_profile.burn_captions_16x9, false);
+    assert.equal(config.categories.dark_romance?.brand_profile.burn_captions_9x16, false);
     assert.equal(config.categories.dark_romance?.brand_profile.color_palette.primary, "#8B1E2D");
     assert.equal(config.categories.dark_romance?.brand_profile.color_palette.secondary, "#C8CCD2");
     assert.equal(config.categories.dark_romance?.brand_profile.color_palette.background, "#070709");
@@ -169,7 +170,12 @@ describe("studio_config.json & loader", () => {
     const dr = config.categories.dark_romance;
     assert.ok(dr);
     assert.equal(dr.lip_sync_mode, "configurable_per_show");
-    assert.deepEqual(dr.supported_show_lip_sync_modes, ["mouth_flaps", "motion_comic_cuts"]);
+    assert.deepEqual(dr.supported_show_lip_sync_modes, [
+      "expression_swaps",
+      "mouth_flaps",
+      "motion_comic_cuts",
+    ]);
+    assert.equal(dr.default_show_lip_sync_mode, "expression_swaps");
     assert.equal(dr.format_presets.long_form.min_duration_minutes, 9);
     assert.equal(dr.format_presets.long_form.max_duration_minutes, 12);
     assert.deepEqual(dr.format_presets.long_form.episodes_per_season, { min: 10, max: 12 });
@@ -311,7 +317,19 @@ describe("studio_config.json & loader", () => {
       false,
     );
 
-    // Rejects Shorts > 60s at schema level
+    // Rejects Ollama backend in global.local_vlm
+    assert.equal(
+      StudioConfigSchema.safeParse({
+        ...valid,
+        global: {
+          ...valid.global,
+          local_vlm: { ...valid.global.local_vlm, backend: "ollama" },
+        },
+      }).success,
+      false,
+    );
+
+    // Rejects Shorts > 120s at schema level
     assert.equal(
       StudioConfigSchema.safeParse({
         ...valid,
@@ -323,7 +341,7 @@ describe("studio_config.json & loader", () => {
               ...valid.categories.comedy!.format_presets,
               shorts: {
                 ...valid.categories.comedy!.format_presets.shorts,
-                max_duration_seconds: 65,
+                max_duration_seconds: 125,
               },
             },
           },
@@ -427,6 +445,13 @@ describe("studio_config.json & loader", () => {
       burn_captions_9x16: false,
       export_srt: true,
     });
+
+    // Non-mutating --burn-captions opt-in override
+    const burned = resolveCategoryConfig(config, "comedy", { burnCaptions: true });
+    assert.equal(burned.captionPreset.burn_captions_16x9, true);
+    assert.equal(burned.captionPreset.burn_captions_9x16, true);
+    assert.equal(burned.category.brand_profile.burn_captions_16x9, true);
+    assert.equal(config.categories.comedy?.brand_profile.burn_captions_16x9, false);
 
     // Mutate returned objects and ensure original config remains untouched
     resolved.captionPreset.burn_captions_16x9 = true;

@@ -204,8 +204,8 @@ export function IntroSting(props: IntroStingProps): ReactNode {
     );
   }
 
-  const isComic = props.stylePack === "rg_bucket_comic";
-  const isHistory = props.stylePack === "oversimplified_vector";
+  const isComic = props.stylePack === "snappy_flat_toon";
+  const isHistory = props.stylePack === "parchment_doodle_atlas";
   const bg = props.backgroundColor ?? (isComic ? "#221D1D" : isHistory ? "#1C2522" : "#070709");
   const primary = props.primaryColor ?? props.accentColor;
   const secondary = props.secondaryColor ?? (isComic ? "#EFE3E3" : isHistory ? "#F5EAD4" : "#C8CCD2");
@@ -557,7 +557,7 @@ function getWatermarkStyle(position: BrandChromeProps["position"], aspect: Aspec
 export function BrandChrome(props: BrandChromeProps): ReactNode {
   const aspect: AspectRatio = props.aspect ?? "16:9";
   const isShort = aspect === "9:16";
-  const stylePack = props.stylePack ?? "oversimplified_vector";
+  const stylePack = props.stylePack ?? "parchment_doodle_atlas";
   const typo = getGenreTypography(stylePack, props.language);
   const label = sanitizeBrandLabel(props.channelName, undefined);
   const handleText = (props.handle ?? "").trim();

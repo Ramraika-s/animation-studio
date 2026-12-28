@@ -90,8 +90,14 @@ for (const bucket of ["kaggle", "local"] as const) {
     assert.equal(route.repo_url, reg.repo_url);
   }
 }
+assert.equal(config.global.local_vlm.backend, "llama_cpp");
+assert.equal(config.global.local_vlm.server_binary, "llama.cpp/build/bin/llama-server");
+assert.equal(config.global.local_vlm.model_path, "models/Qwen3.5-4B-UD-Q8_K_XL.gguf");
+assert.equal(config.global.local_vlm.mmproj_path, "models/mmproj-F16.gguf");
+assert.equal(config.global.local_vlm.reasoning_budget, 0);
+assert.equal(config.global.local_vlm.lifecycle, "on_demand");
 assert.equal(config.global.strict_commercial_licenses, true);
-console.log("[PASS] studio_config.json validated against StudioConfigSchema (incl. model_registry, voice_routing & quota guard)");
+console.log("[PASS] studio_config.json validated against StudioConfigSchema (incl. model_registry, voice_routing, local_vlm & quota guard)");
 
 // 2. Verify studio_config.schema.json is present and up to date
 assert.ok(existsSync(schemaPath), `Missing ${schemaPath} — run npm run generate:schema`);
@@ -105,12 +111,7 @@ assert.equal(
 console.log("[PASS] studio_config.schema.json matches StudioConfigSchema");
 
 // 3. Verify launch categories, locked brand profiles, style packs, lip sync, and caption presets
-const standardLanguagePresets: Record<"en" | "hi" | "hinglish", LanguagePreset> = {
-  en: { burn_captions_16x9: true, burn_captions_9x16: true, export_srt: true },
-  hi: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
-  hinglish: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
-};
-const comedyLanguagePresets: Record<"en" | "hi" | "hinglish", LanguagePreset> = {
+const unburnedLanguagePresets: Record<"en" | "hi" | "hinglish", LanguagePreset> = {
   en: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
   hi: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
   hinglish: { burn_captions_16x9: false, burn_captions_9x16: false, export_srt: true },
@@ -119,7 +120,7 @@ const comedyLanguagePresets: Record<"en" | "hi" | "hinglish", LanguagePreset> = 
 const launchExpectations = [
   {
     id: "comedy",
-    style_pack: "rg_bucket_comic",
+    style_pack: "snappy_flat_toon",
     lip_sync_mode: "rhubarb_mouth_flaps",
     active_language: "hinglish",
     channel_name: "Zero Survival Skills",
@@ -133,43 +134,43 @@ const launchExpectations = [
     primary: "#9E3E3F",
     secondary: "#EFE3E3",
     background: "#221D1D",
-    presets: comedyLanguagePresets,
+    presets: unburnedLanguagePresets,
   },
   {
     id: "history",
-    style_pack: "oversimplified_vector",
+    style_pack: "parchment_doodle_atlas",
     lip_sync_mode: "rhubarb_mouth_flaps",
     active_language: "en",
     channel_name: "Buried Timeline",
     handle: "@buriedtimeline_zero",
     logo_path: "assets/shared/branding/buried-timeline.png",
-    burn_captions_16x9: true,
-    burn_captions_9x16: true,
+    burn_captions_16x9: false,
+    burn_captions_9x16: false,
     mid_video_cta: "subtle_lower_third",
     min_duration_minutes: 10,
     max_duration_minutes: 15,
     primary: "#E8B86D",
     secondary: "#F5EAD4",
     background: "#1C2522",
-    presets: standardLanguagePresets,
+    presets: unburnedLanguagePresets,
   },
   {
     id: "dark_romance",
-    style_pack: "webtoon_2_5d_drama",
+    style_pack: "noir_manhwa_cinema",
     lip_sync_mode: "configurable_per_show",
     active_language: "en",
     channel_name: "Midnight Alibi",
     handle: "@midnight_alibi",
     logo_path: "assets/shared/branding/midnight-alibi.png",
-    burn_captions_16x9: true,
-    burn_captions_9x16: true,
+    burn_captions_16x9: false,
+    burn_captions_9x16: false,
     mid_video_cta: "none",
     min_duration_minutes: 9,
     max_duration_minutes: 12,
     primary: "#8B1E2D",
     secondary: "#C8CCD2",
     background: "#070709",
-    presets: standardLanguagePresets,
+    presets: unburnedLanguagePresets,
   },
 ] as const;
 
@@ -195,7 +196,7 @@ for (const expected of launchExpectations) {
   assert.equal(cat.format_presets.shorts.min_count_per_episode, 2);
   assert.equal(cat.format_presets.shorts.max_count_per_episode, 4);
   assert.equal(cat.format_presets.shorts.min_duration_seconds, 30);
-  assert.equal(cat.format_presets.shorts.max_duration_seconds, 60);
+  assert.equal(cat.format_presets.shorts.max_duration_seconds, 120);
   assert.equal(cat.brand_profile.color_palette.primary, expected.primary);
   assert.equal(cat.brand_profile.color_palette.secondary, expected.secondary);
   assert.equal(cat.brand_profile.color_palette.background, expected.background);
@@ -207,11 +208,12 @@ assert.equal(config.categories.dark_romance?.brand_profile.color_palette.surface
 assert.equal(config.categories.dark_romance?.brand_profile.color_palette.text, "#F2F4F7");
 assert.deepEqual(
   config.categories.dark_romance?.supported_show_lip_sync_modes,
-  ["mouth_flaps", "motion_comic_cuts"],
+  ["expression_swaps", "mouth_flaps", "motion_comic_cuts"],
 );
-console.log("[PASS] Launch categories (Zero Survival Skills, Buried Timeline, Midnight Alibi) and caption/watermark presets verified");
+assert.equal(config.categories.dark_romance?.default_show_lip_sync_mode, "expression_swaps");
+console.log("[PASS] Launch categories (Zero Survival Skills, Buried Timeline, Midnight Alibi) and v2 caption/watermark/Shorts presets verified");
 
-// 4. Verify ad-hoc language override does not mutate config
+// 4. Verify ad-hoc language & --burn-captions overrides do not mutate config
 const historyBefore = config.categories.history?.active_language;
 const resolvedOverride = resolveCategoryConfig(config, "history", { language: "hinglish" });
 assert.equal(resolvedOverride.activeLanguage, "hinglish");
@@ -220,7 +222,11 @@ assert.equal(resolvedOverride.captionPreset.burn_captions_16x9, false);
 assert.equal(resolvedOverride.captionPreset.burn_captions_9x16, false);
 assert.equal(resolvedOverride.captionPreset.export_srt, true);
 assert.equal(config.categories.history?.active_language, historyBefore);
-console.log("[PASS] Ad-hoc language override works without mutating studio_config");
+const burnOverride = resolveCategoryConfig(config, "comedy", { burnCaptions: true });
+assert.equal(burnOverride.captionPreset.burn_captions_16x9, true);
+assert.equal(burnOverride.captionPreset.burn_captions_9x16, true);
+assert.equal(config.categories.comedy?.brand_profile.burn_captions_16x9, false);
+console.log("[PASS] Ad-hoc language and burnCaptions overrides work without mutating studio_config");
 
 // 5. Verify extensible CategoryConfigSchema supports additional categories without core edits
 const comedyTemplate = config.categories.comedy;

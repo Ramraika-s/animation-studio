@@ -837,7 +837,7 @@ export function HistoryPuppetSvg(props: {
       viewBox="-170 -200 340 460"
       width="100%"
       height="100%"
-      data-style-pack="oversimplified_vector"
+      data-style-pack="parchment_doodle_atlas"
       data-character-id={character.character_id}
       style={{ overflow: "visible", filter: "drop-shadow(0 12px 22px rgba(0,0,0,0.45))" }}
     >
@@ -1281,9 +1281,9 @@ function SafeBackdropImg(props: {
   );
 }
 
-function renderOversimplifiedShot(props: StylePackRendererProps): ReactNode {
+function renderParchmentDoodleAtlasShot(props: StylePackRendererProps): ReactNode {
   const { scene, shot, frame, timeMs, shotProgress, layout, brand, lipsyncByCharacter } = props;
-  const typo = getGenreTypography("oversimplified_vector", scene.language);
+  const typo = getGenreTypography("parchment_doodle_atlas", scene.language);
   const isVertical = layout.canvasHeight > layout.canvasWidth;
   const localMs = Math.max(0, timeMs - shot.start_ms);
   const shotDurationMs = Math.max(1, shot.end_ms - shot.start_ms);
@@ -1352,7 +1352,7 @@ function renderOversimplifiedShot(props: StylePackRendererProps): ReactNode {
         backgroundColor: brand.background,
         overflow: "hidden",
       }}
-      data-style-pack="oversimplified_vector"
+      data-style-pack="parchment_doodle_atlas"
       data-ken-burns={shot.motion_preset ?? "auto"}
     >
       {/* Full-bleed background plate with continuous deterministic Ken Burns drift */}
@@ -1510,8 +1510,8 @@ function renderOversimplifiedShot(props: StylePackRendererProps): ReactNode {
   );
 }
 
-export const oversimplifiedVectorStylePack: StylePackDefinition = {
-  id: "oversimplified_vector",
-  displayName: "OverSimplified Vector (Chunky Puppets & Animated SVG Maps)",
-  renderShot: renderOversimplifiedShot,
+export const parchmentDoodleAtlasStylePack: StylePackDefinition = {
+  id: "parchment_doodle_atlas",
+  displayName: "Parchment Doodle Atlas (Chunky Puppets & Animated SVG Maps)",
+  renderShot: renderParchmentDoodleAtlasShot,
 };

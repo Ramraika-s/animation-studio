@@ -120,10 +120,16 @@ describe("caption alignment, multi-track SRT, and TikTok pages", () => {
       combineTokensWithinMilliseconds: 5000,
       breakOnSilenceAfterMilliseconds: 500,
     });
-    assert.equal(historyEnPages.burn_16x9, true);
-    assert.equal(historyEnPages.burn_9x16, true);
+    assert.equal(historyEnPages.burn_16x9, false);
+    assert.equal(historyEnPages.burn_9x16, false);
     assert.equal(historyEnPages.export_srt, true);
     assert.equal(historyEnPages.pages.length, 2);
+
+    // Non-mutating --burn-captions opt-in override
+    const historyBurned = resolveCategoryConfig(config, "history", { burnCaptions: true });
+    assert.equal(historyBurned.captionPreset.burn_captions_16x9, true);
+    assert.equal(historyBurned.captionPreset.burn_captions_9x16, true);
+    assert.equal(config.categories.history?.brand_profile.burn_captions_16x9, false);
 
     const hinglishOverride = resolveCategoryConfig(config, "history", { language: "hinglish" });
     const hinglishPages = generateCaptionPages({

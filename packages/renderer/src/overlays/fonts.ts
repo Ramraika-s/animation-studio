@@ -24,7 +24,7 @@ export interface GenreTypographyTokens {
 export const FONT_LICENSE_SIL_OFL = "SIL-OFL-1.1" as const;
 
 const FONT_FILE_SPECS: Record<string, readonly OfflineFontFileSpec[]> = {
-  rg_bucket_comic: [
+  snappy_flat_toon: [
     {
       packageName: "@fontsource/bangers",
       filename: "bangers-latin-400-normal.woff2",
@@ -82,7 +82,7 @@ const FONT_FILE_SPECS: Record<string, readonly OfflineFontFileSpec[]> = {
       publicPath: "fonts/baloo-2-devanagari-700-normal.woff2",
     },
   ],
-  oversimplified_vector: [
+  parchment_doodle_atlas: [
     {
       packageName: "@fontsource/cinzel",
       filename: "cinzel-latin-400-normal.woff2",
@@ -140,7 +140,7 @@ const FONT_FILE_SPECS: Record<string, readonly OfflineFontFileSpec[]> = {
       publicPath: "fonts/noto-sans-devanagari-devanagari-700-normal.woff2",
     },
   ],
-  webtoon_2_5d_drama: [
+  noir_manhwa_cinema: [
     {
       packageName: "@fontsource/playfair-display",
       filename: "playfair-display-latin-400-normal.woff2",
@@ -216,19 +216,19 @@ const FONT_FILE_SPECS: Record<string, readonly OfflineFontFileSpec[]> = {
 };
 
 const GENRE_TYPOGRAPHY: Record<string, Omit<GenreTypographyTokens, "displayStack" | "bodyStack" | "captionStack">> = {
-  rg_bucket_comic: {
+  snappy_flat_toon: {
     displayFont: "Bangers",
     bodyFont: "Fredoka",
     devanagariDisplayFont: "Baloo 2",
     devanagariBodyFont: "Baloo 2",
   },
-  oversimplified_vector: {
+  parchment_doodle_atlas: {
     displayFont: "Cinzel",
     bodyFont: "Oswald",
     devanagariDisplayFont: "Yatra One",
     devanagariBodyFont: "Noto Sans Devanagari",
   },
-  webtoon_2_5d_drama: {
+  noir_manhwa_cinema: {
     displayFont: "Playfair Display",
     bodyFont: "Plus Jakarta Sans",
     devanagariDisplayFont: "Rozha One",
@@ -237,11 +237,11 @@ const GENRE_TYPOGRAPHY: Record<string, Omit<GenreTypographyTokens, "displayStack
 };
 
 export function getGenreFontSpecs(stylePack: string): readonly OfflineFontFileSpec[] {
-  return FONT_FILE_SPECS[stylePack] ?? FONT_FILE_SPECS.oversimplified_vector!;
+  return FONT_FILE_SPECS[stylePack] ?? FONT_FILE_SPECS.parchment_doodle_atlas!;
 }
 
 export function getGenreTypography(stylePack: string, language?: string): GenreTypographyTokens {
-  const tokens = GENRE_TYPOGRAPHY[stylePack] ?? GENRE_TYPOGRAPHY.oversimplified_vector!;
+  const tokens = GENRE_TYPOGRAPHY[stylePack] ?? GENRE_TYPOGRAPHY.parchment_doodle_atlas!;
   const isIndic = language === "hi" || language === "hinglish";
   const displayStack = isIndic
     ? `"${tokens.devanagariDisplayFont}", "${tokens.displayFont}", sans-serif`

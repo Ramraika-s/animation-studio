@@ -179,10 +179,12 @@ describe("scaffoldNewCategory (add:category)", () => {
       assert.ok(updated.categories.horror);
       assert.equal(updated.categories.horror.active_language, "hi");
       assert.equal(updated.categories.horror.style_pack, "ink_noir_horror");
-      assert.equal(updated.categories.horror.language_presets.en.burn_captions_16x9, true);
+      assert.equal(updated.categories.horror.language_presets.en.burn_captions_16x9, false);
+      assert.equal(updated.categories.horror.language_presets.en.burn_captions_9x16, false);
       assert.equal(updated.categories.horror.language_presets.hi.burn_captions_16x9, false);
       assert.equal(updated.categories.horror.language_presets.hinglish.burn_captions_16x9, false);
       assert.equal(updated.categories.horror.language_presets.hi.export_srt, true);
+      assert.equal(updated.categories.horror.format_presets.shorts.max_duration_seconds, 120);
 
       const ruleText = readFileSync(real.rulePath, "utf8");
       assert.match(ruleText, /^---\ntrigger: model_decision\n/);
@@ -302,6 +304,9 @@ describe("runStudioDoctor", () => {
     assert.ok(report.estimated_customization_tokens < 20_000);
     assert.ok(report.checks.some((c) => c.id === "config.license_safety" && c.status === "PASS"));
     assert.ok(report.checks.some((c) => c.id === "antigravity.skills" && c.status === "PASS"));
+    assert.ok(report.checks.some((c) => c.id === "hygiene.exiftool" && c.status === "PASS"));
+    assert.ok(report.checks.some((c) => c.id === "hygiene.image_scrubber" && c.status === "PASS"));
+    assert.ok(report.checks.some((c) => c.id === "vlm.local_models" && c.status === "PASS"));
   });
 
   it("FAILs when Kokoro-82M or XTTS-v2 is injected into studio_config.json", () => {

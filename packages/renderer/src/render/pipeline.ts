@@ -4,7 +4,13 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { findWorkspaceRoot, loadStudioConfig, resolveCategoryConfig } from "@animation-studio/core";
+import {
+  findWorkspaceRoot,
+  loadStudioConfig,
+  resolveCategoryConfig,
+  scrubPngFile,
+  scrubVideoFile,
+} from "@animation-studio/core";
 import { bundle } from "@remotion/bundler";
 import { renderMedia, renderStill, selectComposition } from "@remotion/renderer";
 import { generateYouTubeMetadata } from "../packaging/metadata.js";
@@ -27,6 +33,7 @@ export interface RenderEpisodeOptions {
   scenePath: string;
   outputDir: string;
   vaapi?: boolean;
+  burnCaptions?: boolean;
   entryPoint?: string;
   requireVisualQa?: boolean;
   qaReportPath?: string;
@@ -113,6 +120,7 @@ export async function renderEpisodePipeline(
   const config = loadStudioConfig();
   const resolvedCat = resolveCategoryConfig(config, check.scene.category, {
     language: check.scene.language,
+    ...(options.burnCaptions !== undefined ? { burnCaptions: options.burnCaptions } : {}),
   });
   const brandProfile = resolvedCat.category.brand_profile;
 
@@ -222,8 +230,12 @@ export async function renderEpisodePipeline(
     if (options.vaapi) {
       const vaapiOut = join(outDir, `${staged.scene.episode_id}_16x9_vaapi.mp4`);
       await reencodeWithVaapi(rawLongForm, vaapiOut);
+      if (existsSync(rawLongForm)) {
+        rmSync(rawLongForm, { force: true });
+      }
       longFormPath = vaapiOut;
     }
+    await scrubVideoFile(longFormPath);
 
     // 2. 9:16 Shorts
     const shortPaths: string[] = [];
@@ -242,6 +254,7 @@ export async function renderEpisodePipeline(
         outputLocation: outShort,
         inputProps: shortProps,
       });
+      await scrubVideoFile(outShort);
       shortPaths.push(outShort);
     }
 
@@ -273,6 +286,7 @@ export async function renderEpisodePipeline(
         output: outThumb,
         inputProps: thumbProps,
       });
+      await scrubPngFile(outThumb);
       thumbnailPaths.push(outThumb);
     }
 

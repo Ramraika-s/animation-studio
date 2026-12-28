@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Img, Internals } from "remotion";
 import { resolveAssetUrl } from "../engine/assets.js";
 import type { ShotCharacter, ThumbnailVariant } from "../scene/schema.js";
-import { HistoryPuppetSvg } from "../styles/oversimplifiedVector.js";
+import { HistoryPuppetSvg } from "../styles/parchmentDoodleAtlas.js";
 import type { StylePackBrandColors } from "../styles/registry.js";
 import { getGenreTypography, useGenreFonts } from "./fonts.js";
 
@@ -27,7 +27,7 @@ export const THUMBNAIL_WIDTH = 1280;
 export const THUMBNAIL_HEIGHT = 720;
 
 export function isDarkRomanceThumbnailPack(stylePack?: string): boolean {
-  return stylePack === "webtoon_2_5d_drama" || stylePack === "dark_romance";
+  return stylePack === "noir_manhwa_cinema" || stylePack === "dark_romance";
 }
 
 /**
@@ -486,7 +486,7 @@ function renderDarkRomanceThumbnail(
 
 export function ThumbnailComposition(props: ThumbnailProps): ReactNode {
   const { variant, title, hookText, brand } = props;
-  const activePack = props.stylePack ?? "oversimplified_vector";
+  const activePack = props.stylePack ?? "parchment_doodle_atlas";
   useGenreFonts(activePack);
   const typo = getGenreTypography(activePack, props.language);
 

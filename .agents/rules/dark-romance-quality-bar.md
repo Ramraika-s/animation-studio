@@ -1,9 +1,9 @@
 ---
 trigger: model_decision
-description: Apply ONLY when working on the dark_romance category (Midnight Alibi / webtoon_2_5d_drama style pack) for manhwa Character/Location Bibles, 8-layer wardrobe, lighting profiles, continuity_state, world_tag, diegetic overlays, scripts, thumbnails, or episode/Short review. Do NOT load for comedy or history.
+description: Apply ONLY when working on the dark_romance category (Midnight Alibi / noir_manhwa_cinema style pack) for manhwa Character/Location Bibles, 8-layer wardrobe, lighting profiles, continuity_state, world_tag, diegetic overlays, scripts, thumbnails, or episode/Short review. Do NOT load for comedy or history.
 ---
 
-# Dark Romance Quality Bar — Midnight Alibi (`webtoon_2_5d_drama`, Engine v2)
+# Dark Romance Quality Bar — Midnight Alibi (`noir_manhwa_cinema`, Engine v2)
 
 **Scope:** `dark_romance` ONLY. Deliver sleek, high-budget **Korean Manhwa / Webtoon drama** (`9–12 min`, `540–720s`, `~1,250–1,800` words incl. pauses; `10–12` ep serialized seasons or `1–3` pt `mini_stories/`) and `2–4` native `9:16` Shorts (`45–58s` default, up to **`120s` / `2:00` max**, or standalone `shorts_only`) for **Midnight Alibi** (`@midnight_alibi`). Obey `studio_config.json`: `en` default (**zero burned-in dialogue captions**; master + per-Short rebased `.srt` exported), `Playfair Display` / `Plus Jakarta Sans` (`Rozha One` / `Noto Sans Devanagari`), `#070709`/`#8B1E2D`/`#F2F4F7`, `8–10s` in-medias-res cold open -> `2s` sting -> `SerifTimeCard`, `mid_video_cta: none`, `10s` outro, watermark `9:16`-only with adaptive backing.
 

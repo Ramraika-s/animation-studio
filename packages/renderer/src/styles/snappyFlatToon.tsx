@@ -112,7 +112,7 @@ export function ComicPuppetSvg(props: {
       width="100%"
       height="100%"
       style={{ overflow: "visible" }}
-      data-style-pack="rg_bucket_comic"
+      data-style-pack="snappy_flat_toon"
       data-character-id={character.character_id}
       data-mouth-shape={mouthShape}
     >
@@ -185,9 +185,9 @@ export function ComicPuppetSvg(props: {
   );
 }
 
-function renderRgBucketShot(props: StylePackRendererProps): ReactNode {
+function renderSnappyFlatToonShot(props: StylePackRendererProps): ReactNode {
   const { scene, shot, frame, localFrame, timeMs, layout, brand, lipsyncByCharacter } = props;
-  const typo = getGenreTypography("rg_bucket_comic", scene.language);
+  const typo = getGenreTypography("snappy_flat_toon", scene.language);
   const isWhipPan = shot.camera.transition === "whip_pan" && localFrame < 6;
   const whipOffset = isWhipPan ? (6 - localFrame) * 45 : 0;
 
@@ -200,7 +200,7 @@ function renderRgBucketShot(props: StylePackRendererProps): ReactNode {
         backgroundColor: brand.background,
         overflow: "hidden",
       }}
-      data-style-pack="rg_bucket_comic"
+      data-style-pack="snappy_flat_toon"
     >
       {/* Subtle comic paper-grain backdrop */}
       <div
@@ -226,6 +226,7 @@ function renderRgBucketShot(props: StylePackRendererProps): ReactNode {
           if (!character) return null;
           const cues = lipsyncByCharacter?.[character.character_id];
           const mouthShape =
+            scene.lip_sync_mode === "expression_swaps" ||
             scene.lip_sync_mode === "motion_comic_cuts"
               ? "X"
               : getMouthShapeAtMs(cues, timeMs);
@@ -296,8 +297,8 @@ function renderRgBucketShot(props: StylePackRendererProps): ReactNode {
   );
 }
 
-export const rgBucketComicStylePack: StylePackDefinition = {
-  id: "rg_bucket_comic",
-  displayName: "RG Bucket Comic (Expressive Ink & Line Boil)",
-  renderShot: renderRgBucketShot,
+export const snappyFlatToonStylePack: StylePackDefinition = {
+  id: "snappy_flat_toon",
+  displayName: "Snappy Flat Toon (Expressive Ink & Line Boil)",
+  renderShot: renderSnappyFlatToonShot,
 };

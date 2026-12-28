@@ -148,7 +148,7 @@ export function buildVisualQaSamplePlan(scene: EpisodeScene): VisualQaSamplePlan
   });
 
   const shortSampleRows = scene.shorts_clips.map((clip, rowIdx) => {
-    const durMs = Math.min(60_000, Math.max(1, clip.end_ms - clip.start_ms));
+    const durMs = Math.min(120_000, Math.max(1, clip.end_ms - clip.start_ms));
     const clipFrames = Math.max(1, Math.ceil((durMs / 1000) * fps));
     const samples: ShortQaSampleSpec[] = SHORT_QA_SAMPLE_POINTS.map((pt, colIdx) => {
       const localFrame = Math.min(

@@ -21,7 +21,7 @@ export const QuotaExceededChoiceSchema = z.enum(["colab_fallback", "local"]);
 export type QuotaExceededChoice = z.infer<typeof QuotaExceededChoiceSchema>;
 
 const DISALLOWED_MODEL_PATTERN =
-  /kokoro|xtts|mms.?tts|dia2|vibevoice|fish.*s2.?pro|klein.?9b|edge.?tts|bria.?rmbg|briaai\/?rmbg|rmbg.?1\.?4|rmbg.?2\.?0/i;
+  /kokoro|xtts|mms.?tts|dia2|vibevoice|fish.*s2.?pro|voxtral|higgs.?tts.?3|klein.?9b|edge.?tts|bria.?rmbg|briaai\/?rmbg|rmbg.?1\.?4|rmbg.?2\.?0/i;
 const RESERVED_CATEGORY_IDS = new Set(["__proto__", "constructor", "prototype"]);
 
 export const APPROVED_REMBG_MODELS = [
@@ -83,9 +83,9 @@ export const VoiceRoutingSchema = z
 export type VoiceRouting = z.infer<typeof VoiceRoutingSchema>;
 
 export const KNOWN_STYLE_PACKS = [
-  "rg_bucket_comic",
-  "oversimplified_vector",
-  "webtoon_2_5d_drama",
+  "snappy_flat_toon",
+  "parchment_doodle_atlas",
+  "noir_manhwa_cinema",
 ] as const;
 
 export const StylePackSchema = z
@@ -108,8 +108,33 @@ export type CategoryId = z.infer<typeof CategoryIdSchema>;
 export const LipSyncModeSchema = z.enum(["rhubarb_mouth_flaps", "configurable_per_show"]);
 export type LipSyncMode = z.infer<typeof LipSyncModeSchema>;
 
-export const ShowLipSyncModeSchema = z.enum(["mouth_flaps", "motion_comic_cuts"]);
+export const ShowLipSyncModeSchema = z.enum([
+  "expression_swaps",
+  "mouth_flaps",
+  "motion_comic_cuts",
+]);
 export type ShowLipSyncMode = z.infer<typeof ShowLipSyncModeSchema>;
+
+export const DEFAULT_LOCAL_VLM_CONFIG = {
+  backend: "llama_cpp" as const,
+  server_binary: "llama.cpp/build/bin/llama-server",
+  model_path: "models/Qwen3.5-4B-UD-Q8_K_XL.gguf",
+  mmproj_path: "models/mmproj-F16.gguf",
+  reasoning_budget: 0,
+  lifecycle: "on_demand" as const,
+};
+
+export const LocalVlmConfigSchema = z
+  .strictObject({
+    backend: z.literal("llama_cpp").default(DEFAULT_LOCAL_VLM_CONFIG.backend),
+    server_binary: z.string().min(1).default(DEFAULT_LOCAL_VLM_CONFIG.server_binary),
+    model_path: z.string().min(1).default(DEFAULT_LOCAL_VLM_CONFIG.model_path),
+    mmproj_path: z.string().min(1).default(DEFAULT_LOCAL_VLM_CONFIG.mmproj_path),
+    reasoning_budget: z.number().int().min(0).default(DEFAULT_LOCAL_VLM_CONFIG.reasoning_budget),
+    lifecycle: z.literal("on_demand").default(DEFAULT_LOCAL_VLM_CONFIG.lifecycle),
+  })
+  .describe("Local llama.cpp VLM visual QA critic configuration (zero Ollama).");
+export type LocalVlmConfig = z.infer<typeof LocalVlmConfigSchema>;
 
 export const HexColorSchema = z
   .string()
@@ -182,6 +207,9 @@ export const GlobalSettingsSchema = z
         secrets_dataset_ref: DEFAULT_SECRETS_DATASET_REF,
       })
       .describe("Kaggle cloud integration settings."),
+    local_vlm: LocalVlmConfigSchema.default(DEFAULT_LOCAL_VLM_CONFIG).describe(
+      "On-demand local llama.cpp VLM critic configuration (zero Ollama).",
+    ),
     strict_commercial_licenses: z
       .literal(true)
       .describe("Enforces commercial-safe licenses only across all models, voices, and assets."),
@@ -235,8 +263,8 @@ export const BrandProfileSchema = z
       .describe("Opacity (0.1-0.6) for subtle anti-reupload watermark badge."),
     burn_watermark_16x9: z.boolean().default(false),
     burn_watermark_9x16: z.boolean().default(false),
-    burn_captions_16x9: z.boolean().default(true),
-    burn_captions_9x16: z.boolean().default(true),
+    burn_captions_16x9: z.boolean().default(false),
+    burn_captions_9x16: z.boolean().default(false),
     intro_style: z.enum(["none", "cold_open_then_sting"]).default("cold_open_then_sting"),
     intro_sting_duration_sec: z.number().min(0).max(4).default(2),
     cold_open_default_sec: z.number().min(0).max(30).default(8),
@@ -297,7 +325,7 @@ export const FormatPresetsSchema = z
       min_count_per_episode: z.number().int().nonnegative(),
       max_count_per_episode: z.number().int().positive(),
       min_duration_seconds: z.number().positive(),
-      max_duration_seconds: z.number().positive().max(60),
+      max_duration_seconds: z.number().positive().max(120),
     }),
   })
   .superRefine((val, ctx) => {

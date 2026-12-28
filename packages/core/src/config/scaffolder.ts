@@ -67,12 +67,12 @@ description: Apply ONLY when working on the ${categoryId} category (${stylePack}
 
 ## Target Outcomes
 - **Cohesive Visual Craft:** Deliver intentional, human-directed 2D animation distinct to **${displayName}** at \`24 fps\` master / \`12 fps\` character cadence with continuous visual life and \`>= 3–5\` purposeful framing shifts/min.
-- **Kinetic Storytelling & Shorts:** Open with an immediate \`0–2s\` hook, escalate across acts/chapters with natural 1s mid-roll breathers, and cut \`2–4\` standalone full-bleed \`9:16\` Shorts (\`30–60s\`, \`<= 3.5s\` visual beat refresh) plus clamped \`3–5\` word thumbnails with real hero art.
-- **Audio & Commercial Safety:** Master to \`-14 LUFS\`, lock captions to canonical script text, and ship a validated \`licenses.json\` using only the 9 allowlisted commercial licenses.
+- **Kinetic Storytelling & Shorts:** Open with an immediate \`0–2s\` hook, escalate across acts/chapters with natural 1s mid-roll breathers, and cut \`2–4\` standalone full-bleed \`9:16\` Shorts (\`45–58s\` default, up to \`120s\` / \`2:00\` max, \`<= 3.5s\` visual beat refresh) plus clamped \`3–5\` word thumbnails with real hero art.
+- **Audio, Subtitles & Commercial Safety:** Master to \`-14 LUFS\`, default to zero burned-in dialogue captions (\`burn_captions_*: false\`, exporting script-locked master + per-Short rebased \`.srt\`), run Clean-Export scrubbing + \`npm run verify:exports\`, and ship a validated \`licenses.json\` using only the 9 allowlisted commercial licenses.
 
 ## Hard Never-Dos
 - **NEVER** ship solid-color background voids, empty thumbnail frames, overflowing thumbnail text, or static holds past \`5.0s\` (\`16:9\`) or \`3.5s\` (\`9:16\`).
-- **NEVER** bypass Checkpoint 1/3 visual QA contact-sheet review, use banned models, or load unrelated genre rules/skills.
+- **NEVER** bypass Checkpoint 1/2/3 visual QA contact-sheet review, \`verify:exports\`, use banned models, or load unrelated genre rules/skills.
 `;
 }
 
@@ -193,8 +193,8 @@ export function scaffoldNewCategory(options: ScaffoldCategoryOptions): ScaffoldC
       watermark_opacity: 0.3,
       burn_watermark_16x9: false,
       burn_watermark_9x16: true,
-      burn_captions_16x9: true,
-      burn_captions_9x16: true,
+      burn_captions_16x9: false,
+      burn_captions_9x16: false,
       intro_style: "cold_open_then_sting",
       intro_sting_duration_sec: 2,
       cold_open_default_sec: 8,
@@ -216,8 +216,8 @@ export function scaffoldNewCategory(options: ScaffoldCategoryOptions): ScaffoldC
     active_language: activeLanguage,
     language_presets: {
       en: {
-        burn_captions_16x9: true,
-        burn_captions_9x16: true,
+        burn_captions_16x9: false,
+        burn_captions_9x16: false,
         export_srt: true,
       },
       hi: {
@@ -245,7 +245,7 @@ export function scaffoldNewCategory(options: ScaffoldCategoryOptions): ScaffoldC
         min_count_per_episode: 2,
         max_count_per_episode: 4,
         min_duration_seconds: 30,
-        max_duration_seconds: 60,
+        max_duration_seconds: 120,
       },
     },
   });

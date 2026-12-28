@@ -17,7 +17,7 @@ import {
 } from "./schema.js";
 
 export const MIN_FRAMING_SHIFTS_PER_MINUTE = 3.0;
-export const MAX_SHORT_DURATION_SECONDS = 60;
+export const MAX_SHORT_DURATION_SECONDS = 120;
 export const MAX_STATIC_HOLD_16X9_MS = 5000;
 export const MAX_STATIC_HOLD_9X16_MS = 3500;
 
@@ -293,7 +293,7 @@ export function verifyScene(
     }
   }
 
-  const requiresBibles = scene.style_pack === "webtoon_2_5d_drama";
+  const requiresBibles = scene.style_pack === "noir_manhwa_cinema";
   for (const shot of scene.timeline) {
     // 5a. Blank / empty frame check & 16:9 static-hold ceiling check
     const hasVisualContent = Boolean(

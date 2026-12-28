@@ -368,10 +368,10 @@ function renderDramaVisualBeats(props: {
   });
 }
 
-function renderWebtoonShot(props: StylePackRendererProps): ReactNode {
+function renderNoirManhwaCinemaShot(props: StylePackRendererProps): ReactNode {
   const { scene, shot, frame, localFrame, timeMs, shotProgress, layout, brand, lipsyncByCharacter } =
     props;
-  const typo = getGenreTypography("webtoon_2_5d_drama", scene.language);
+  const typo = getGenreTypography("noir_manhwa_cinema", scene.language);
   const isVertical = layout.canvasHeight > layout.canvasWidth;
   const localMs = Math.max(0, timeMs - shot.start_ms);
   const shotDurationMs = Math.max(1, shot.end_ms - shot.start_ms);
@@ -466,7 +466,7 @@ function renderWebtoonShot(props: StylePackRendererProps): ReactNode {
         overflow: "hidden",
         opacity: crossfadeOpacity,
       }}
-      data-style-pack="webtoon_2_5d_drama"
+      data-style-pack="noir_manhwa_cinema"
       data-lipsync={scene.lip_sync_mode}
       data-transition={shot.camera.transition}
     >
@@ -842,8 +842,8 @@ function renderWebtoonShot(props: StylePackRendererProps): ReactNode {
   );
 }
 
-export const webtoon25dDramaStylePack: StylePackDefinition = {
-  id: "webtoon_2_5d_drama",
-  displayName: "Webtoon 2.5D Drama (Motion Comic & Parallax)",
-  renderShot: renderWebtoonShot,
+export const noirManhwaCinemaStylePack: StylePackDefinition = {
+  id: "noir_manhwa_cinema",
+  displayName: "Noir Manhwa Cinema (Motion Comic & Parallax)",
+  renderShot: renderNoirManhwaCinemaShot,
 };

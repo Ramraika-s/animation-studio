@@ -19,6 +19,14 @@
       "secrets_dataset_slug": "animation-studio-secrets",
       "secrets_dataset_ref": "shivamramraika/animation-studio-secrets"
     },
+    "local_vlm": {
+      "backend": "llama_cpp",
+      "server_binary": "llama.cpp/build/bin/llama-server",
+      "model_path": "models/Qwen3.5-4B-UD-Q8_K_XL.gguf",
+      "mmproj_path": "models/mmproj-F16.gguf",
+      "reasoning_budget": 0,
+      "lifecycle": "on_demand"
+    },
     "strict_commercial_licenses": true
   },
   "model_registry": {
@@ -236,7 +244,7 @@
           "text": "#EFE3E3"
         }
       },
-      "style_pack": "rg_bucket_comic",
+      "style_pack": "snappy_flat_toon",
       "lip_sync_mode": "rhubarb_mouth_flaps",
       "active_language": "hinglish",
       "language_presets": {
@@ -270,7 +278,7 @@
           "min_count_per_episode": 2,
           "max_count_per_episode": 4,
           "min_duration_seconds": 30,
-          "max_duration_seconds": 60
+          "max_duration_seconds": 120
         }
       }
     },
@@ -288,8 +296,8 @@
         "watermark_opacity": 0.3,
         "burn_watermark_16x9": false,
         "burn_watermark_9x16": true,
-        "burn_captions_16x9": true,
-        "burn_captions_9x16": true,
+        "burn_captions_16x9": false,
+        "burn_captions_9x16": false,
         "intro_style": "cold_open_then_sting",
         "intro_sting_duration_sec": 2,
         "cold_open_default_sec": 8,
@@ -313,13 +321,13 @@
           "text": "#F5EAD4"
         }
       },
-      "style_pack": "oversimplified_vector",
+      "style_pack": "parchment_doodle_atlas",
       "lip_sync_mode": "rhubarb_mouth_flaps",
       "active_language": "en",
       "language_presets": {
         "en": {
-          "burn_captions_16x9": true,
-          "burn_captions_9x16": true,
+          "burn_captions_16x9": false,
+          "burn_captions_9x16": false,
           "export_srt": true
         },
         "hi": {
@@ -347,7 +355,7 @@
           "min_count_per_episode": 2,
           "max_count_per_episode": 4,
           "min_duration_seconds": 30,
-          "max_duration_seconds": 60
+          "max_duration_seconds": 120
         }
       }
     },
@@ -365,8 +373,8 @@
         "watermark_opacity": 0.3,
         "burn_watermark_16x9": false,
         "burn_watermark_9x16": true,
-        "burn_captions_16x9": true,
-        "burn_captions_9x16": true,
+        "burn_captions_16x9": false,
+        "burn_captions_9x16": false,
         "intro_style": "cold_open_then_sting",
         "intro_sting_duration_sec": 2,
         "cold_open_default_sec": 8,
@@ -390,18 +398,19 @@
           "text": "#F2F4F7"
         }
       },
-      "style_pack": "webtoon_2_5d_drama",
+      "style_pack": "noir_manhwa_cinema",
       "lip_sync_mode": "configurable_per_show",
       "supported_show_lip_sync_modes": [
+        "expression_swaps",
         "mouth_flaps",
         "motion_comic_cuts"
       ],
-      "default_show_lip_sync_mode": "motion_comic_cuts",
+      "default_show_lip_sync_mode": "expression_swaps",
       "active_language": "en",
       "language_presets": {
         "en": {
-          "burn_captions_16x9": true,
-          "burn_captions_9x16": true,
+          "burn_captions_16x9": false,
+          "burn_captions_9x16": false,
           "export_srt": true
         },
         "hi": {
@@ -433,7 +442,7 @@
           "min_count_per_episode": 2,
           "max_count_per_episode": 4,
           "min_duration_seconds": 30,
-          "max_duration_seconds": 60
+          "max_duration_seconds": 120
         }
       }
     }

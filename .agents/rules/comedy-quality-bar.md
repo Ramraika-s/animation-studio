@@ -1,9 +1,9 @@
 ---
 trigger: model_decision
-description: Apply ONLY when working on the comedy category (Zero Survival Skills / rg_bucket_comic style pack) for scripting, bold flat-cartoon characters, emotion stages, dynamic gag templates, comedic timing, thumbnails, or episode/Short review. Do NOT load for history or dark_romance.
+description: Apply ONLY when working on the comedy category (Zero Survival Skills / snappy_flat_toon style pack) for scripting, bold flat-cartoon characters, emotion stages, dynamic gag templates, comedic timing, thumbnails, or episode/Short review. Do NOT load for history or dark_romance.
 ---
 
-# Comedy Quality Bar — Zero Survival Skills (`rg_bucket_comic`, Engine v2)
+# Comedy Quality Bar — Zero Survival Skills (`snappy_flat_toon`, Engine v2)
 
 **Scope:** `comedy` ONLY. Deliver bold, snappy, high-retention indie-cartoon comedy (`9–13 min`, `540–780s`, `~1,450–2,100` spoken words; 4–6 escalating acts/setpieces) and `2–4` native `9:16` Shorts (`45–58s` default, up to **`120s` / `2:00` max**, or standalone `shorts_only`) for **Zero Survival Skills** (`@zero_survivalskills`). Must look unmistakably distinct—**zero visual bleed from `Buried Timeline`'s vintage parchment aesthetic**. Obey `studio_config.json`: `hinglish` default (`en`/`hi` override), **zero burned-in dialogue captions** (`burn_captions_16x9: false`, `burn_captions_9x16: false`; master + per-Short rebased **Romanized Hinglish `.srt`** exported), `Bangers` / `Fredoka` / `Baloo 2`, `#9E3E3F`/`#221D1D`/`#EFE3E3`, `8s` cold open -> `2s` sting, `mid_video_cta: none`, `10s` outro, watermark `9:16`-only with adaptive backing.
 

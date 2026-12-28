@@ -52,7 +52,7 @@ function makeTwoShotScene(stylePack: string, lipSyncMode: EpisodeScene["lip_sync
   return {
     schema_version: "1.0.0",
     episode_id: "test_ep_01",
-    category: stylePack === "webtoon_2_5d_drama" ? "dark_romance" : stylePack === "oversimplified_vector" ? "history" : "comedy",
+    category: stylePack === "noir_manhwa_cinema" ? "dark_romance" : stylePack === "parchment_doodle_atlas" ? "history" : "comedy",
     series_id: "crimson_vows",
     season: 1,
     episode_number: 1,
@@ -94,7 +94,7 @@ function makeTwoShotScene(stylePack: string, lipSyncMode: EpisodeScene["lip_sync
           },
         ],
         map_overlay:
-          stylePack === "oversimplified_vector"
+          stylePack === "parchment_doodle_atlas"
             ? {
               year_label: "1789",
               stat_callout: "2x Taxes",
@@ -106,7 +106,7 @@ function makeTwoShotScene(stylePack: string, lipSyncMode: EpisodeScene["lip_sync
         atmosphere: { rain: true, dust: true, vignette: 0.6 },
         props: [],
         sfx_cues: [],
-        cutaway_text: stylePack === "rg_bucket_comic" ? "WAIT A SECOND!" : undefined,
+        cutaway_text: stylePack === "snappy_flat_toon" ? "WAIT A SECOND!" : undefined,
       },
     ],
     shorts_clips: [
@@ -125,15 +125,15 @@ function makeTwoShotScene(stylePack: string, lipSyncMode: EpisodeScene["lip_sync
 
 describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packaging", () => {
   it("renders all 3 style packs across 16:9 and 9:16 with unique SVG IDs (zero collisions)", () => {
-    assert.equal(hasStylePack("rg_bucket_comic"), true);
-    assert.equal(hasStylePack("oversimplified_vector"), true);
-    assert.equal(hasStylePack("webtoon_2_5d_drama"), true);
+    assert.equal(hasStylePack("snappy_flat_toon"), true);
+    assert.equal(hasStylePack("parchment_doodle_atlas"), true);
+    assert.equal(hasStylePack("noir_manhwa_cinema"), true);
 
     registerStylePack({ id: "test_custom_noir", displayName: "Custom Noir", renderShot: () => null });
     assert.equal(getStylePack("test_custom_noir").displayName, "Custom Noir");
 
-    for (const styleId of ["rg_bucket_comic", "oversimplified_vector", "webtoon_2_5d_drama"] as const) {
-      const mode = styleId === "webtoon_2_5d_drama" ? "motion_comic_cuts" : "rhubarb_mouth_flaps";
+    for (const styleId of ["snappy_flat_toon", "parchment_doodle_atlas", "noir_manhwa_cinema"] as const) {
+      const mode = styleId === "noir_manhwa_cinema" ? "motion_comic_cuts" : "rhubarb_mouth_flaps";
       const scene = makeTwoShotScene(styleId, mode);
       const pack = getStylePack(styleId);
 
@@ -173,10 +173,10 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
             `duplicate SVG/DOM IDs in ${styleId} (${aspect}/${reframeStrategy}): ${ids.join(", ")}`,
           );
 
-          if (styleId === "webtoon_2_5d_drama") {
+          if (styleId === "noir_manhwa_cinema") {
             assert.doesNotMatch(html, /data-overlay="anime-mouth-flap"/);
           }
-          if (styleId === "oversimplified_vector") {
+          if (styleId === "parchment_doodle_atlas") {
             assert.match(html, /data-component="animated-svg-map"/);
           }
         }
@@ -184,14 +184,14 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     }
 
     // Verify Dark Romance mouth_flaps renders anchored 3-state mouth overlay
-    const mfScene = makeTwoShotScene("webtoon_2_5d_drama", "mouth_flaps");
+    const mfScene = makeTwoShotScene("noir_manhwa_cinema", "mouth_flaps");
     const mfLayout = computeResponsiveLayout({
       aspect: "16:9",
       characters: mfScene.timeline[0]!.characters,
       camera: mfScene.timeline[0]!.camera,
     });
     const mfHtml = renderToStaticMarkup(
-      getStylePack("webtoon_2_5d_drama").renderShot({
+      getStylePack("noir_manhwa_cinema").renderShot({
         scene: mfScene,
         shot: mfScene.timeline[0]!,
         frame: 12,
@@ -237,7 +237,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
       lb.variants.rain!.status = "approved";
       writeFileSync(join(locDir, "location.json"), JSON.stringify(lb));
 
-      const scene = makeTwoShotScene("webtoon_2_5d_drama", "mouth_flaps");
+      const scene = makeTwoShotScene("noir_manhwa_cinema", "mouth_flaps");
       scene.audio_master_path = "master.wav";
       scene.character_bibles = { aria: "char_aria/character.json" };
       scene.location_bibles = { penthouse: "loc_penthouse/location.json" };
@@ -352,7 +352,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
         }) as ReactElement,
       );
       assert.match(thumbHtml, new RegExp(`data-variant="${variant}"`));
-      assert.match(thumbHtml, /data-style-pack="oversimplified_vector"/, `${variant} must render real hero artwork`);
+      assert.match(thumbHtml, /data-style-pack="parchment_doodle_atlas"/, `${variant} must render real hero artwork`);
     }
 
     // Chapter formatting (< 1h MM:SS, >= 1h HH:MM:SS) & strict validation
@@ -362,7 +362,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
 
     const config = loadStudioConfig();
     const drBrand = config.categories.dark_romance!.brand_profile;
-    const validScene = makeTwoShotScene("webtoon_2_5d_drama", "motion_comic_cuts");
+    const validScene = makeTwoShotScene("noir_manhwa_cinema", "motion_comic_cuts");
     const meta = generateYouTubeMetadata({ scene: validScene, brandProfile: drBrand });
     assert.equal(meta.chapters[0]?.timestamp, "00:00");
     assert.equal(meta.chapters[1]?.timestamp, "01:42");
@@ -406,7 +406,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
   it("injects Indic-Speak YouTube description attribution ONLY when present in licenses.json", () => {
     const config = loadStudioConfig();
     const comedyBrand = config.categories.comedy!.brand_profile;
-    const scene = makeTwoShotScene("rg_bucket_comic", "rhubarb_mouth_flaps");
+    const scene = makeTwoShotScene("snappy_flat_toon", "rhubarb_mouth_flaps");
 
     // Without Indic-Speak -> attribution MUST be omitted
     const orpheusLic = createEpisodeLicenseManifest({
@@ -495,7 +495,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     const introHtml = renderToStaticMarkup(
       createElement(BrandChrome, {
         aspect: "16:9",
-        stylePack: "webtoon_2_5d_drama",
+        stylePack: "noir_manhwa_cinema",
         channelName: "",
         handle: "@midnight_alibi",
         logoSrc: "brand/logo.png",
@@ -533,7 +533,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     const shortWatermarkedHtml = renderToStaticMarkup(
       createElement(BrandChrome, {
         aspect: "9:16",
-        stylePack: "webtoon_2_5d_drama",
+        stylePack: "noir_manhwa_cinema",
         channelName: "Midnight Alibi",
         handle: "@midnight_alibi",
         logoSrc: "brand/logo.png",
@@ -566,7 +566,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     const shortHtml = renderToStaticMarkup(
       createElement(BrandChrome, {
         aspect: "9:16",
-        stylePack: "rg_bucket_comic",
+        stylePack: "snappy_flat_toon",
         channelName: "",
         title: "Short Hook",
         burnWatermark9x16: false,
@@ -582,7 +582,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     assert.equal(shortHtml, "");
   });
 
-  it("gates EpisodeCompositionContent captions per category (comedy OFF in 16:9 & 9:16; history & dark_romance ON) and stages real branding logos", () => {
+  it("gates EpisodeCompositionContent captions OFF by default across all 3 categories (ON with opt-in burn_captions) and stages real branding logos", () => {
     const config = loadStudioConfig();
     const pages = [
       {
@@ -594,9 +594,9 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     ];
 
     const checkCases = [
-      { id: "comedy", style: "rg_bucket_comic", mode: "rhubarb_mouth_flaps" as const, expectCaptions: false },
-      { id: "history", style: "oversimplified_vector", mode: "rhubarb_mouth_flaps" as const, expectCaptions: true },
-      { id: "dark_romance", style: "webtoon_2_5d_drama", mode: "motion_comic_cuts" as const, expectCaptions: true },
+      { id: "comedy", style: "snappy_flat_toon", mode: "rhubarb_mouth_flaps" as const, expectCaptions: false },
+      { id: "history", style: "parchment_doodle_atlas", mode: "rhubarb_mouth_flaps" as const, expectCaptions: false },
+      { id: "dark_romance", style: "noir_manhwa_cinema", mode: "expression_swaps" as const, expectCaptions: false },
     ] as const;
 
     for (const tc of checkCases) {
@@ -650,6 +650,39 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
       }
     }
 
+    // Opt-in --burn-captions override enables captions cleanly without mutating studio_config.json
+    const optInScene = makeTwoShotScene("parchment_doodle_atlas", "rhubarb_mouth_flaps");
+    const optInBp = config.categories.history!.brand_profile;
+    const optInHtml = renderToStaticMarkup(
+      createElement(EpisodeCompositionContent, {
+        frame: 12,
+        fps: 24,
+        scene: optInScene,
+        aspect: "9:16",
+        brand: {
+          channel_name: optInBp.channel_name,
+          handle: optInBp.handle,
+          logo_src: "brand/logo.png",
+          watermark_position: optInBp.watermark.position,
+          watermark_opacity: optInBp.watermark_opacity,
+          burn_watermark_16x9: optInBp.burn_watermark_16x9,
+          burn_watermark_9x16: optInBp.burn_watermark_9x16,
+          burn_captions_16x9: true,
+          burn_captions_9x16: true,
+          primary: optInBp.color_palette.primary,
+          secondary: optInBp.color_palette.secondary,
+          accent: optInBp.color_palette.accent,
+          background: optInBp.color_palette.background,
+          muted: optInBp.color_palette.muted,
+          text: optInBp.color_palette.text,
+          font_family: optInBp.font_family,
+        },
+        captionFlags: { burn_16x9: true, burn_9x16: true },
+        captionPages: pages,
+      }),
+    );
+    assert.match(optInHtml, /data-overlay="animated-captions"/);
+
     // Staging real assets/shared/branding/*.png logos + graceful fallback when missing
     const repoRoot = join(import.meta.dirname, "..", "..", "..");
     const tmp = mkdtempSync(join(tmpdir(), "anim-studio-branding-stage-"));
@@ -675,7 +708,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
       // Missing custom logo_path degrades gracefully without throwing
       const missingPub = join(tmp, "missing");
       const missingStaged = stageEpisodePublicAssets({
-        scene: makeTwoShotScene("rg_bucket_comic", "rhubarb_mouth_flaps"),
+        scene: makeTwoShotScene("snappy_flat_toon", "rhubarb_mouth_flaps"),
         sceneDir: tmp,
         brandProfile: {
           ...config.categories.comedy!.brand_profile,
@@ -696,7 +729,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     const dir = mkdtempSync(join(tmpdir(), "anim-studio-fonts-"));
     let serveUrl: string | null = null;
     try {
-      for (const pack of ["rg_bucket_comic", "oversimplified_vector", "webtoon_2_5d_drama"] as const) {
+      for (const pack of ["snappy_flat_toon", "parchment_doodle_atlas", "noir_manhwa_cinema"] as const) {
         const pub = join(dir, pack);
         const staged = stageGenreFontsIntoPublic(pack, pub);
         assert.equal(staged.length, getGenreFontSpecs(pack).length);
@@ -733,8 +766,8 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     }
   });
 
-  it("uses episode-absolute timeMs for oversimplified_vector lip-sync when frame is 0 (Short9x16)", () => {
-    const baseScene = makeTwoShotScene("oversimplified_vector", "rhubarb_mouth_flaps");
+  it("uses episode-absolute timeMs for parchment_doodle_atlas lip-sync when frame is 0 (Short9x16)", () => {
+    const baseScene = makeTwoShotScene("parchment_doodle_atlas", "rhubarb_mouth_flaps");
     const speakingShot = {
       ...baseScene.timeline[0]!,
       characters: [
@@ -769,7 +802,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     };
 
     const speakingHtml = renderToStaticMarkup(
-      getStylePack("oversimplified_vector").renderShot({
+      getStylePack("parchment_doodle_atlas").renderShot({
         scene: baseScene,
         shot: speakingShot,
         frame: 0,
@@ -784,7 +817,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     assert.match(speakingHtml, /fill="#7B2428"/, "speaking Short9x16 frame=0 at timeMs=259200 must render open 'E' mouth");
 
     const silentHtml = renderToStaticMarkup(
-      getStylePack("oversimplified_vector").renderShot({
+      getStylePack("parchment_doodle_atlas").renderShot({
         scene: baseScene,
         shot: silentShot,
         frame: 0,
@@ -799,8 +832,8 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     assert.doesNotMatch(silentHtml, /fill="#7B2428"/, "non-speaking puppet must stay closed neutral");
   });
 
-  it("renders continuous Ken Burns drift, visual beat stamps/counters/punch-zooms, and 9:16 subject re-centering in oversimplified_vector", () => {
-    const baseScene = makeTwoShotScene("oversimplified_vector", "rhubarb_mouth_flaps");
+  it("renders continuous Ken Burns drift, visual beat stamps/counters/punch-zooms, and 9:16 subject re-centering in parchment_doodle_atlas", () => {
+    const baseScene = makeTwoShotScene("parchment_doodle_atlas", "rhubarb_mouth_flaps");
     const dynamicShot = {
       ...baseScene.timeline[0]!,
       start_ms: 0,
@@ -822,7 +855,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
       shotProgress: 0.1,
     });
     const earlyHtml = renderToStaticMarkup(
-      getStylePack("oversimplified_vector").renderShot({
+      getStylePack("parchment_doodle_atlas").renderShot({
         scene: baseScene,
         shot: dynamicShot,
         frame: 6,
@@ -834,7 +867,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
       }) as ReactElement,
     );
     const midHtml = renderToStaticMarkup(
-      getStylePack("oversimplified_vector").renderShot({
+      getStylePack("parchment_doodle_atlas").renderShot({
         scene: baseScene,
         shot: dynamicShot,
         frame: 50,
@@ -861,7 +894,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
   it("plans 5-point Visual QA across all 4 Shorts, detects blank vs varied PNGs, composes contact sheet & gates rendering", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "anim-studio-vqa-"));
     try {
-      const scene = makeTwoShotScene("oversimplified_vector", "rhubarb_mouth_flaps");
+      const scene = makeTwoShotScene("parchment_doodle_atlas", "rhubarb_mouth_flaps");
       scene.shorts_clips = [
         { short_id: "short_01", title: "S1", hook_line: "H1", start_ms: 0, end_ms: 35000, reframe_strategy: "active_speaker" },
         { short_id: "short_02", title: "S2", hook_line: "H2", start_ms: 20000, end_ms: 55000, reframe_strategy: "dramatic_pan" },
@@ -977,7 +1010,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
             title: "Midnight Alibi",
             hookText: "HE NEVER LEFT",
             brand: drBrand,
-            stylePack: "webtoon_2_5d_drama",
+            stylePack: "noir_manhwa_cinema",
           }) as ReactElement,
         ),
       /primaryCharacterSrc/i,
@@ -990,7 +1023,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
             title: "Midnight Alibi",
             hookText: "WHO LIES FIRST",
             brand: drBrand,
-            stylePack: "webtoon_2_5d_drama",
+            stylePack: "noir_manhwa_cinema",
             primaryCharacterSrc: "characters/aria/neutral.png",
           }) as ReactElement,
         ),
@@ -1005,7 +1038,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
           title: "The Velvet Contract (Season 1 Episode 1)",
           hookText: "SIGN IN BLOOD",
           brand: drBrand,
-          stylePack: "webtoon_2_5d_drama",
+          stylePack: "noir_manhwa_cinema",
           language: "en",
           primaryCharacterSrc: "characters/aria/intense_glare.png",
           secondaryCharacterSrc: "characters/kael/cold_smirk.png",
@@ -1013,7 +1046,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
         }) as ReactElement,
       );
       assert.match(html, /data-thumbnail-theme="dark_romance"/);
-      assert.doesNotMatch(html, /oversimplified_vector|rozhestvensky/i);
+      assert.doesNotMatch(html, /parchment_doodle_atlas|rozhestvensky/i);
       assert.match(html, /SIGN IN BLOOD/);
     }
 
@@ -1068,7 +1101,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     assert.equal(mirroredLeft.rotation, -6);
 
     // 3. Renderer: mirroring, spotlighting, 9:16 vertical_split_screen cover, visual_beats, fade_black, multi-plane parallax & zero placeholder boxes
-    const drScene = makeTwoShotScene("webtoon_2_5d_drama", "mouth_flaps");
+    const drScene = makeTwoShotScene("noir_manhwa_cinema", "mouth_flaps");
     drScene.timeline[0]!.camera.transition = "fade_black";
     drScene.timeline[0]!.camera.transition_duration_ms = 500;
     drScene.timeline[0]!.location_layers = {
@@ -1091,7 +1124,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
       shotProgress: 0.3,
     });
     const wideHtml = renderToStaticMarkup(
-      getStylePack("webtoon_2_5d_drama").renderShot({
+      getStylePack("noir_manhwa_cinema").renderShot({
         scene: drScene,
         shot: drScene.timeline[0]!,
         frame: 6,
@@ -1129,7 +1162,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
       shotProgress: 0.5,
     });
     const splitHtml = renderToStaticMarkup(
-      getStylePack("webtoon_2_5d_drama").renderShot({
+      getStylePack("noir_manhwa_cinema").renderShot({
         scene: drScene,
         shot: drScene.timeline[0]!,
         frame: 12,
@@ -1145,8 +1178,8 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     assert.match(splitHtml, /object-position:50% 18%/);
   });
 
-  it("offsets oversimplified_vector visual_beats to avoid map banner and split-screen face collisions in 9:16", () => {
-    const mapScene = makeTwoShotScene("oversimplified_vector", "rhubarb_mouth_flaps");
+  it("offsets parchment_doodle_atlas visual_beats to avoid map banner and split-screen face collisions in 9:16", () => {
+    const mapScene = makeTwoShotScene("parchment_doodle_atlas", "rhubarb_mouth_flaps");
     mapScene.timeline[0]!.visual_beats = [
       { kind: "headline", at_ms: 0, duration_ms: 4000, text: "MIDNIGHT IN THE FOG" },
     ];
@@ -1158,7 +1191,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
       shotProgress: 0.25,
     });
     const mapHtml = renderToStaticMarkup(
-      getStylePack("oversimplified_vector").renderShot({
+      getStylePack("parchment_doodle_atlas").renderShot({
         scene: mapScene,
         shot: { ...mapScene.timeline[0]!, characters: [] },
         frame: 6,
@@ -1176,7 +1209,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
       `expected 9:16 map visual beat top >= 360px to clear year/stat banners, got ${mapBeatTop[1]}px`,
     );
 
-    const splitScene = makeTwoShotScene("oversimplified_vector", "rhubarb_mouth_flaps");
+    const splitScene = makeTwoShotScene("parchment_doodle_atlas", "rhubarb_mouth_flaps");
     splitScene.timeline[0]!.map_overlay = undefined;
     splitScene.timeline[0]!.visual_beats = [
       { kind: "stamp", at_ms: 0, duration_ms: 4000, text: "AND A CROCODILE" },
@@ -1190,7 +1223,7 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     });
     assert.notEqual(splitLayout.dividerY, null);
     const splitHtml = renderToStaticMarkup(
-      getStylePack("oversimplified_vector").renderShot({
+      getStylePack("parchment_doodle_atlas").renderShot({
         scene: splitScene,
         shot: splitScene.timeline[0]!,
         frame: 12,

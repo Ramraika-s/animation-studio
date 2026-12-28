@@ -109,6 +109,60 @@
           ],
           "additionalProperties": false
         },
+        "local_vlm": {
+          "default": {
+            "backend": "llama_cpp",
+            "server_binary": "llama.cpp/build/bin/llama-server",
+            "model_path": "models/Qwen3.5-4B-UD-Q8_K_XL.gguf",
+            "mmproj_path": "models/mmproj-F16.gguf",
+            "reasoning_budget": 0,
+            "lifecycle": "on_demand"
+          },
+          "description": "On-demand local llama.cpp VLM critic configuration (zero Ollama).",
+          "type": "object",
+          "properties": {
+            "backend": {
+              "default": "llama_cpp",
+              "type": "string",
+              "const": "llama_cpp"
+            },
+            "server_binary": {
+              "default": "llama.cpp/build/bin/llama-server",
+              "type": "string",
+              "minLength": 1
+            },
+            "model_path": {
+              "default": "models/Qwen3.5-4B-UD-Q8_K_XL.gguf",
+              "type": "string",
+              "minLength": 1
+            },
+            "mmproj_path": {
+              "default": "models/mmproj-F16.gguf",
+              "type": "string",
+              "minLength": 1
+            },
+            "reasoning_budget": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "lifecycle": {
+              "default": "on_demand",
+              "type": "string",
+              "const": "on_demand"
+            }
+          },
+          "required": [
+            "backend",
+            "server_binary",
+            "model_path",
+            "mmproj_path",
+            "reasoning_budget",
+            "lifecycle"
+          ],
+          "additionalProperties": false
+        },
         "strict_commercial_licenses": {
           "type": "boolean",
           "const": true,
@@ -122,6 +176,7 @@
         "compute_mode",
         "kaggle_quota_guard",
         "kaggle",
+        "local_vlm",
         "strict_commercial_licenses"
       ],
       "additionalProperties": false
@@ -1196,11 +1251,11 @@
                 "type": "boolean"
               },
               "burn_captions_16x9": {
-                "default": true,
+                "default": false,
                 "type": "boolean"
               },
               "burn_captions_9x16": {
-                "default": true,
+                "default": false,
                 "type": "boolean"
               },
               "intro_style": {
@@ -1354,7 +1409,7 @@
           "style_pack": {
             "type": "string",
             "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$",
-            "description": "Visual style pack identifier. Launch packs: rg_bucket_comic, oversimplified_vector, webtoon_2_5d_drama. Additional packs may be added without core code changes."
+            "description": "Visual style pack identifier. Launch packs: snappy_flat_toon, parchment_doodle_atlas, noir_manhwa_cinema. Additional packs may be added without core code changes."
           },
           "lip_sync_mode": {
             "type": "string",
@@ -1369,6 +1424,7 @@
             "items": {
               "type": "string",
               "enum": [
+                "expression_swaps",
                 "mouth_flaps",
                 "motion_comic_cuts"
               ]
@@ -1377,6 +1433,7 @@
           "default_show_lip_sync_mode": {
             "type": "string",
             "enum": [
+              "expression_swaps",
               "mouth_flaps",
               "motion_comic_cuts"
             ]
@@ -1548,7 +1605,7 @@
                   "max_duration_seconds": {
                     "type": "number",
                     "exclusiveMinimum": 0,
-                    "maximum": 60
+                    "maximum": 120
                   }
                 },
                 "required": [

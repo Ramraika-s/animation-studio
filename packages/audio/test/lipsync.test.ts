@@ -55,19 +55,21 @@ describe("Rhubarb lip-sync wrapper", () => {
     }
   });
 
-  it("skips Rhubarb cleanly for motion_comic_cuts even with missing binary", async () => {
-    const result = await generateLipSync({
-      wavPath: "/nonexistent.wav",
-      language: "en",
-      lipSyncMode: "motion_comic_cuts",
-      audioHash: "abc123",
-      rhubarbPath: "/nonexistent/rhubarb-v1.14",
-    });
+  it("skips Rhubarb cleanly for expression_swaps and motion_comic_cuts even with missing binary", async () => {
+    for (const mode of ["expression_swaps", "motion_comic_cuts"] as const) {
+      const result = await generateLipSync({
+        wavPath: "/nonexistent.wav",
+        language: "en",
+        lipSyncMode: mode,
+        audioHash: "abc123",
+        rhubarbPath: "/nonexistent/rhubarb-v1.14",
+      });
 
-    assert.equal(result.enabled, false);
-    assert.equal(result.mode, "motion_comic_cuts");
-    assert.equal(result.recognizer, null);
-    assert.deepEqual(result.mouth_cues, []);
+      assert.equal(result.enabled, false);
+      assert.equal(result.mode, mode);
+      assert.equal(result.recognizer, null);
+      assert.deepEqual(result.mouth_cues, []);
+    }
   });
 
   it("cleans up temporary dialog.txt even when Rhubarb fails or is missing", async () => {

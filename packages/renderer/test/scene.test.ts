@@ -86,8 +86,8 @@ function makeValidDarkRomanceScene(dir: string) {
     captionsPath,
     JSON.stringify({
       schema_version: "1.0.0",
-      burn_16x9: true,
-      burn_9x16: true,
+      burn_16x9: false,
+      burn_9x16: false,
       export_srt: true,
       combine_tokens_within_ms: 1200,
       break_on_silence_after_ms: 500,
@@ -125,8 +125,8 @@ function makeValidDarkRomanceScene(dir: string) {
     episode_number: 1,
     title: "Rain on Glass",
     language: "en",
-    style_pack: "webtoon_2_5d_drama",
-    lip_sync_mode: "motion_comic_cuts",
+    style_pack: "noir_manhwa_cinema",
+    lip_sync_mode: "expression_swaps",
     fps: 24,
     anim_fps: 12,
     timeline: [
@@ -335,13 +335,13 @@ describe("EpisodeSceneSchema & verify:scene anti-template + Checkpoint 2 gate", 
       assert.ok(shortRes.errors.some((e) => /too_short/.test(e)));
       assert.ok(shortRes.errors.some((e) => /past_end/.test(e)));
 
-      // Caption burn-flag mismatch
+      // Caption burn-flag mismatch (true vs v2 false default)
       writeFileSync(
         captionsPath,
         JSON.stringify({
           schema_version: "1.0.0",
-          burn_16x9: false,
-          burn_9x16: false,
+          burn_16x9: true,
+          burn_9x16: true,
           export_srt: true,
           combine_tokens_within_ms: 1200,
           break_on_silence_after_ms: 500,
@@ -377,7 +377,7 @@ describe("EpisodeSceneSchema & verify:scene anti-template + Checkpoint 2 gate", 
     }
   });
 
-  it("supports 15-minute (900s / 27,000 frames @ 30fps) episodes with 225 shots and 4 Shorts while rejecting >60s Shorts", () => {
+  it("supports 15-minute (900s / 27,000 frames @ 30fps) episodes with 225 shots and up to 120s Shorts while rejecting >120s Shorts", () => {
     const dir = mkdtempSync(join(tmpdir(), "anim-studio-scene-15m-"));
     try {
       const { scene, audioLibPath } = makeValidDarkRomanceScene(dir);
@@ -421,7 +421,7 @@ describe("EpisodeSceneSchema & verify:scene anti-template + Checkpoint 2 gate", 
         shorts_clips: [
           { short_id: "short_01", title: "Hook 1", hook_line: "One.", start_ms: 0, end_ms: 45_000, reframe_strategy: "active_speaker" as const },
           { short_id: "short_02", title: "Hook 2", hook_line: "Two.", start_ms: 180_000, end_ms: 230_000, reframe_strategy: "active_speaker" as const },
-          { short_id: "short_03", title: "Hook 3", hook_line: "Three.", start_ms: 420_000, end_ms: 480_000, reframe_strategy: "dramatic_pan" as const },
+          { short_id: "short_03", title: "Hook 3", hook_line: "Three.", start_ms: 420_000, end_ms: 540_000, reframe_strategy: "dramatic_pan" as const },
           { short_id: "short_04", title: "Hook 4", hook_line: "Four.", start_ms: 840_000, end_ms: 900_000, reframe_strategy: "active_speaker" as const },
         ],
       };
@@ -435,12 +435,12 @@ describe("EpisodeSceneSchema & verify:scene anti-template + Checkpoint 2 gate", 
       const overShortScene = {
         ...longScene,
         shorts_clips: [
-          { short_id: "too_long", title: "Over Cap", hook_line: "Too long.", start_ms: 0, end_ms: 61_000, reframe_strategy: "active_speaker" as const },
+          { short_id: "too_long", title: "Over Cap", hook_line: "Too long.", start_ms: 0, end_ms: 121_000, reframe_strategy: "active_speaker" as const },
         ],
       };
       const failRes = verifyScene(overShortScene, { baseDir: dir, audioLibraryPath: audioLibPath });
       assert.equal(failRes.valid, false);
-      assert.ok(failRes.errors.some((e) => /too_long.*61\.0s/i.test(e)));
+      assert.ok(failRes.errors.some((e) => /too_long.*121\.0s/i.test(e)));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -526,7 +526,7 @@ describe("EpisodeSceneSchema & verify:scene anti-template + Checkpoint 2 gate", 
       const blankShotScene = {
         ...scene,
         category: "history",
-        style_pack: "oversimplified_vector",
+        style_pack: "parchment_doodle_atlas",
         lip_sync_mode: "rhubarb_mouth_flaps" as const,
         character_bibles: {},
         location_bibles: {},

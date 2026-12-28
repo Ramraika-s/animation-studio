@@ -42,7 +42,7 @@ const DEFAULT_SCENE: EpisodeScene = {
   category: "comedy",
   title: "Studio Preview",
   language: "hinglish",
-  style_pack: "rg_bucket_comic",
+  style_pack: "snappy_flat_toon",
   lip_sync_mode: "rhubarb_mouth_flaps",
   fps: 24,
   anim_fps: 12,
@@ -139,9 +139,9 @@ export function RemotionRoot(): ReactNode {
             ? p.scene?.shorts_clips.find((c) => c.short_id === p.shortId)
             : p.scene?.shorts_clips[0];
           const durMs = clip
-            ? Math.min(60_000, clip.end_ms - clip.start_ms)
+            ? Math.min(120_000, clip.end_ms - clip.start_ms)
             : p.scene
-              ? Math.min(60_000, getEpisodeDurationMs(p.scene))
+              ? Math.min(120_000, getEpisodeDurationMs(p.scene))
               : 4000;
           return {
             fps,

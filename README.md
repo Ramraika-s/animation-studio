@@ -8,9 +8,9 @@ Configured in `studio_config.json` (single source of truth):
 
 | Category | Channel | Style Pack | Default Language | Long-Form | Captions Burn-In |
 |---|---|---|---|---|---|
-| `comedy` | **Zero Survival Skills** (`@zero_survivalskills`) | `rg_bucket_comic` | `hinglish` | 9–13 min | Off (`en`/`hi`/`hinglish`; `.srt` exported) |
-| `history` | **Buried Timeline** (`@buriedtimeline_zero`) | `oversimplified_vector` | `en` | 10–15 min | On (`en`), Off (`hi`/`hinglish`) |
-| `dark_romance` | **Midnight Alibi** (`@midnight_alibi`) | `webtoon_2_5d_drama` | `en` | 9–12 min (10–12 ep/season) | On (`en`), Off (`hi`/`hinglish`) |
+| `comedy` | **Zero Survival Skills** (`@zero_survivalskills`) | `snappy_flat_toon` | `hinglish` | 9–13 min | Off (`en`/`hi`/`hinglish`; `.srt` exported) |
+| `history` | **Buried Timeline** (`@buriedtimeline_zero`) | `parchment_doodle_atlas` | `en` | 10–15 min | On (`en`), Off (`hi`/`hinglish`) |
+| `dark_romance` | **Midnight Alibi** (`@midnight_alibi`) | `noir_manhwa_cinema` | `en` | 9–12 min (10–12 ep/season) | On (`en`), Off (`hi`/`hinglish`) |
 
 New categories can be scaffolded in minutes via `npm run add:category`.
 

@@ -16,6 +16,7 @@ export const DEFAULT_CONFIG_FILENAME = "studio_config.json";
 export interface CategoryConfigOverrides {
   language?: LanguageCode;
   computeMode?: ComputeMode;
+  burnCaptions?: boolean;
 }
 
 export interface ResolvedCategoryConfig {
@@ -111,15 +112,30 @@ export function resolveCategoryConfig(
   }
 
   const rawPreset = category.language_presets[activeLanguage];
-  const captionPreset: LanguagePreset = {
-    burn_captions_16x9: rawPreset.burn_captions_16x9 && category.brand_profile.burn_captions_16x9,
-    burn_captions_9x16: rawPreset.burn_captions_9x16 && category.brand_profile.burn_captions_9x16,
-    export_srt: rawPreset.export_srt,
-  };
+  const clonedCategory = structuredClone(category);
+  const captionPreset: LanguagePreset =
+    overrides?.burnCaptions !== undefined
+      ? {
+          burn_captions_16x9: overrides.burnCaptions,
+          burn_captions_9x16: overrides.burnCaptions,
+          export_srt: rawPreset.export_srt,
+        }
+      : {
+          burn_captions_16x9:
+            rawPreset.burn_captions_16x9 && category.brand_profile.burn_captions_16x9,
+          burn_captions_9x16:
+            rawPreset.burn_captions_9x16 && category.brand_profile.burn_captions_9x16,
+          export_srt: rawPreset.export_srt,
+        };
+
+  if (overrides?.burnCaptions !== undefined) {
+    clonedCategory.brand_profile.burn_captions_16x9 = overrides.burnCaptions;
+    clonedCategory.brand_profile.burn_captions_9x16 = overrides.burnCaptions;
+  }
 
   return {
     categoryId,
-    category: structuredClone(category),
+    category: clonedCategory,
     activeLanguage,
     isLanguageOverride: activeLanguage !== category.active_language,
     captionPreset,

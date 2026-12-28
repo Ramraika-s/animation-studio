@@ -43,6 +43,7 @@ export type ThumbnailVariant = z.infer<typeof ThumbnailVariantSchema>;
 export const EpisodeLipSyncModeSchema = z.enum([
   "rhubarb_mouth_flaps",
   "mouth_flaps",
+  "expression_swaps",
   "motion_comic_cuts",
 ]);
 export type EpisodeLipSyncMode = z.infer<typeof EpisodeLipSyncModeSchema>;

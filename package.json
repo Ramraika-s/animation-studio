@@ -23,7 +23,8 @@
     "studio": "npx remotion studio packages/renderer/src/index.ts",
     "verify:scene": "tsx packages/renderer/src/scripts/verify-scene.ts",
     "qa:visual": "tsx packages/renderer/src/scripts/qa-visual.ts",
-    "render:episode": "tsx packages/renderer/src/scripts/render-episode.ts"
+    "render:episode": "tsx packages/renderer/src/scripts/render-episode.ts",
+    "verify:exports": "tsx packages/core/src/scripts/verify-exports.ts"
   },
   "devDependencies": {
     "@types/node": "^22.13.0",

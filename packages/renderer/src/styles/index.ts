@@ -1,13 +1,13 @@
 import { registerStylePack } from "./registry.js";
-import { oversimplifiedVectorStylePack } from "./oversimplifiedVector.js";
-import { rgBucketComicStylePack } from "./rgBucketComic.js";
-import { webtoon25dDramaStylePack } from "./webtoon25dDrama.js";
+import { parchmentDoodleAtlasStylePack } from "./parchmentDoodleAtlas.js";
+import { snappyFlatToonStylePack } from "./snappyFlatToon.js";
+import { noirManhwaCinemaStylePack } from "./noirManhwaCinema.js";
 
-registerStylePack(rgBucketComicStylePack);
-registerStylePack(oversimplifiedVectorStylePack);
-registerStylePack(webtoon25dDramaStylePack);
+registerStylePack(snappyFlatToonStylePack);
+registerStylePack(parchmentDoodleAtlasStylePack);
+registerStylePack(noirManhwaCinemaStylePack);
 
 export * from "./registry.js";
-export * from "./rgBucketComic.js";
-export * from "./oversimplifiedVector.js";
-export * from "./webtoon25dDrama.js";
+export * from "./snappyFlatToon.js";
+export * from "./parchmentDoodleAtlas.js";
+export * from "./noirManhwaCinema.js";

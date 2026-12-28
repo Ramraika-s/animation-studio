@@ -23,6 +23,8 @@ export const BANNED_NON_COMMERCIAL_MODELS = [
   "Dia2",
   "VibeVoice",
   "Fish Audio S2-Pro",
+  "Voxtral",
+  "Higgs TTS 3",
   "FLUX.2 Klein 9B",
   "edge-tts",
   "bria-rmbg",
@@ -34,6 +36,8 @@ const NORMALIZED_BANNED_TOKENS = [
   "dia2",
   "vibevoice",
   "fishaudios2pro",
+  "voxtral",
+  "higgstts3",
   "flux2klein9b",
   "edgetts",
   "briarmbg",
@@ -42,7 +46,11 @@ const NORMALIZED_BANNED_TOKENS = [
   "rmbg20",
 ] as const;
 
-const BANNED_MODEL_PATTERNS = [/fish.*s2pro/, /bria[a-z0-9]{0,6}rmbg/] as const;
+const BANNED_MODEL_PATTERNS = [
+  /fish.*s2pro/,
+  /bria[a-z0-9]{0,6}rmbg/,
+  /higgs[a-z0-9]{0,6}tts3/,
+] as const;
 
 function normalizeModelToken(name: string): string {
   return name.toLowerCase().replace(/[\s._\-/:]+/g, "");

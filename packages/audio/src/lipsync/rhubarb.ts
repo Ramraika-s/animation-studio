@@ -30,7 +30,7 @@ export type RhubarbRecognizer = z.infer<typeof RhubarbRecognizerSchema>;
 export const LipSyncResultSchema = z.strictObject({
   schema_version: z.literal("1.0.0"),
   enabled: z.boolean(),
-  mode: z.enum(["rhubarb_mouth_flaps", "mouth_flaps", "motion_comic_cuts"]),
+  mode: z.enum(["rhubarb_mouth_flaps", "mouth_flaps", "expression_swaps", "motion_comic_cuts"]),
   recognizer: RhubarbRecognizerSchema.nullable(),
   audio_hash: z.string().nullable(),
   duration_sec: z.number().nonnegative(),
@@ -106,11 +106,11 @@ interface RawRhubarbJson {
 }
 
 export async function generateLipSync(options: GenerateLipSyncOptions): Promise<LipSyncResult> {
-  if (options.lipSyncMode === "motion_comic_cuts") {
+  if (options.lipSyncMode === "expression_swaps" || options.lipSyncMode === "motion_comic_cuts") {
     return LipSyncResultSchema.parse({
       schema_version: "1.0.0",
       enabled: false,
-      mode: "motion_comic_cuts",
+      mode: options.lipSyncMode,
       recognizer: null,
       audio_hash: options.audioHash ?? null,
       duration_sec: 0,

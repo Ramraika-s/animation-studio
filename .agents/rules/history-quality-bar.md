@@ -1,9 +1,9 @@
 ---
 trigger: model_decision
-description: Apply ONLY when working on the history category (Buried Timeline / oversimplified_vector style pack) for scripting, Doodle-Chibi rigs, 3-plane inked environments, d3-geo Vintage Atlas maps, modern gag cutaways, thumbnails, or episode/Short review. Do NOT load for comedy or dark_romance.
+description: Apply ONLY when working on the history category (Buried Timeline / parchment_doodle_atlas style pack) for scripting, Doodle-Chibi rigs, 3-plane inked environments, d3-geo Vintage Atlas maps, modern gag cutaways, thumbnails, or episode/Short review. Do NOT load for comedy or dark_romance.
 ---
 
-# History Quality Bar — Buried Timeline (`oversimplified_vector`, Engine v2)
+# History Quality Bar — Buried Timeline (`parchment_doodle_atlas`, Engine v2)
 
 **Scope:** `history` ONLY. Turn dense historical events (`10–15 min`, `600–900s`, `~1,600–2,400` spoken words; 4–6 documentary chapters) and `2–4` native `9:16` Shorts (`45–58s` default, up to **`120s` / `2:00` max**, or standalone `shorts_only`) into punchy, witty, unmistakably original 2D hand-inked documentaries for **Buried Timeline** (`@buriedtimeline_zero`). Inspired by *OverSimplified* + `@HeyHistorically`'s comedy energy—forged with our own original art identity. Obey `studio_config.json`: `en` default (`burn_captions_16x9: false`, `burn_captions_9x16: false`; master + per-Short rebased `.srt` exported), `Cinzel` display / `Oswald` body (`Yatra One` / `Noto Sans Devanagari`), `#E8B86D`/`#1C2522`/`#B83B3B`/`#F5EAD4`, `mid_video_cta: subtle_lower_third`, `10s` outro, watermark `9:16`-only with adaptive luminance backing.
 

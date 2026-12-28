@@ -11,8 +11,10 @@ import {
 } from "../config/env.js";
 import { findWorkspaceRoot, formatZodIssues } from "../config/loader.js";
 import {
+  DEFAULT_LOCAL_VLM_CONFIG,
   generateStudioConfigJsonSchema,
   StudioConfigSchema,
+  type LocalVlmConfig,
 } from "../config/schema.js";
 import { isBannedModelName } from "../licenses/schema.js";
 
@@ -577,6 +579,79 @@ function checkLipSyncAndCloud(
   }
 }
 
+function checkCleanExportHygiene(checks: DoctorCheckResult[]): void {
+  const exifRes = runCmd("exiftool", ["-ver"]);
+  checks.push({
+    id: "hygiene.exiftool",
+    section: "Clean-Export Hygiene",
+    status: exifRes.ok ? "PASS" : "WARN",
+    summary: exifRes.ok
+      ? `exiftool ${exifRes.stdout} available for Clean-Export leak checks`
+      : "exiftool not found on PATH (verify:exports falls back to binary/ffprobe checks)",
+    ...(!exifRes.ok
+      ? { hint: "Install exiftool on Fedora: sudo dnf install perl-Image-ExifTool" }
+      : {}),
+  });
+
+  const pilRes = runCmd("python3", ["-c", "import PIL; print(PIL.__version__)"]);
+  const magickRes = runCmd("magick", ["-version"]);
+  const magickLine = magickRes.stdout.split("\n")[0]?.trim() ?? "";
+
+  if (pilRes.ok || magickRes.ok) {
+    const parts: string[] = [];
+    if (pilRes.ok) parts.push(`Pillow ${pilRes.stdout}`);
+    if (magickRes.ok) parts.push(magickLine || "ImageMagick");
+    checks.push({
+      id: "hygiene.image_scrubber",
+      section: "Clean-Export Hygiene",
+      status: "PASS",
+      summary: `PNG raw-pixel scrubber ready (${parts.join(" + ")})`,
+    });
+  } else {
+    checks.push({
+      id: "hygiene.image_scrubber",
+      section: "Clean-Export Hygiene",
+      status: "FAIL",
+      summary: "Neither Python Pillow nor ImageMagick (magick) is available for PNG scrubbing",
+      hint: "Install python3-pillow or ImageMagick (sudo dnf install python3-pillow ImageMagick).",
+    });
+  }
+}
+
+function checkLocalVlmModels(
+  root: string,
+  checks: DoctorCheckResult[],
+  localVlm: LocalVlmConfig,
+  env: NodeJS.ProcessEnv,
+): void {
+  const resolvedLlama = resolveLlamaServerBinary({ workspaceRoot: root, env });
+  const modelFull = resolve(root, localVlm.model_path);
+  const mmprojFull = resolve(root, localVlm.mmproj_path);
+  const hasModel = existsSync(modelFull);
+  const hasMmproj = existsSync(mmprojFull);
+
+  if (resolvedLlama.exists && hasModel && hasMmproj) {
+    checks.push({
+      id: "vlm.local_models",
+      section: "Lip-Sync & Cloud",
+      status: "PASS",
+      summary: `Local llama.cpp VLM critic ready (${localVlm.model_path} + ${localVlm.mmproj_path}, reasoning_budget: ${localVlm.reasoning_budget})`,
+    });
+  } else {
+    const missing: string[] = [];
+    if (!resolvedLlama.exists) missing.push("llama-server");
+    if (!hasModel) missing.push(localVlm.model_path);
+    if (!hasMmproj) missing.push(localVlm.mmproj_path);
+    checks.push({
+      id: "vlm.local_models",
+      section: "Lip-Sync & Cloud",
+      status: "WARN",
+      summary: `Local llama.cpp VLM critic incomplete (missing: ${missing.join(", ")})`,
+      hint: `Ensure llama-server and weights exist at ${localVlm.model_path} and ${localVlm.mmproj_path} (on-demand llama.cpp only).`,
+    });
+  }
+}
+
 function checkPythonWorkers(root: string, checks: DoctorCheckResult[]): void {
   const existing = PYTHON_WORKERS.filter((rel) => existsSync(join(root, rel)));
   const compileRes = runCmd("python3", [
@@ -598,9 +673,15 @@ function checkPythonWorkers(root: string, checks: DoctorCheckResult[]): void {
 function checkControlPlaneAndCustomizations(
   root: string,
   checks: DoctorCheckResult[],
-): { maxWeeklyPercent: number; weeklyGpuHoursLimit: number; estimatedTokens: number } {
+): {
+  maxWeeklyPercent: number;
+  weeklyGpuHoursLimit: number;
+  estimatedTokens: number;
+  localVlm: LocalVlmConfig;
+} {
   let maxWeeklyPercent = 80;
   let weeklyGpuHoursLimit = 30;
+  let localVlm: LocalVlmConfig = { ...DEFAULT_LOCAL_VLM_CONFIG };
   let totalBytes = 0;
 
   // 1. studio_config.json + schema sync + banned models / Kokoro check
@@ -620,6 +701,7 @@ function checkControlPlaneAndCustomizations(
     } else {
       maxWeeklyPercent = parsed.data.global.kaggle_quota_guard.max_weekly_quota_percent;
       weeklyGpuHoursLimit = parsed.data.global.kaggle_quota_guard.weekly_gpu_hours_limit;
+      localVlm = parsed.data.global.local_vlm;
       const schemaOnDisk = existsSync(schemaPath) ? readFileSync(schemaPath, "utf8") : "";
       const expectedSchema = `${JSON.stringify(generateStudioConfigJsonSchema(), null, 2)}\n`;
       const schemaInSync = schemaOnDisk === expectedSchema;
@@ -791,7 +873,7 @@ function checkControlPlaneAndCustomizations(
     summary: `Estimated total rules+skills+charter size: ${totalBytes} bytes (~${estimatedTokens} / 20,000 tokens)`,
   });
 
-  return { maxWeeklyPercent, weeklyGpuHoursLimit, estimatedTokens };
+  return { maxWeeklyPercent, weeklyGpuHoursLimit, estimatedTokens, localVlm };
 }
 
 export function runStudioDoctor(options: RunDoctorOptions = {}): DoctorReport {
@@ -807,8 +889,9 @@ export function runStudioDoctor(options: RunDoctorOptions = {}): DoctorReport {
   checkRuntimesAndBuilds(workspaceRoot, checks);
   checkFfmpegAndVaapi(checks);
   checkRemotionStack(workspaceRoot, options.ensureBrowser === true, checks, options.homeDir);
-  const { maxWeeklyPercent, weeklyGpuHoursLimit, estimatedTokens } =
+  const { maxWeeklyPercent, weeklyGpuHoursLimit, estimatedTokens, localVlm } =
     checkControlPlaneAndCustomizations(workspaceRoot, checks);
+  checkCleanExportHygiene(checks);
   checkLipSyncAndCloud(
     workspaceRoot,
     checks,
@@ -817,6 +900,7 @@ export function runStudioDoctor(options: RunDoctorOptions = {}): DoctorReport {
     env,
     options.homeDir,
   );
+  checkLocalVlmModels(workspaceRoot, checks, localVlm, env);
   checkPythonWorkers(workspaceRoot, checks);
 
   const passCount = checks.filter((c) => c.status === "PASS").length;

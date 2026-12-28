@@ -78,8 +78,8 @@ describe("license ledger security", () => {
     );
   });
 
-  it("blocks all 8 banned models across mixed casing, separators, and repo prefixes", () => {
-    assert.equal(BANNED_NON_COMMERCIAL_MODELS.length, 8);
+  it("blocks all 10 banned models across mixed casing, separators, and repo prefixes", () => {
+    assert.equal(BANNED_NON_COMMERCIAL_MODELS.length, 10);
 
     const bannedVariants = [
       "XTTS-v2",
@@ -97,6 +97,11 @@ describe("license ledger security", () => {
       "Fish Audio S2-Pro",
       "fishaudio/s2-pro",
       "fishaudio/fish-speech-s2-pro",
+      "Voxtral",
+      "mistralai/Voxtral-Small-24B",
+      "Higgs TTS 3",
+      "bosonai/higgs-tts-3",
+      "higgs_tts_3",
       "FLUX.2 Klein 9B",
       "black-forest-labs/FLUX.2-klein-9B",
       "flux 2 klein 9b",
