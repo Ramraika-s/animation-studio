@@ -523,4 +523,112 @@ describe("Dark Romance Character/Location Forge, Contact Sheet PNG, surgical reg
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("hardens kaggle_forge_worker.py with aspect-preserving crop, on-disk auto-resume, and multi-pose/CG Bible slots", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-forge-hardening-"));
+    try {
+      // 1. Aspect-preserving crop check (no distortion: a 200x200 red square centered in 1024x1024 stays square after fitting to 768x1024)
+      const { stdout: cropStdout } = await execFileAsync("python3", [
+        "-c",
+        `import importlib.util, json
+from PIL import Image, ImageDraw
+spec = importlib.util.spec_from_file_location("kfw", ${JSON.stringify(FORGE_WORKER_PY)})
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+img = Image.new("RGB", (1024, 1024), (10, 10, 14))
+draw = ImageDraw.Draw(img)
+draw.rectangle([412, 412, 611, 611], fill=(220, 30, 45))
+fitted = mod.fit_image_aspect_preserving(img, 768, 1024, centering=(0.5, 0.5))
+xs = [x for x in range(fitted.width) for y in range(fitted.height) if fitted.getpixel((x, y))[0] > 180]
+ys = [y for x in range(fitted.width) for y in range(fitted.height) if fitted.getpixel((x, y))[0] > 180]
+w = max(xs) - min(xs) + 1
+h = max(ys) - min(ys) + 1
+print(json.dumps({"size": list(fitted.size), "box_w": w, "box_h": h}))`,
+      ]);
+      const cropMeta = JSON.parse(cropStdout) as { size: [number, number]; box_w: number; box_h: number };
+      assert.deepEqual(cropMeta.size, [768, 1024]);
+      assert.ok(Math.abs(cropMeta.box_w - cropMeta.box_h) <= 2, `aspect ratio distorted: ${cropMeta.box_w}x${cropMeta.box_h}`);
+
+      // 2. Multi-pose & CG-plate Character Bible + on-disk auto-resume + surgical regen override
+      const charDir = join(dir, "char_elena");
+      const charBiblePath = join(charDir, "character.json");
+      const bible = createCharacterBible({
+        characterId: "elena",
+        seriesId: "midnight_alibi",
+        name: "Elena Vance",
+        stylePrompt: "Attractive cinematic manhwa heroine, obsidian hair, crimson rim lighting",
+        masterSeed: 909,
+        poses: {
+          bust_closeup_profile: "dramatic 3/4 bust close-up glancing over shoulder",
+        },
+        cgPlates: {
+          rooftop_confrontation: "cinematic rain-soaked rooftop face-off CG plate",
+        },
+        outputPath: charBiblePath,
+      });
+      assert.equal(Object.keys(bible.expressions).length, 8);
+      assert.equal(bible.poses?.bust_closeup_profile?.slot_number, 9);
+      assert.equal(bible.cg_plates?.rooftop_confrontation?.slot_number, 10);
+
+      const initJobPath = join(dir, "init_job.json");
+      const outDir = join(dir, "forge_out");
+      const initJob = createInitialForgeJob(charBiblePath, { outputPath: initJobPath });
+      assert.equal(initJob.target_slots.length, 10);
+
+      // Pre-populate a valid PNG on disk for slot `neutral` to verify auto-resume skips it!
+      const cachedNeutral = join(outDir, "slots", "neutral.png");
+      await writeSolidPng(cachedNeutral, "0x8B1E2D", "64x64");
+      const sentinelBytes = readFileSync(cachedNeutral);
+
+      await execFileAsync("python3", [
+        FORGE_WORKER_PY,
+        "--job",
+        initJobPath,
+        "--output-dir",
+        outDir,
+        "--mock-backend",
+      ]);
+
+      const manifest = JSON.parse(readFileSync(join(outDir, "forge_output_manifest.json"), "utf8")) as {
+        items: Array<{ slot_name: string; slot_group?: string; resumed_from_disk?: boolean }>;
+      };
+      assert.equal(manifest.items.length, 10);
+      const neutralItem = manifest.items.find((i) => i.slot_name === "neutral");
+      assert.equal(neutralItem?.resumed_from_disk, true, "existing valid PNG must auto-resume without regenerating");
+      assert.equal(readFileSync(cachedNeutral).equals(sentinelBytes), true, "cached PNG bytes must stay untouched");
+
+      const ingest = await ingestForgeOutput({ biblePath: charBiblePath, outputDirOrZip: outDir });
+      assert.equal(ingest.updatedSlots.length, 10);
+      assert.ok(existsSync(join(charDir, "poses", "bust_closeup_profile.png")));
+      assert.ok(existsSync(join(charDir, "cg_plates", "rooftop_confrontation.png")));
+
+      // Surgical regen on pose #9 MUST regenerate (never skip via auto-resume)
+      const regenJobPath = join(dir, "regen_pose.json");
+      const regenOut = join(dir, "regen_out");
+      const cachedPose = join(regenOut, "slots", "bust_closeup_profile.png");
+      await writeSolidPng(cachedPose, "0x8B1E2D", "64x64");
+      const preRegenBytes = readFileSync(cachedPose);
+
+      createSurgicalRegenJob(
+        charBiblePath,
+        { bust_closeup_profile: "sharpen eyelashes and crimson rim highlight" },
+        { outputPath: regenJobPath },
+      );
+      await execFileAsync("python3", [
+        FORGE_WORKER_PY,
+        "--job",
+        regenJobPath,
+        "--output-dir",
+        regenOut,
+        "--mock-backend",
+      ]);
+      assert.equal(readFileSync(cachedPose).equals(preRegenBytes), false, "surgical regen must overwrite cached slot");
+
+      const approved = approveBibleSlots(charBiblePath, ["neutral", "bust_closeup_profile", "rooftop_confrontation"]);
+      assert.equal(approved.entity_kind === "character" && approved.poses?.bust_closeup_profile?.status, "approved");
+      assert.equal(approved.entity_kind === "character" && approved.cg_plates?.rooftop_confrontation?.status, "approved");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

@@ -74,9 +74,13 @@ export const ShotCharacterSchema = z.strictObject({
   facing: z.enum(["left", "right"]).default("right"),
   pose: z.string().min(1).default("idle"),
   expression: z.string().min(1).default("neutral"),
+  plate_slot: z.string().min(1).optional(),
   is_speaking: z.boolean().default(false),
   lipsync_path: z.string().min(1).optional(),
   image_src: z.string().min(1).optional(),
+  source_width: z.number().int().positive().optional(),
+  source_height: z.number().int().positive().optional(),
+  focal_point: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]).optional(),
   mouth_anchor: z
     .strictObject({
       x: z.number(),
@@ -172,6 +176,13 @@ export const ShotSfxCueSchema = z.strictObject({
 });
 export type ShotSfxCue = z.infer<typeof ShotSfxCueSchema>;
 
+export const LocationParallaxLayersSchema = z.strictObject({
+  background: z.string().min(1).optional(),
+  midground: z.string().min(1).optional(),
+  foreground: z.string().min(1).optional(),
+});
+export type LocationParallaxLayers = z.infer<typeof LocationParallaxLayersSchema>;
+
 export const SceneShotSchema = z
   .strictObject({
     shot_id: z.string().min(1),
@@ -181,6 +192,8 @@ export const SceneShotSchema = z
     location_id: z.string().min(1),
     location_variant: z.string().min(1).default("default"),
     location_image_src: z.string().min(1).optional(),
+    location_layers: LocationParallaxLayersSchema.optional(),
+    cg_plate_src: z.string().min(1).optional(),
     characters: z.array(ShotCharacterSchema).default([]),
     props: z.array(z.string().min(1)).default([]),
     map_overlay: MapOverlaySchema.optional(),

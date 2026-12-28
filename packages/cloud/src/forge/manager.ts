@@ -73,14 +73,18 @@ export function createCharacterBible(options: {
   voiceLock?: CharacterVoiceLock;
   mouthAnchor?: MouthAnchor;
   customExpressions?: string[];
+  poses?: Record<string, string>;
+  cgPlates?: Record<string, string>;
   outputPath?: string;
 }): CharacterBible {
   const slotNames = options.customExpressions ?? [...DEFAULT_CHARACTER_EXPRESSION_SLOTS];
   const expressions: Record<string, ForgeSlot> = {};
-  slotNames.forEach((slotName, idx) => {
+  let nextSlotNumber = 1;
+  slotNames.forEach((slotName) => {
     expressions[slotName] = {
-      slot_number: idx + 1,
+      slot_number: nextSlotNumber++,
       status: "pending",
+      slot_kind: "expression",
       prompt_hint: DEFAULT_EXPRESSION_HINTS[slotName] ?? `${slotName} expression`,
       preserve_invariants: DEFAULT_CHARACTER_PRESERVE_INVARIANTS,
       quality_tier: defaultQualityTierForSlot("character", slotName),
@@ -89,6 +93,44 @@ export function createCharacterBible(options: {
       revision: 0,
     };
   });
+
+  let poses: Record<string, ForgeSlot> | undefined;
+  if (options.poses && Object.keys(options.poses).length > 0) {
+    poses = {};
+    for (const [poseName, hint] of Object.entries(options.poses)) {
+      poses[poseName] = {
+        slot_number: nextSlotNumber++,
+        status: "pending",
+        slot_kind: poseName.toLowerCase().includes("bust") || poseName.toLowerCase().includes("closeup")
+          ? "bust_closeup"
+          : "pose",
+        prompt_hint: hint,
+        preserve_invariants: DEFAULT_CHARACTER_PRESERVE_INVARIANTS,
+        quality_tier: "high",
+        image_path: null,
+        seed: null,
+        revision: 0,
+      };
+    }
+  }
+
+  let cgPlates: Record<string, ForgeSlot> | undefined;
+  if (options.cgPlates && Object.keys(options.cgPlates).length > 0) {
+    cgPlates = {};
+    for (const [plateName, hint] of Object.entries(options.cgPlates)) {
+      cgPlates[plateName] = {
+        slot_number: nextSlotNumber++,
+        status: "pending",
+        slot_kind: "cg_plate",
+        prompt_hint: hint,
+        preserve_invariants: DEFAULT_CHARACTER_PRESERVE_INVARIANTS,
+        quality_tier: "high",
+        image_path: null,
+        seed: null,
+        revision: 0,
+      };
+    }
+  }
 
   const bible = CharacterBibleSchema.parse({
     schema_version: "1.0.0",
@@ -102,6 +144,8 @@ export function createCharacterBible(options: {
     ...(options.voiceLock ? { voice_lock: options.voiceLock } : {}),
     ...(options.mouthAnchor ? { mouth_anchor: options.mouthAnchor } : {}),
     expressions,
+    ...(poses ? { poses } : {}),
+    ...(cgPlates ? { cg_plates: cgPlates } : {}),
     contact_sheet_path: "contact_sheet.png",
     licenses: [],
   });
@@ -186,25 +230,54 @@ export function saveForgeBible(path: string, bible: ForgeBible): void {
   writeFileSync(full, `${JSON.stringify(validated, null, 2)}\n`, "utf8");
 }
 
-function resolveSlotName(
-  slotMap: Record<string, ForgeSlot>,
+type SlotGroupName = "expressions" | "poses" | "cg_plates" | "variants";
+
+interface IndexedBibleSlot {
+  group: SlotGroupName;
+  name: string;
+  slot: ForgeSlot;
+}
+
+export function collectAllBibleSlots(bible: ForgeBible): IndexedBibleSlot[] {
+  if (bible.entity_kind === "location") {
+    return Object.entries(bible.variants).map(([name, slot]) => ({
+      group: "variants" as const,
+      name,
+      slot,
+    }));
+  }
+  const all: IndexedBibleSlot[] = [];
+  for (const [name, slot] of Object.entries(bible.expressions)) {
+    all.push({ group: "expressions", name, slot });
+  }
+  for (const [name, slot] of Object.entries(bible.poses ?? {})) {
+    all.push({ group: "poses", name, slot });
+  }
+  for (const [name, slot] of Object.entries(bible.cg_plates ?? {})) {
+    all.push({ group: "cg_plates", name, slot });
+  }
+  return all.sort((a, b) => a.slot.slot_number - b.slot.slot_number);
+}
+
+function resolveBibleSlot(
+  bible: ForgeBible,
   selector: string | number,
-): string {
+): IndexedBibleSlot {
+  const all = collectAllBibleSlots(bible);
   if (typeof selector === "number") {
-    const match = Object.entries(slotMap).find(([, s]) => s.slot_number === selector);
+    const match = all.find((entry) => entry.slot.slot_number === selector);
     if (!match) throw new Error(`Unknown slot number #${selector}`);
-    return match[0];
+    return match;
   }
   const trimmed = selector.trim();
   if (/^#?\d+$/.test(trimmed)) {
     const num = Number(trimmed.replace(/^#/, ""));
-    return resolveSlotName(slotMap, num);
+    return resolveBibleSlot(bible, num);
   }
-  if (Object.hasOwn(slotMap, trimmed)) {
-    return trimmed;
-  }
+  const byName = all.find((entry) => entry.name === trimmed);
+  if (byName) return byName;
   throw new Error(
-    `Unknown slot "${selector}". Available slots: ${Object.keys(slotMap).join(", ")}`,
+    `Unknown slot "${selector}". Available slots: ${all.map((e) => e.name).join(", ")}`,
   );
 }
 
@@ -213,10 +286,9 @@ export function approveBibleSlots(
   selectors: ReadonlyArray<string | number>,
 ): ForgeBible {
   const bible = loadForgeBible(biblePath);
-  const slotMap = bible.entity_kind === "character" ? bible.expressions : bible.variants;
   for (const sel of selectors) {
-    const name = resolveSlotName(slotMap, sel);
-    slotMap[name]!.status = "approved";
+    const resolved = resolveBibleSlot(bible, sel);
+    resolved.slot.status = "approved";
   }
   saveForgeBible(biblePath, bible);
   return bible;
@@ -256,17 +328,15 @@ export function createInitialForgeJob(
   },
 ): ForgeJob {
   const bible = loadForgeBible(biblePath);
-  const slotMap = bible.entity_kind === "character" ? bible.expressions : bible.variants;
   const entityId = bible.entity_kind === "character" ? bible.character_id : bible.location_id;
   const defaultInvariants =
     bible.entity_kind === "character"
       ? DEFAULT_CHARACTER_PRESERVE_INVARIANTS
       : DEFAULT_LOCATION_PRESERVE_INVARIANTS;
 
-  const targetSlots = Object.entries(slotMap)
-    .filter(([, s]) => s.status !== "approved")
-    .sort(([, a], [, b]) => a.slot_number - b.slot_number)
-    .map(([slotName, slot]) => {
+  const targetSlots = collectAllBibleSlots(bible)
+    .filter(({ slot }) => slot.status !== "approved")
+    .map(({ group, name: slotName, slot }) => {
       const ov = options?.slotOverrides?.[slotName] ?? options?.slotOverrides?.[`#${slot.slot_number}`];
       const tier = ov?.qualityTier ?? slot.quality_tier ?? defaultQualityTierForSlot(bible.entity_kind, slotName);
       const preserveInvariants = ov?.preserveInvariants ?? slot.preserve_invariants ?? defaultInvariants;
@@ -277,6 +347,8 @@ export function createInitialForgeJob(
       return {
         slot_number: slot.slot_number,
         slot_name: slotName,
+        ...(slot.slot_kind ? { slot_kind: slot.slot_kind } : {}),
+        slot_group: group,
         prompt_hint: slot.prompt_hint,
         ...(promptAdjustment ? { prompt_adjustment: promptAdjustment } : {}),
         preserve_invariants: preserveInvariants,
@@ -346,7 +418,6 @@ export function createSurgicalRegenJob(
   }
 
   const bible = loadForgeBible(biblePath);
-  const slotMap = bible.entity_kind === "character" ? bible.expressions : bible.variants;
   const entityId = bible.entity_kind === "character" ? bible.character_id : bible.location_id;
   const defaultInvariants =
     bible.entity_kind === "character"
@@ -354,8 +425,7 @@ export function createSurgicalRegenJob(
       : DEFAULT_LOCATION_PRESERVE_INVARIANTS;
 
   const targetSlots = entries.map(([selector, rawOverride]) => {
-    const slotName = resolveSlotName(slotMap, selector);
-    const slot = slotMap[slotName]!;
+    const { group, name: slotName, slot } = resolveBibleSlot(bible, selector);
     const ov: ForgeSlotJobOverride =
       typeof rawOverride === "string" ? { promptAdjustment: rawOverride } : rawOverride;
     const adjustment = ov.promptAdjustment ?? slot.prompt_adjustment ?? "refine detail";
@@ -385,6 +455,8 @@ export function createSurgicalRegenJob(
     return {
       slot_number: slot.slot_number,
       slot_name: slotName,
+      ...(slot.slot_kind ? { slot_kind: slot.slot_kind } : {}),
+      slot_group: group,
       prompt_hint: slot.prompt_hint,
       prompt_adjustment: adjustment,
       preserve_invariants: preserveInvariants,

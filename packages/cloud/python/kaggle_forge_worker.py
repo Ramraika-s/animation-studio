@@ -311,6 +311,32 @@ def _write_mock_png(path: Path, width: int = 8, height: int = 8, rgba: tuple[int
     path.write_bytes(png)
 
 
+def is_valid_png_file(path: Path) -> bool:
+    """Return True if path exists, is non-trivial (>= 64 bytes), and begins with PNG magic header."""
+    try:
+        if not path.is_file() or path.stat().st_size < 64:
+            return False
+        with path.open("rb") as f:
+            return f.read(8) == b"\x89PNG\r\n\x1a\n"
+    except OSError:
+        return False
+
+
+def fit_image_aspect_preserving(
+    img: Any,
+    width: int,
+    height: int,
+    centering: tuple[float, float] = (0.5, 0.25),
+) -> Any:
+    """Aspect-preserving center-crop + high-quality Lanczos resize (NEVER stretches faces/bodies)."""
+    from PIL import Image, ImageOps  # type: ignore
+
+    if img.size == (width, height):
+        return img
+    resample = getattr(getattr(Image, "Resampling", Image), "LANCZOS", getattr(Image, "LANCZOS", 1))
+    return ImageOps.fit(img, (width, height), method=resample, centering=centering)
+
+
 def _apply_lightning_tier(
     edit_pipe: Any,
     lightning_repo_id: str,
@@ -367,7 +393,10 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
     edit_base_pipeline_repo_id: str = payload["edit_base_pipeline_repo_id"]
     lightning_repo_id: str = payload["lightning_repo_id"]
     rembg_model: str = payload["rembg_model"]
+    is_surgical_regen: bool = bool(payload.get("is_surgical_regen", False))
+    force_regen: bool = bool(payload.get("force_regen", False))
     remove_bg: bool = entity_kind == "character"
+    crop_centering: tuple[float, float] = (0.5, 0.25) if entity_kind == "character" else (0.5, 0.5)
     hf_token = os.environ.get("HF_TOKEN", "").strip() or None
 
     if not mock_backend and device.startswith("cuda:"):
@@ -439,11 +468,34 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
             break
 
         slot_name = slot["slot_name"]
+        slot_group = slot.get("slot_group")
         tier = str(slot.get("quality_tier") or "standard")
         slot_seed = int(slot.get("seed") or (master_seed + int(slot["slot_number"])))
         rel_path = f"slots/{slot_name}.png"
         out_path = output_dir / rel_path
         out_path.parent.mkdir(parents=True, exist_ok=True)
+
+        # On-disk auto-resume: skip completed valid PNGs unless forced or surgical regen
+        if not is_surgical_regen and not force_regen and is_valid_png_file(out_path):
+            print(
+                f"[{device}] [{idx + 1}/{len(slots)}] {slot_name} (cached on disk — skipping)",
+                flush=True,
+            )
+            resumed_item: dict[str, Any] = {
+                "slot_number": int(slot["slot_number"]),
+                "slot_name": slot_name,
+                "image_relative_path": rel_path,
+                "seed": slot_seed,
+                "model_used": edit_model,
+                "quality_tier": tier,
+                "background_removed": remove_bg,
+                "resumed_from_disk": True,
+                "gpu_device": device,
+            }
+            if slot_group:
+                resumed_item["slot_group"] = slot_group
+            generated.append(resumed_item)
+            continue
 
         if mock_backend:
             _write_mock_png(out_path, width=min(16, width), height=min(16, height))
@@ -474,31 +526,37 @@ def _render_edit_shard(payload: dict[str, Any]) -> dict[str, Any]:
                     true_cfg_scale=cfg_scale,
                     generator=generator,
                 ).images[0]
-            if remove_bg:
+            if remove_bg and slot.get("slot_kind") != "cg_plate":
                 from rembg import remove as rembg_remove  # type: ignore  # pragma: no cover
 
                 out_img = rembg_remove(out_img, session=rembg_session)
-            out_img = out_img.resize((width, height))
+            out_img = fit_image_aspect_preserving(out_img, width, height, centering=crop_centering)
             out_img.save(out_path, format="PNG")
 
-        generated.append(
-            {
-                "slot_number": int(slot["slot_number"]),
-                "slot_name": slot_name,
-                "image_relative_path": rel_path,
-                "seed": slot_seed,
-                "model_used": edit_model,
-                "quality_tier": tier,
-                "background_removed": remove_bg,
-                "gpu_device": device,
-            }
-        )
+        item_record: dict[str, Any] = {
+            "slot_number": int(slot["slot_number"]),
+            "slot_name": slot_name,
+            "image_relative_path": rel_path,
+            "seed": slot_seed,
+            "model_used": edit_model,
+            "quality_tier": tier,
+            "background_removed": remove_bg and slot.get("slot_kind") != "cg_plate",
+            "gpu_device": device,
+        }
+        if slot_group:
+            item_record["slot_group"] = slot_group
+        generated.append(item_record)
 
     return {"generated": generated, "remaining_slots": remaining_slots, "aborted_timeout": aborted}
 
 
 def _generate_master_if_needed(
-    job: dict[str, Any], output_dir: Path, device: str, mock_backend: bool, master_repo_id: str
+    job: dict[str, Any],
+    output_dir: Path,
+    device: str,
+    mock_backend: bool,
+    master_repo_id: str,
+    force_regen: bool = False,
 ) -> tuple[str, bool]:
     existing_master = job.get("master_image_path")
     if existing_master and Path(existing_master).exists():
@@ -506,6 +564,8 @@ def _generate_master_if_needed(
 
     master_path = output_dir / "master.png"
     master_path.parent.mkdir(parents=True, exist_ok=True)
+    if not force_regen and is_valid_png_file(master_path):
+        return str(master_path), False
     if mock_backend:
         _write_mock_png(master_path)
         return str(master_path), True
@@ -524,14 +584,18 @@ def _generate_master_if_needed(
         pipe.enable_model_cpu_offload()
 
     gen = torch.Generator(device="cpu").manual_seed(int(job["master_seed"]))
+    target_w = int(job["canvas_width"])
+    target_h = int(job["canvas_height"])
     img = pipe(
         prompt=job["style_prompt"],
-        width=int(job["canvas_width"]),
-        height=int(job["canvas_height"]),
+        width=target_w,
+        height=target_h,
         num_inference_steps=4,
         guidance_scale=1.0,
         generator=gen,
     ).images[0]
+    centering = (0.5, 0.25) if job.get("entity_kind") == "character" else (0.5, 0.5)
+    img = fit_image_aspect_preserving(img, target_w, target_h, centering=centering)
     img.save(master_path, format="PNG")
     return str(master_path), True
 
@@ -618,6 +682,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--devices", type=int, default=None, help="Override detected device count (testing/sharding).")
     parser.add_argument("--mock-backend", action="store_true", help="Write minimal valid PNG fixtures instead of invoking CUDA models.")
     parser.add_argument("--simulate-cutoff-after", type=int, default=None, help="Simulate soft timeout after N slots total.")
+    parser.add_argument("--force-regen", action="store_true", help="Ignore existing slot/master PNGs on disk and regenerate.")
     parser.add_argument("--secrets-file", default=None, help="Optional explicit path to hf_token.txt.")
     parser.add_argument("--kaggle-input-root", default=DEFAULT_KAGGLE_INPUT_ROOT, help="Root directory for Kaggle dataset mounts.")
     args = parser.parse_args(argv)
@@ -682,7 +747,7 @@ def main(argv: list[str] | None = None) -> int:
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     master_image_path, master_regenerated = _generate_master_if_needed(
-        job, output_dir, effective_devices[0], args.mock_backend, master_repo_id
+        job, output_dir, effective_devices[0], args.mock_backend, master_repo_id, force_regen=args.force_regen
     )
 
     per_shard_limits: list[int | None] = [None] * len(shards)
@@ -714,6 +779,8 @@ def main(argv: list[str] | None = None) -> int:
             "edit_base_pipeline_repo_id": edit_base_pipeline_repo_id,
             "lightning_repo_id": lightning_repo_id,
             "rembg_model": rembg_model,
+            "is_surgical_regen": bool(job.get("is_surgical_regen", False)),
+            "force_regen": bool(args.force_regen),
         }
         for i, shard in enumerate(shards)
     ]

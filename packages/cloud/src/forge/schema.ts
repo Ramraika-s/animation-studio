@@ -73,9 +73,20 @@ export const MouthAnchorSchema = z.strictObject({
 });
 export type MouthAnchor = z.infer<typeof MouthAnchorSchema>;
 
+export const CharacterSlotKindSchema = z.enum(["expression", "bust_closeup", "pose", "cg_plate"]);
+export type CharacterSlotKind = z.infer<typeof CharacterSlotKindSchema>;
+
+export const LocationLayerPathsSchema = z.strictObject({
+  background: z.string().min(1).optional(),
+  midground: z.string().min(1).optional(),
+  foreground: z.string().min(1).optional(),
+});
+export type LocationLayerPaths = z.infer<typeof LocationLayerPathsSchema>;
+
 export const ForgeSlotSchema = z.strictObject({
   slot_number: z.number().int().positive(),
   status: SlotStatusSchema,
+  slot_kind: CharacterSlotKindSchema.optional(),
   prompt_hint: z.string().min(1),
   prompt_adjustment: z.string().optional(),
   preserve_invariants: z.string().min(1).optional(),
@@ -83,6 +94,7 @@ export const ForgeSlotSchema = z.strictObject({
   detail_trigger: UltraDetailTriggerSchema.optional(),
   detail_reason: z.string().min(1).optional(),
   image_path: z.string().min(1).nullable().default(null),
+  layer_paths: LocationLayerPathsSchema.optional(),
   seed: z.number().int().nonnegative().nullable().default(null),
   revision: z.number().int().nonnegative().default(0),
   notes: z.string().optional(),
@@ -111,6 +123,8 @@ export const CharacterBibleSchema = z.strictObject({
   expressions: z
     .record(z.string().min(1), ForgeSlotSchema)
     .refine((r) => Object.keys(r).length > 0, "Character Bible must define at least one expression slot"),
+  poses: z.record(z.string().min(1), ForgeSlotSchema).optional(),
+  cg_plates: z.record(z.string().min(1), ForgeSlotSchema).optional(),
   contact_sheet_path: z.string().min(1).default("contact_sheet.png"),
   licenses: z.array(LicenseEntrySchema).default([]),
 });
@@ -148,6 +162,8 @@ export const ForgeTargetSlotSchema = z
   .strictObject({
     slot_number: z.number().int().positive(),
     slot_name: z.string().min(1),
+    slot_kind: CharacterSlotKindSchema.optional(),
+    slot_group: z.enum(["expressions", "poses", "cg_plates", "variants"]).optional(),
     prompt_hint: z.string().min(1),
     prompt_adjustment: z.string().optional(),
     preserve_invariants: z
@@ -257,11 +273,13 @@ export type ForgeJob = z.infer<typeof ForgeJobSchema>;
 export const ForgeOutputItemSchema = z.strictObject({
   slot_number: z.number().int().positive(),
   slot_name: z.string().min(1),
+  slot_group: z.enum(["expressions", "poses", "cg_plates", "variants"]).optional(),
   image_relative_path: z.string().min(1),
   seed: z.number().int().nonnegative(),
   model_used: z.string().min(1).refine((m) => !isBannedModelName(m), "Banned model in forge output"),
   quality_tier: ForgeQualityTierSchema.default("standard"),
   background_removed: z.boolean().default(false),
+  resumed_from_disk: z.boolean().optional(),
   gpu_device: z.string().optional(),
 });
 export type ForgeOutputItem = z.infer<typeof ForgeOutputItemSchema>;

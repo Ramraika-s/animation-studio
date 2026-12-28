@@ -298,6 +298,8 @@ export function verifyScene(
     // 5a. Blank / empty frame check & 16:9 static-hold ceiling check
     const hasVisualContent = Boolean(
       shot.location_image_src ||
+        shot.location_layers?.background ||
+        shot.cg_plate_src ||
         loadedLocBibles.has(shot.location_id) ||
         shot.map_overlay ||
         shot.characters.length > 0 ||
@@ -325,7 +327,7 @@ export function verifyScene(
 
     // Location check
     const locBible = loadedLocBibles.get(shot.location_id);
-    if (requiresBibles && !locBible) {
+    if (requiresBibles && !locBible && !shot.cg_plate_src) {
       errors.push(
         `Shot "${shot.shot_id}" references location "${shot.location_id}" with no Location Bible registered in scene.location_bibles`,
       );
@@ -342,18 +344,41 @@ export function verifyScene(
             `Checkpoint 2 gate failed: location "${shot.location_id}/${shot.location_variant}" status is "${variant.status}" (must be "approved")`,
           );
         }
+        const locDir = dirname(resolveAssetPath(scene.location_bibles[shot.location_id]!));
         if (variant.image_path) {
-          const locDir = dirname(resolveAssetPath(scene.location_bibles[shot.location_id]!));
           const imgFull = resolve(locDir, variant.image_path);
           if (!existsSync(imgFull)) {
             errors.push(`Missing location variant PNG for "${shot.location_id}/${shot.location_variant}": ${imgFull}`);
           }
-        } else if (requiresBibles) {
+        } else if (requiresBibles && !variant.layer_paths?.background && !shot.cg_plate_src) {
           errors.push(
             `Location "${shot.location_id}/${shot.location_variant}" has no generated image_path yet`,
           );
         }
+        if (variant.layer_paths) {
+          for (const plane of ["background", "midground", "foreground"] as const) {
+            const lp = variant.layer_paths[plane];
+            if (lp && !existsSync(resolve(locDir, lp))) {
+              errors.push(
+                `Missing location parallax layer "${plane}" for "${shot.location_id}/${shot.location_variant}": ${resolve(locDir, lp)}`,
+              );
+            }
+          }
+        }
       }
+    }
+
+    if (shot.location_layers) {
+      for (const plane of ["background", "midground", "foreground"] as const) {
+        const lp = shot.location_layers[plane];
+        if (lp && !/^(https?:\/\/|data:|blob:)/i.test(lp) && !existsSync(resolveAssetPath(lp))) {
+          errors.push(`Shot "${shot.shot_id}" missing location_layers.${plane}: ${resolveAssetPath(lp)}`);
+        }
+      }
+    }
+
+    if (shot.cg_plate_src && !/^(https?:\/\/|data:|blob:)/i.test(shot.cg_plate_src) && !existsSync(resolveAssetPath(shot.cg_plate_src))) {
+      errors.push(`Shot "${shot.shot_id}" missing cg_plate_src: ${resolveAssetPath(shot.cg_plate_src)}`);
     }
 
     // Characters check
@@ -361,30 +386,37 @@ export function verifyScene(
       const charBible = loadedCharBibles.get(ch.character_id);
       if (requiresBibles && !charBible) {
         errors.push(
-          `Shot "${shot.shot_id}" references character "${ch.character_id}" with no Character Bible registered in scene.character_bibles`,
+          `Shot "${shot.shot_id}" references character "${ch.character_id}" with no Character Bible registered in scene.character_bibles (placeholder rectangles forbidden)`,
         );
       } else if (charBible) {
-        const expr = charBible.expressions[ch.expression];
-        if (!expr) {
+        const slotKey = ch.plate_slot ?? ch.expression;
+        const slot = ch.plate_slot
+          ? charBible.poses?.[ch.plate_slot] ??
+            charBible.cg_plates?.[ch.plate_slot] ??
+            charBible.expressions[ch.plate_slot]
+          : charBible.expressions[ch.expression] ??
+            charBible.poses?.[ch.expression] ??
+            charBible.cg_plates?.[ch.expression];
+        if (!slot) {
           errors.push(
-            `Shot "${shot.shot_id}" references unknown expression "${ch.expression}" for character "${ch.character_id}"`,
+            `Shot "${shot.shot_id}" references unknown ${ch.plate_slot ? "plate_slot" : "expression"} "${slotKey}" for character "${ch.character_id}"`,
           );
         } else {
-          // Dark Romance Checkpoint 2 Gate: only approved Character expressions may render.
-          if (requiresBibles && expr.status !== "approved") {
+          // Dark Romance Checkpoint 2 Gate: only approved Character expressions/poses/CG plates may render.
+          if (requiresBibles && slot.status !== "approved") {
             errors.push(
-              `Checkpoint 2 gate failed: character "${ch.character_id}/${ch.expression}" status is "${expr.status}" (must be "approved")`,
+              `Checkpoint 2 gate failed: character "${ch.character_id}/${slotKey}" status is "${slot.status}" (must be "approved")`,
             );
           }
-          if (expr.image_path) {
+          if (slot.image_path) {
             const charDir = dirname(resolveAssetPath(scene.character_bibles[ch.character_id]!));
-            const imgFull = resolve(charDir, expr.image_path);
+            const imgFull = resolve(charDir, slot.image_path);
             if (!existsSync(imgFull)) {
-              errors.push(`Missing expression PNG for "${ch.character_id}/${ch.expression}": ${imgFull}`);
+              errors.push(`Missing character plate PNG for "${ch.character_id}/${slotKey}": ${imgFull}`);
             }
           } else if (requiresBibles) {
             errors.push(
-              `Character "${ch.character_id}/${ch.expression}" has no generated image_path yet`,
+              `Character "${ch.character_id}/${slotKey}" has no generated image_path yet (placeholder rectangles forbidden)`,
             );
           }
         }

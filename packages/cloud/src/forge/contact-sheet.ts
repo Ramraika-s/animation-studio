@@ -230,8 +230,15 @@ export async function composeBibleContactSheet(
       ? LocationBibleSchema.parse(raw)
       : CharacterBibleSchema.parse(raw);
 
-  const slotMap = bible.entity_kind === "character" ? bible.expressions : bible.variants;
-  const slots: ContactSheetSlotInput[] = Object.entries(slotMap).map(([name, slot]) => ({
+  const entries =
+    bible.entity_kind === "location"
+      ? Object.entries(bible.variants)
+      : [
+          ...Object.entries(bible.expressions),
+          ...Object.entries(bible.poses ?? {}),
+          ...Object.entries(bible.cg_plates ?? {}),
+        ];
+  const slots: ContactSheetSlotInput[] = entries.map(([name, slot]) => ({
     slotNumber: slot.slot_number,
     slotName: name,
     status: slot.status,

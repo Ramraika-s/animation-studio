@@ -311,7 +311,14 @@ export async function composeVisualQaContactSheet(options: {
         rowLabels.push(tiles[0]!);
       } else {
         const coords = Array.from({ length: cols }, (_, i) => `${i * cellW}_0`).join("|");
-        chains.push(`${tiles.join("")}xstack=inputs=${cols}:layout=${coords}[${rowKey}]`);
+        const stackW = cellW * cols;
+        if (stackW < sheetW) {
+          chains.push(
+            `${tiles.join("")}xstack=inputs=${cols}:layout=${coords},pad=${sheetW}:ih:${Math.floor((sheetW - stackW) / 2)}:0:color=0x0E1413[${rowKey}]`,
+          );
+        } else {
+          chains.push(`${tiles.join("")}xstack=inputs=${cols}:layout=${coords}[${rowKey}]`);
+        }
         rowLabels.push(`[${rowKey}]`);
       }
     };

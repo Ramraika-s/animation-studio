@@ -152,16 +152,25 @@ export function stageEpisodePublicAssets(options: {
 
   const lipsyncByCharacter: Record<string, SimpleMouthCue[]> = {};
   let primaryCharacterSrc: string | undefined;
+  let primaryCharacterId: string | undefined;
   let secondaryCharacterSrc: string | undefined;
+  let secondaryCharacterId: string | undefined;
   let backgroundSrc: string | undefined;
 
+  const resolveLocalImage = (rawSrc: string): string | null => {
+    if (/^(https?:\/\/|data:|blob:)/i.test(rawSrc)) return null;
+    const fromScene = resolveFromScene(rawSrc);
+    const fromRoot = options.workspaceRoot ? resolve(options.workspaceRoot, rawSrc) : fromScene;
+    return existsSync(fromScene) ? fromScene : existsSync(fromRoot) ? fromRoot : null;
+  };
+
   for (const shot of scene.timeline) {
-    // Location background staging (Location Bible variant OR direct shot.location_image_src)
+    // Location background + multi-plane parallax layers staging
     const locBible = locBibleCache.get(shot.location_id);
     if (locBible) {
+      const locDir = dirname(resolveFromScene(scene.location_bibles[shot.location_id]!));
       const variant = locBible.variants[shot.location_variant];
       if (variant?.image_path) {
-        const locDir = dirname(resolveFromScene(scene.location_bibles[shot.location_id]!));
         const imgFull = resolve(locDir, variant.image_path);
         if (existsSync(imgFull)) {
           const ext = extname(imgFull) || ".png";
@@ -173,47 +182,126 @@ export function stageEpisodePublicAssets(options: {
           backgroundSrc ??= rel;
         }
       }
+      if (variant?.layer_paths) {
+        const stagedLayers: { background?: string; midground?: string; foreground?: string } = {
+          ...(shot.location_layers ?? {}),
+        };
+        for (const plane of ["background", "midground", "foreground"] as const) {
+          const lp = variant.layer_paths[plane];
+          if (!lp) continue;
+          const fullPlane = resolve(locDir, lp);
+          if (existsSync(fullPlane)) {
+            const ext = extname(fullPlane) || ".png";
+            const rel = stageOnce(
+              fullPlane,
+              `locations/${safeSlug(shot.location_id)}/${safeSlug(shot.location_variant)}_${plane}${ext}`,
+            );
+            stagedLayers[plane] = rel;
+            if (plane === "background") {
+              backgroundSrc ??= rel;
+            }
+          }
+        }
+        if (Object.keys(stagedLayers).length > 0) {
+          shot.location_layers = stagedLayers;
+        }
+      }
     } else if (shot.location_image_src) {
-      const rawSrc = shot.location_image_src;
-      if (!/^(https?:\/\/|data:|blob:)/i.test(rawSrc)) {
-        const fromScene = resolveFromScene(rawSrc);
-        const fromRoot = options.workspaceRoot ? resolve(options.workspaceRoot, rawSrc) : fromScene;
-        const imgFull = existsSync(fromScene) ? fromScene : existsSync(fromRoot) ? fromRoot : null;
-        if (imgFull) {
-          const ext = extname(imgFull) || ".png";
+      const imgFull = resolveLocalImage(shot.location_image_src);
+      if (imgFull) {
+        const ext = extname(imgFull) || ".png";
+        const rel = stageOnce(
+          imgFull,
+          `locations/${safeSlug(shot.location_id)}_${safeSlug(shot.location_variant)}${ext}`,
+        );
+        shot.location_image_src = rel;
+        backgroundSrc ??= rel;
+      }
+    }
+
+    // Direct shot.location_layers overrides (if specified outside Location Bible)
+    if (shot.location_layers) {
+      for (const plane of ["background", "midground", "foreground"] as const) {
+        const rawPlane = shot.location_layers[plane];
+        if (!rawPlane) continue;
+        const fullPlane = resolveLocalImage(rawPlane);
+        if (fullPlane) {
+          const ext = extname(fullPlane) || ".png";
           const rel = stageOnce(
-            imgFull,
-            `locations/${safeSlug(shot.location_id)}_${safeSlug(shot.location_variant)}${ext}`,
+            fullPlane,
+            `locations/${safeSlug(shot.location_id)}_${safeSlug(shot.location_variant)}_${plane}${ext}`,
           );
-          shot.location_image_src = rel;
-          backgroundSrc ??= rel;
+          shot.location_layers[plane] = rel;
+          if (plane === "background") {
+            backgroundSrc ??= rel;
+          }
         }
       }
     }
 
-    // Character expression + mouth_anchor + lip-sync staging
+    // Optional full-bleed CG moment plate staging
+    if (shot.cg_plate_src) {
+      const cgFull = resolveLocalImage(shot.cg_plate_src);
+      if (cgFull) {
+        const ext = extname(cgFull) || ".png";
+        const rel = stageOnce(cgFull, `cg/${safeSlug(shot.shot_id)}${ext}`);
+        shot.cg_plate_src = rel;
+        backgroundSrc ??= rel;
+      }
+    }
+
+    // Character expression / pose / CG plate + source dimensions + mouth_anchor + lip-sync staging
     for (const ch of shot.characters) {
       const charBible = charBibleCache.get(ch.character_id);
       if (charBible) {
+        ch.source_width ??= charBible.canvas_width;
+        ch.source_height ??= charBible.canvas_height;
         if (!ch.mouth_anchor && charBible.mouth_anchor) {
           ch.mouth_anchor = { ...charBible.mouth_anchor };
         }
-        const expr = charBible.expressions[ch.expression];
-        if (expr?.image_path) {
+        const slotKey = ch.plate_slot ?? ch.expression;
+        const slot =
+          (ch.plate_slot
+            ? charBible.poses?.[ch.plate_slot] ??
+              charBible.cg_plates?.[ch.plate_slot] ??
+              charBible.expressions[ch.plate_slot]
+            : charBible.expressions[ch.expression] ??
+              charBible.poses?.[ch.expression] ??
+              charBible.cg_plates?.[ch.expression]);
+        if (slot?.image_path) {
           const charDir = dirname(resolveFromScene(scene.character_bibles[ch.character_id]!));
-          const imgFull = resolve(charDir, expr.image_path);
+          const imgFull = resolve(charDir, slot.image_path);
           if (existsSync(imgFull)) {
             const ext = extname(imgFull) || ".png";
             const rel = stageOnce(
               imgFull,
-              `characters/${safeSlug(ch.character_id)}/${safeSlug(ch.expression)}${ext}`,
+              `characters/${safeSlug(ch.character_id)}/${safeSlug(slotKey)}${ext}`,
             );
             ch.image_src = rel;
             if (!primaryCharacterSrc) {
               primaryCharacterSrc = rel;
-            } else if (!secondaryCharacterSrc && rel !== primaryCharacterSrc) {
+              primaryCharacterId = ch.character_id;
+            } else if (!secondaryCharacterSrc && ch.character_id !== primaryCharacterId) {
               secondaryCharacterSrc = rel;
+              secondaryCharacterId = ch.character_id;
             }
+          }
+        }
+      } else if (ch.image_src) {
+        const imgFull = resolveLocalImage(ch.image_src);
+        if (imgFull) {
+          const ext = extname(imgFull) || ".png";
+          const rel = stageOnce(
+            imgFull,
+            `characters/${safeSlug(ch.character_id)}/${safeSlug(ch.plate_slot ?? ch.expression)}${ext}`,
+          );
+          ch.image_src = rel;
+          if (!primaryCharacterSrc) {
+            primaryCharacterSrc = rel;
+            primaryCharacterId = ch.character_id;
+          } else if (!secondaryCharacterSrc && ch.character_id !== primaryCharacterId) {
+            secondaryCharacterSrc = rel;
+            secondaryCharacterId = ch.character_id;
           }
         }
       }
@@ -228,6 +316,19 @@ export function stageEpisodePublicAssets(options: {
           lipsyncByCharacter[ch.character_id] = parsed.mouth_cues ?? parsed.mouthCues ?? [];
         }
       }
+    }
+  }
+
+  // Fallback for single-character scenes: allow a second distinct expression/plate as secondaryCharacterSrc
+  if (!secondaryCharacterSrc && primaryCharacterSrc) {
+    for (const shot of scene.timeline) {
+      for (const ch of shot.characters) {
+        if (ch.image_src && ch.image_src !== primaryCharacterSrc && ch.character_id !== secondaryCharacterId) {
+          secondaryCharacterSrc = ch.image_src;
+          break;
+        }
+      }
+      if (secondaryCharacterSrc) break;
     }
   }
 

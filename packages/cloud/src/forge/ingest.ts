@@ -4,7 +4,7 @@ import { createEpisodeLicenseManifest } from "@animation-studio/core";
 import { assertSafeContainedPath, prepareOutputRoot } from "../kaggle/ingest.js";
 import type { KaggleQuotaGatekeeper } from "../quota/guard.js";
 import { composeBibleContactSheet } from "./contact-sheet.js";
-import { loadForgeBible, saveForgeBible } from "./manager.js";
+import { collectAllBibleSlots, loadForgeBible, saveForgeBible } from "./manager.js";
 import { ForgeOutputManifestSchema, type ForgeBible, type ForgeOutputManifest } from "./schema.js";
 
 export interface IngestForgeOutputOptions {
@@ -58,40 +58,47 @@ export async function ingestForgeOutput(
       );
     }
 
-    const slotMap = bible.entity_kind === "character" ? bible.expressions : bible.variants;
-    const slotSubdir = bible.entity_kind === "character" ? "expressions" : "variants";
-    const destDir = join(bibleDir, slotSubdir);
-    mkdirSync(destDir, { recursive: true });
+    const allSlots = collectAllBibleSlots(bible);
+    const findSlot = (slotName: string, slotGroup?: string) => {
+      if (slotGroup) {
+        const exact = allSlots.find((s) => s.group === slotGroup && s.name === slotName);
+        if (exact) return exact;
+      }
+      return allSlots.find((s) => s.name === slotName);
+    };
 
     // Validate ALL manifest slots and paths before copying any files.
     const validatedItems = manifest.items.map((item) => {
-      const slot = slotMap[item.slot_name];
-      if (!slot) {
+      const entry = findSlot(item.slot_name, item.slot_group);
+      if (!entry) {
         throw new Error(`Manifest slot "${item.slot_name}" does not exist in bible "${entityId}"`);
       }
       const srcPng = assertSafeContainedPath(rootDir, item.image_relative_path);
       if (!existsSync(srcPng)) {
         throw new Error(`Missing generated slot PNG: ${item.image_relative_path}`);
       }
-      return { item, slot, srcPng };
+      return { item, entry, srcPng };
     });
 
     const updatedSlots: string[] = [];
-    for (const { item, slot, srcPng } of validatedItems) {
+    for (const { item, entry, srcPng } of validatedItems) {
+      const slotSubdir = entry.group;
+      const destDir = join(bibleDir, slotSubdir);
+      mkdirSync(destDir, { recursive: true });
       const relDest = `${slotSubdir}/${item.slot_name}.png`;
       copyFileSync(srcPng, join(bibleDir, relDest));
 
-      slot.image_path = relDest;
-      slot.seed = item.seed;
-      slot.quality_tier = item.quality_tier;
-      slot.revision += 1;
-      slot.status = "pending"; // awaiting Checkpoint 2 human approval
+      entry.slot.image_path = relDest;
+      entry.slot.seed = item.seed;
+      entry.slot.quality_tier = item.quality_tier;
+      entry.slot.revision += 1;
+      entry.slot.status = "pending"; // awaiting Checkpoint 2 human approval
       updatedSlots.push(item.slot_name);
     }
 
-    const preservedApprovedSlots = Object.entries(slotMap)
-      .filter(([name, slot]) => slot.status === "approved" && !updatedSlots.includes(name))
-      .map(([name]) => name);
+    const preservedApprovedSlots = allSlots
+      .filter((e) => e.slot.status === "approved" && !updatedSlots.includes(e.name))
+      .map((e) => e.name);
 
     // Deduplicate and persist license records
     const existingIds = new Set(bible.licenses.map((l) => l.asset_id));

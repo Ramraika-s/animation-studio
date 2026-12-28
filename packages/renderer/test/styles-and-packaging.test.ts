@@ -18,6 +18,7 @@ import {
   clampThumbnailHeadline,
   computeBrandChromeTiming,
   computeResponsiveLayout,
+  computeScaledMouthAnchor,
   getGenreFontSpecs,
   getStylePack,
   hasStylePack,
@@ -954,5 +955,254 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
+  });
+
+  it("hardens Dark Romance thumbnails (zero HistoryPuppetSvg fallback), proportional mouth_anchor math, 9:16 cover framing, mirroring, spotlight, visual_beats, fade_black & multi-plane parallax", () => {
+    const drBrand = {
+      primary: "#8B1E2D",
+      secondary: "#C8CCD2",
+      accent: "#8B1E2D",
+      background: "#070709",
+      surface: "#1C1E22",
+      text: "#F2F4F7",
+      font_family: "Playfair Display",
+    };
+
+    // 1. Dark Romance thumbnails MUST throw on missing hero art (never fall back to HistoryPuppetSvg!)
+    assert.throws(
+      () =>
+        renderToStaticMarkup(
+          createElement(ThumbnailComposition, {
+            variant: "dramatic_closeup",
+            title: "Midnight Alibi",
+            hookText: "HE NEVER LEFT",
+            brand: drBrand,
+            stylePack: "webtoon_2_5d_drama",
+          }) as ReactElement,
+        ),
+      /primaryCharacterSrc/i,
+    );
+    assert.throws(
+      () =>
+        renderToStaticMarkup(
+          createElement(ThumbnailComposition, {
+            variant: "versus_split",
+            title: "Midnight Alibi",
+            hookText: "WHO LIES FIRST",
+            brand: drBrand,
+            stylePack: "webtoon_2_5d_drama",
+            primaryCharacterSrc: "characters/aria/neutral.png",
+          }) as ReactElement,
+        ),
+      /secondaryCharacterSrc/i,
+    );
+
+    // All 3 Dark Romance thumbnail variants render cinematic dark_romance theme with ZERO HistoryPuppetSvg
+    for (const variant of ["dramatic_closeup", "versus_split", "hook_reaction"] as const) {
+      const html = renderToStaticMarkup(
+        createElement(ThumbnailComposition, {
+          variant,
+          title: "The Velvet Contract (Season 1 Episode 1)",
+          hookText: "SIGN IN BLOOD",
+          brand: drBrand,
+          stylePack: "webtoon_2_5d_drama",
+          language: "en",
+          primaryCharacterSrc: "characters/aria/intense_glare.png",
+          secondaryCharacterSrc: "characters/kael/cold_smirk.png",
+          backgroundSrc: "locations/penthouse/rain.png",
+        }) as ReactElement,
+      );
+      assert.match(html, /data-thumbnail-theme="dark_romance"/);
+      assert.doesNotMatch(html, /oversimplified_vector|rozhestvensky/i);
+      assert.match(html, /SIGN IN BLOOD/);
+    }
+
+    // 2. Proportional mouth_anchor scaling across 16:9 contain, 9:16 cover, mirroring, and normalized coords
+    const contain16x9 = computeScaledMouthAnchor({
+      anchor: { x: 384, y: 512, scale: 1, rotation: 4 },
+      sourceWidth: 768,
+      sourceHeight: 1024,
+      boxWidth: 420,
+      boxHeight: 640,
+      objectFit: "contain",
+    });
+    assert.equal(contain16x9.x, 210);
+    assert.equal(contain16x9.y, 320);
+    assert.equal(contain16x9.visible, true);
+
+    const normalizedEquiv = computeScaledMouthAnchor({
+      anchor: { x: 0.5, y: 0.5, scale: 1, rotation: 4 },
+      sourceWidth: 768,
+      sourceHeight: 1024,
+      boxWidth: 420,
+      boxHeight: 640,
+      objectFit: "contain",
+    });
+    assert.deepEqual(normalizedEquiv, contain16x9);
+
+    const coverSplit9x16 = computeScaledMouthAnchor({
+      anchor: { x: 384, y: 384, scale: 1, rotation: 0 },
+      sourceWidth: 768,
+      sourceHeight: 1024,
+      boxWidth: 860,
+      boxHeight: 570,
+      objectFit: "cover",
+      focalX: 0.5,
+      focalY: 0.18,
+    });
+    // scale = 860/768 = 1.1197916..., drawnH = 1146.666..., offsetY = (570 - 1146.666...)*0.18 = -103.8
+    // y = -103.8 + 0.375 * 1146.666... = 326.2
+    assert.equal(coverSplit9x16.x, 430);
+    assert.ok(Math.abs(coverSplit9x16.y - 326.2) < 0.25, `got y=${coverSplit9x16.y}`);
+
+    const mirroredLeft = computeScaledMouthAnchor({
+      anchor: { x: 300, y: 512, scale: 1, rotation: 6 },
+      sourceWidth: 768,
+      sourceHeight: 1024,
+      boxWidth: 768,
+      boxHeight: 1024,
+      objectFit: "contain",
+      mirrored: true,
+    });
+    assert.equal(mirroredLeft.x, 468);
+    assert.equal(mirroredLeft.rotation, -6);
+
+    // 3. Renderer: mirroring, spotlighting, 9:16 vertical_split_screen cover, visual_beats, fade_black, multi-plane parallax & zero placeholder boxes
+    const drScene = makeTwoShotScene("webtoon_2_5d_drama", "mouth_flaps");
+    drScene.timeline[0]!.camera.transition = "fade_black";
+    drScene.timeline[0]!.camera.transition_duration_ms = 500;
+    drScene.timeline[0]!.location_layers = {
+      background: "locations/penthouse/rain_bg.png",
+      midground: "locations/penthouse/rain_mg.png",
+      foreground: "locations/penthouse/rain_fg.png",
+    };
+    drScene.timeline[0]!.cutaway_text = "THREE HOURS EARLIER";
+    drScene.timeline[0]!.visual_beats = [
+      { kind: "stamp", at_ms: 0, duration_ms: 3000, text: "ALIBI BROKEN", subtext: "PENTHOUSE 11:42 PM" },
+      { kind: "punch_zoom", at_ms: 100, duration_ms: 400, zoom_boost: 0.08 },
+    ];
+    drScene.timeline[0]!.characters[0]!.image_src = "characters/aria/shocked.png";
+    drScene.timeline[0]!.characters[1]!.image_src = "characters/kael/deadpan.png";
+
+    const wideLayout = computeResponsiveLayout({
+      aspect: "16:9",
+      characters: drScene.timeline[0]!.characters,
+      camera: drScene.timeline[0]!.camera,
+      shotProgress: 0.3,
+    });
+    const wideHtml = renderToStaticMarkup(
+      getStylePack("webtoon_2_5d_drama").renderShot({
+        scene: drScene,
+        shot: drScene.timeline[0]!,
+        frame: 6,
+        localFrame: 6,
+        timeMs: 250,
+        shotProgress: 0.3,
+        layout: wideLayout,
+        brand: drBrand,
+        lipsyncByCharacter: {
+          aria: [{ start: 0, end: 1, value: "D" }],
+          kael: [{ start: 0, end: 1, value: "D" }],
+        },
+      }) as ReactElement,
+    );
+    assert.match(wideHtml, /data-parallax-layer="background"/);
+    assert.match(wideHtml, /data-parallax-layer="midground"/);
+    assert.match(wideHtml, /data-parallax-layer="foreground"/);
+    assert.match(wideHtml, /data-facing="left"/);
+    assert.match(wideHtml, /scaleX\(-1\)/);
+    assert.match(wideHtml, /data-spotlight="active"/);
+    assert.match(wideHtml, /data-spotlight="dimmed"/);
+    assert.match(wideHtml, /data-overlay="fade-black"/);
+    assert.match(wideHtml, /data-component="cutaway-card"/);
+    assert.match(wideHtml, /ALIBI BROKEN/);
+    // Speaking character opens mouth, silent character stays closed even if cues exist
+    assert.match(wideHtml, /data-mouth-state="open"/);
+    assert.match(wideHtml, /data-mouth-state="closed"/);
+
+    // 9:16 vertical_split_screen uses objectFit: "cover" upper-body framing
+    const splitLayout = computeResponsiveLayout({
+      aspect: "9:16",
+      characters: drScene.timeline[0]!.characters,
+      reframeStrategy: "vertical_split_screen",
+      camera: drScene.timeline[0]!.camera,
+      shotProgress: 0.5,
+    });
+    const splitHtml = renderToStaticMarkup(
+      getStylePack("webtoon_2_5d_drama").renderShot({
+        scene: drScene,
+        shot: drScene.timeline[0]!,
+        frame: 12,
+        localFrame: 12,
+        timeMs: 500,
+        shotProgress: 0.5,
+        layout: splitLayout,
+        brand: drBrand,
+        lipsyncByCharacter: { aria: [{ start: 0, end: 1, value: "D" }] },
+      }) as ReactElement,
+    );
+    assert.match(splitHtml, /data-object-fit="cover"/);
+    assert.match(splitHtml, /object-position:50% 18%/);
+  });
+
+  it("offsets oversimplified_vector visual_beats to avoid map banner and split-screen face collisions in 9:16", () => {
+    const mapScene = makeTwoShotScene("oversimplified_vector", "rhubarb_mouth_flaps");
+    mapScene.timeline[0]!.visual_beats = [
+      { kind: "headline", at_ms: 0, duration_ms: 4000, text: "MIDNIGHT IN THE FOG" },
+    ];
+    const mapLayout = computeResponsiveLayout({
+      aspect: "9:16",
+      characters: [],
+      reframeStrategy: "dramatic_pan",
+      camera: mapScene.timeline[0]!.camera,
+      shotProgress: 0.25,
+    });
+    const mapHtml = renderToStaticMarkup(
+      getStylePack("oversimplified_vector").renderShot({
+        scene: mapScene,
+        shot: { ...mapScene.timeline[0]!, characters: [] },
+        frame: 6,
+        localFrame: 6,
+        timeMs: 250,
+        shotProgress: 0.25,
+        layout: mapLayout,
+        brand: BRAND,
+      }) as ReactElement,
+    );
+    const mapBeatTop = mapHtml.match(/data-component="visual-beat-overlay"[^>]*style="[^"]*top:(\d+)px/);
+    assert.ok(mapBeatTop, "expected visual-beat-overlay with numeric top style");
+    assert.ok(
+      Number(mapBeatTop[1]) >= 360,
+      `expected 9:16 map visual beat top >= 360px to clear year/stat banners, got ${mapBeatTop[1]}px`,
+    );
+
+    const splitScene = makeTwoShotScene("oversimplified_vector", "rhubarb_mouth_flaps");
+    splitScene.timeline[0]!.map_overlay = undefined;
+    splitScene.timeline[0]!.visual_beats = [
+      { kind: "stamp", at_ms: 0, duration_ms: 4000, text: "AND A CROCODILE" },
+    ];
+    const splitLayout = computeResponsiveLayout({
+      aspect: "9:16",
+      characters: splitScene.timeline[0]!.characters,
+      reframeStrategy: "vertical_split_screen",
+      camera: splitScene.timeline[0]!.camera,
+      shotProgress: 0.5,
+    });
+    assert.notEqual(splitLayout.dividerY, null);
+    const splitHtml = renderToStaticMarkup(
+      getStylePack("oversimplified_vector").renderShot({
+        scene: splitScene,
+        shot: splitScene.timeline[0]!,
+        frame: 12,
+        localFrame: 12,
+        timeMs: 500,
+        shotProgress: 0.5,
+        layout: splitLayout,
+        brand: BRAND,
+      }) as ReactElement,
+    );
+    const splitBeatTop = splitHtml.match(/data-component="visual-beat-overlay"[^>]*style="[^"]*top:(\d+)px/);
+    assert.ok(splitBeatTop, "expected visual-beat-overlay with numeric top style on split screen");
+    assert.equal(Number(splitBeatTop[1]), splitLayout.dividerY! - 58);
   });
 });

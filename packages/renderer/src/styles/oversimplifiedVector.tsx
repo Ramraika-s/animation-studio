@@ -1036,14 +1036,30 @@ function renderVisualBeatOverlays(props: {
   accentColor: string;
   displayFont: string;
   bodyFont: string;
+  hasMapOverlay?: boolean;
+  hasCutaway?: boolean;
+  dividerY?: number | null;
 }): ReactNode {
-  const { beats, localMs, shotDurationMs, isVertical, accentColor, displayFont, bodyFont } = props;
+  const {
+    beats,
+    localMs,
+    shotDurationMs,
+    isVertical,
+    accentColor,
+    displayFont,
+    bodyFont,
+    hasMapOverlay = false,
+    hasCutaway = false,
+    dividerY = null,
+  } = props;
   const activeBeats = beats.filter((b) => {
     if (b.kind === "punch_zoom") return false;
     const end = b.duration_ms ? b.at_ms + b.duration_ms : shotDurationMs;
     return localMs >= b.at_ms && localMs < end;
   });
   if (activeBeats.length === 0) return null;
+
+  const isSplitVertical = isVertical && dividerY !== null;
 
   return activeBeats.map((beat, idx) => {
     const elapsed = Math.max(0, localMs - beat.at_ms);
@@ -1055,6 +1071,13 @@ function renderVisualBeatOverlays(props: {
     if (beat.kind === "stamp") {
       const stampScale = 1.55 - 0.55 * (1 - Math.pow(1 - popIn, 3));
       const tilt = idx % 2 === 0 ? -5 : 4;
+      const top = isSplitVertical
+        ? dividerY - 58 + idx * 110
+        : hasMapOverlay
+          ? (isVertical ? 374 + idx * 114 : 108 + idx * 108)
+          : hasCutaway
+            ? (isVertical ? 540 + idx * 110 : 320 + idx * 100)
+            : (isVertical ? 232 + idx * 124 : 56 + idx * 116);
       return (
         <div
           key={`beat-stamp-${idx}-${beat.at_ms}`}
@@ -1062,7 +1085,7 @@ function renderVisualBeatOverlays(props: {
           data-beat-kind="stamp"
           style={{
             position: "absolute",
-            top: isVertical ? 232 + idx * 124 : 56 + idx * 116,
+            top,
             left: isVertical ? 68 : undefined,
             right: isVertical ? 168 : 68,
             display: "flex",
@@ -1113,6 +1136,13 @@ function renderVisualBeatOverlays(props: {
       const eased = 1 - Math.pow(1 - Math.min(1, p * 1.35), 3);
       const currentVal = Math.round(fromVal + (toVal - fromVal) * eased);
       const formatted = `${currentVal.toLocaleString("en-US")}${beat.unit ? ` ${beat.unit}` : ""}`;
+      const top = isSplitVertical
+        ? dividerY - 58 + idx * 110
+        : hasMapOverlay
+          ? (isVertical ? 374 + idx * 114 : 108 + idx * 108)
+          : hasCutaway
+            ? (isVertical ? 540 + idx * 110 : 320 + idx * 100)
+            : (isVertical ? 236 : 44);
       return (
         <div
           key={`beat-counter-${idx}-${beat.at_ms}`}
@@ -1120,7 +1150,7 @@ function renderVisualBeatOverlays(props: {
           data-beat-kind="counter"
           style={{
             position: "absolute",
-            top: isVertical ? 236 : 44,
+            top,
             left: isVertical ? 64 : 56,
             right: isVertical ? 164 : undefined,
             zIndex: 23,
@@ -1171,6 +1201,13 @@ function renderVisualBeatOverlays(props: {
     }
 
     // "headline" or "callout"
+    const top = isSplitVertical
+      ? dividerY - 58 + idx * 110
+      : hasMapOverlay
+        ? (isVertical ? 374 + idx * 114 : 108 + idx * 108)
+        : hasCutaway
+          ? (isVertical ? 540 + idx * 110 : 320 + idx * 100)
+          : (isVertical ? 240 + idx * 110 : 54 + idx * 100);
     return (
       <div
         key={`beat-${beat.kind}-${idx}-${beat.at_ms}`}
@@ -1178,7 +1215,7 @@ function renderVisualBeatOverlays(props: {
         data-beat-kind={beat.kind}
         style={{
           position: "absolute",
-          top: isVertical ? 240 + idx * 110 : 54 + idx * 100,
+          top,
           left: isVertical ? 60 : 88,
           right: isVertical ? 160 : 88,
           zIndex: 22,
@@ -1408,6 +1445,9 @@ function renderOversimplifiedShot(props: StylePackRendererProps): ReactNode {
         accentColor: brand.accent,
         displayFont: typo.displayStack,
         bodyFont: typo.bodyStack,
+        hasMapOverlay: Boolean(shot.map_overlay),
+        hasCutaway: Boolean(shot.cutaway_text),
+        dividerY: layout.dividerY,
       })}
 
       {/* Character layer with 9:16-aware focal transform origin & punch-zoom */}

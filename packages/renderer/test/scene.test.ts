@@ -563,4 +563,57 @@ describe("EpisodeSceneSchema & verify:scene anti-template + Checkpoint 2 gate", 
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("validates Dark Romance multi-pose/CG plates and multi-plane location_layers while rejecting missing plates", () => {
+    const dir = mkdtempSync(join(tmpdir(), "anim-studio-scene-dr-plates-"));
+    try {
+      const { scene, audioLibPath, charDir, locDir } = makeValidDarkRomanceScene(dir);
+      mkdirSync(join(charDir, "poses"), { recursive: true });
+      mkdirSync(join(locDir, "layers"), { recursive: true });
+      writeFileSync(join(charDir, "poses", "bust_closeup.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+      writeFileSync(join(locDir, "layers", "bg.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+      writeFileSync(join(locDir, "layers", "fg.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+
+      const charBible = JSON.parse(readFileSync(join(charDir, "character.json"), "utf8")) as Record<string, unknown>;
+      charBible.poses = {
+        bust_closeup: {
+          slot_number: 9,
+          status: "approved",
+          slot_kind: "bust_closeup",
+          prompt_hint: "intense bust closeup",
+          quality_tier: "high",
+          image_path: "poses/bust_closeup.png",
+          seed: 42,
+          revision: 1,
+        },
+      };
+      writeFileSync(join(charDir, "character.json"), JSON.stringify(charBible));
+
+      const locBible = JSON.parse(readFileSync(join(locDir, "location.json"), "utf8")) as {
+        variants: { rain: Record<string, unknown> };
+      };
+      locBible.variants.rain.layer_paths = {
+        background: "layers/bg.png",
+        foreground: "layers/fg.png",
+      };
+      writeFileSync(join(locDir, "location.json"), JSON.stringify(locBible));
+
+      const poseScene = structuredClone(scene);
+      (poseScene.timeline[0]!.characters[0] as Record<string, unknown>).plate_slot = "bust_closeup";
+      const okRes = verifyScene(poseScene, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.equal(okRes.valid, true, okRes.errors.join("\n"));
+
+      // Missing foreground parallax file MUST fail
+      locBible.variants.rain.layer_paths = {
+        background: "layers/bg.png",
+        foreground: "layers/missing_fg.png",
+      };
+      writeFileSync(join(locDir, "location.json"), JSON.stringify(locBible));
+      const badLayerRes = verifyScene(poseScene, { baseDir: dir, audioLibraryPath: audioLibPath });
+      assert.equal(badLayerRes.valid, false);
+      assert.ok(badLayerRes.errors.some((e) => /parallax layer "foreground"/i.test(e)));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
