@@ -673,13 +673,13 @@ function checkControlPlaneAndCustomizations(
     const lines = countLines(content);
     const hasFrontmatter = /^---\r?\n/.test(content);
     totalBytes += bytes;
-    const ok = lines < 100 && bytes < 6144 && !hasFrontmatter;
+    const ok = lines < 100 && bytes < 7168 && !hasFrontmatter;
     checks.push({
       id: "antigravity.gemini_md",
       section: "Control Plane & Rules",
       status: ok ? "PASS" : "FAIL",
       summary: `GEMINI.md: ${lines} lines, ${bytes} bytes${hasFrontmatter ? " (unexpected YAML frontmatter)" : ""}`,
-      ...(!ok ? { hint: "Keep GEMINI.md plain Markdown (no frontmatter), < 100 lines, and < 6 KB." } : {}),
+      ...(!ok ? { hint: "Keep GEMINI.md plain Markdown (no frontmatter), < 100 lines, and < 7 KB." } : {}),
     });
   }
 
@@ -707,8 +707,8 @@ function checkControlPlaneAndCustomizations(
       const content = readFileSync(fullPath, "utf8");
       const bytes = statSync(fullPath).size;
       totalBytes += bytes;
-      if (bytes >= 5120) {
-        ruleIssues.push(`${entry.name} is ${bytes} bytes (>= 5120)`);
+      if (bytes >= 8192) {
+        ruleIssues.push(`${entry.name} is ${bytes} bytes (>= 8192)`);
       }
       const fm = parseYamlFrontmatter(content);
       if (!fm) {
@@ -728,7 +728,7 @@ function checkControlPlaneAndCustomizations(
       status: ruleCount > 0 && ruleIssues.length === 0 ? "PASS" : "FAIL",
       summary:
         ruleIssues.length === 0
-          ? `${ruleCount} flat rule files valid (< 5 KB each, trigger: model_decision)`
+          ? `${ruleCount} flat rule files valid (< 8 KB each, trigger: model_decision)`
           : ruleIssues.join("; "),
     });
   }

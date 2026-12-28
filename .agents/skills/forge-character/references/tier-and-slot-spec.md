@@ -25,6 +25,8 @@ Every edit slot requires a non-empty **`preserve_invariants`** lock (bone struct
   - `"user_explicit_override"`
 - **Batch Cap (`ULTRA_DETAIL_BATCH_CAP_RATIO = 0.25`):** Initial batch jobs reject `> ceil(slotCount * 0.25)` `ultra_detail` slots (min 1) unless `allow_ultra_detail_cap_override: true` is explicitly approved by the user.
 
-## `mouth_anchor` & `voice_lock`
-- `voice_lock`: Locks engine, `voice_id`, and language so character voice stays identical across seasons.
-- `mouth_anchor`: Optional normalized coordinates `{ x, y, width, height }` — **mandatory** whenever the show uses `lip_sync_mode: "mouth_flaps"` (enforced by `verify:scene`).
+## `mouth_anchor`, `voice_lock`, 8-Layer Wardrobe & Edge-Clip Gate
+- `voice_lock`: Locks `Apache-2.0` engine, `voice_profile.json` reference, and language so character voice stays identical across seasons.
+- `mouth_anchor` / `hand_prop_anchor` / `ground_anchor_y` / `waist_occlusion_y`: Normalized (`0..1`) placement metrics inside local `manifest.json` (Dark Romance defaults to `"expression_swaps"`, vector `mouth_flaps` OFF unless opted in).
+- **Dark Romance 8-Layer Z-Stack (`wardrobe/`):** `hair_back`, `base_body`, `inner_garment`, `outerwear` (toggleable), `head_expression`, `hair_front`, `accessories_and_props`, `state_overlay` (`wet_rain`, `disheveled_collar_hair`, `glistening_tears`, `subtle_blush`, `obsessive_eye_shadow`), forged under neutral studio lighting for real-time `lighting_profile` relighting.
+- **Anti-Bad-Crop & Layer B Scrubbing:** Forge with **`>= 15%` canvas breathing room** prior to `birefnet-general` alpha matting; auto-reject edge-clipped sprites before Checkpoint 2 and rebuild PNGs from raw pixels (`pnginfo=None` / `magick -strip`).

@@ -1,23 +1,21 @@
 ---
 name: forge-location
-description: "[Scope: dark_romance] Creates, updates, approves, or surgically regenerates Dark Romance / 2.5D recurring Location Bibles (location.json) with lighting variants (day, night, rain) and Checkpoint 2 Contact Sheet PNGs. Use ONLY for Dark Romance 2.5D locations/backgrounds, lighting variants, or Checkpoint 2 approval/regen. Do NOT use for Comedy or History vector backdrops, character portraits, audio indexing, or full episode scripting."
+description: "[Scope: shared-forge] Creates, updates, approves, or surgically regenerates 3-plane Location Bibles, lighting variants (day, night, rain), lighting_profile definitions, and Checkpoint 2 Contact Sheet PNGs with raw-pixel PNG scrubbing. Use when forging or approving environment/background raster assets for dark_romance, history (2D inked rooms), or comedy (soft flat-cartoon interiors). Do NOT use for character portraits, audio indexing, or full episode scripting."
 ---
 
-# Forge Location Skill (`Scope: dark_romance`)
+# Forge Location Skill (`Scope: shared-forge`, Engine v2)
 
-Produce rich, atmospheric, architecturally consistent 2.5D webtoon environments with lighting/weather variants (`day`, `night`, `rain`, etc.) and a human-approved **Checkpoint 2 Contact Sheet** before episode visuals render. For variant defaults, 3-tier routing (`standard` / `high` / `ultra_detail`), `preserve_invariants`, and batch cap rules, consult [tier-and-variant-spec.md](./references/tier-and-variant-spec.md).
+Produce rich, cohesive, art-bible-faithful **3-plane environments** (`Background -> Action Plane -> Foreground Occlusion Plane` aligned to `ground_anchor_y` and `waist_occlusion_y`) with lighting/weather variants, `world_tag` era isolation, clean-room PNG scrubbing, and mandatory **universal Checkpoint 2 Contact Sheet** approval. For variant defaults, 3-tier routing, and `preserve_invariants`, consult [tier-and-variant-spec.md](./references/tier-and-variant-spec.md).
 
 ## Target Outcomes
-- **Cohesive Atmospheric Environments (`16:9` + `9:16` Ready):** Save `location.json` under `shows/<category>/series/<series_id>/locations/<location_id>/` via `createLocationBible(...)` (`style_prompt`, `master_seed`, `parallax_layers`, and variants `day`, `night`, `rain` starting `"pending"`). Render high-resolution painted backgrounds with consistent architecture, furniture, and perspective across lighting states, with focal composition that reframes cleanly into full-bleed `9:16` Shorts without losing environmental storytelling.
-- **Commercial-Safe Forge Stack (`@animation-studio/cloud`):**
-  - Master: `black-forest-labs/FLUX.2-klein-4B` (`Apache-2.0`, 4 steps, `guidance_scale=1.0`, CPU offload).
-  - Edits: `unsloth/Qwen-Image-Edit-2511-GGUF` (`qwen-image-edit-2511-Q4_K_M.gguf`, `Apache-2.0`) + `lightx2v/Qwen-Image-Edit-2511-Lightning` (`Apache-2.0`), single-process on `cuda:0`.
-  - Cloud guard: Build `forge_job.json` via `createInitialForgeJob(...)` with Kaggle T4 default `5400s` wall-clock cutoff; check `.cache/cloud/kaggle_quota.json` first and **STOP to ask the user** (`colab_fallback` vs `local`) if weekly quota is `>= 80%`.
-- **Mandatory Checkpoint 2 Review & Surgical Regen:** Unpack via `ingestForgeOutput(...)`, compose labeled `contact_sheet.png` via `composeBibleContactSheet(...)` (`4-step` / `8-step` / `HD` badges), and **STOP** for human approval. Surgically regenerate only rejected variants via `createSurgicalRegenJob(biblePath, slotOverrides)`—auto-escalating to `ultra_detail` (`checkpoint2_regen_escalation`, 32 steps) unless the user requests `"standard"` or `"high"`—without touching approved variants or `master_seed`. Re-ingest and re-present `contact_sheet.png`.
-- **Bible & Asset Sync:** Validate against `LocationBibleSchema`, approve final variants via `approveBibleSlots(...)`, update `location_bible.json`, and run `npm run sync:assets` so `assets/assets_index.json` lists `approved_variants`.
+- **Genre-Matched 3-Plane Environments (`16:9` + `9:16` Ready):**
+  - **History:** `#1C1815` sepia-inked cel-shaded 2D rooms & exteriors (`war_room`, `battleship_bridge`, `tavern`, etc.)—never realistic oil paintings or photos behind Doodle-Chibi characters.
+  - **Comedy:** Softer, lower-contrast flat/pastel everyday interiors with thinner muted outlines so `#1E1B1B` thick-outlined characters pop on mobile `9:16`.
+  - **Dark Romance:** Atmospheric Korean manhwa 3-plane parallax locations (`0.30x` / `0.60x` / `1.45x`) declaring a **`lighting_profile`** (key light direction, color temperature, shadow tint) for real-time Remotion relighting of neutral-key wardrobe layers.
+- **Sharded Storage & Metadata:** Save series-specific locations under `shows/<category>/series/<series_id>/locations/<location_id>/`; save shared locations under `assets/library/<genre>/locations/<location_id>/` (`catalog_router.json`, `<= 25`/shard, local `manifest.json` with `world_tag`, `associated_sfx[]` ambient beds, `ground_anchor_y`, `waist_occlusion_y`, and license sidecar).
+- **Commercial-Safe Forge Stack (`@animation-studio/cloud`):** `FLUX.2-klein-4B` master (`Apache-2.0`, 4 steps), `Qwen-Image-Edit-2511-GGUF` + Lightning edits (`Apache-2.0`, single-process `cuda:0`), Kaggle T4 `5400s` default cutoff, and strict 80% weekly GPU quota stop (`colab_fallback` vs `local`).
+- **Layer B Raw-Pixel PNG Scrubbing & Checkpoint 2 Gate:** Rebuild every output PNG from raw pixels (`Pillow` `pnginfo=None` or `magick -strip`) to strip `tEXt`/`iTXt`/`zTXt`/`eXIf`/`caBX` (C2PA), prompts, and seeds before staging. Compose labeled `contact_sheet.png` and **STOP** for human approval. Surgically regenerate only rejected variants (auto-escalating to `ultra_detail` `32 steps` unless overridden) without touching approved variants or `master_seed`. Update `location_bible.json` and run `npm run sync:assets`.
 
 ## Hard Never-Dos
-- **NEVER** ship solid-color voids, placeholder rectangles, warped architecture between variants, or unapproved `"pending"` / `"needs_regen"` variants in `scene.json`.
-- **NEVER** use banned models (`FLUX.2 Klein 9B` or any non-commercial checkpoint) or bypass Checkpoint 2 Contact Sheet sign-off.
-- **NEVER** omit `preserve_invariants` on edit variants or silently auto-fallback past Kaggle's 80% GPU quota guard.
-- **NEVER** load this skill when working on `comedy` or `history`.
+- **NEVER** ship solid-color voids (only Comedy `backdrop_mode: "emotion_stage"` is whitelisted), warped architecture across variants, mismatched realism-vs-vector backdrops, or unapproved `"pending"`/`"needs_regen"` variants in `scene.json`.
+- **NEVER** use banned models (`FLUX.2 Klein 9B`, non-commercial checkpoints), mix cross-era `world_tag` assets, ship unscrubbed C2PA/prompt PNGs, omit `preserve_invariants`, or bypass Kaggle's 80% quota prompt.

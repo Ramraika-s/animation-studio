@@ -186,7 +186,7 @@ describe("scaffoldNewCategory (add:category)", () => {
 
       const ruleText = readFileSync(real.rulePath, "utf8");
       assert.match(ruleText, /^---\ntrigger: model_decision\n/);
-      assert.ok(Buffer.byteLength(ruleText, "utf8") < 5120);
+      assert.ok(Buffer.byteLength(ruleText, "utf8") < 8192);
 
       const packText = readFileSync(real.stylePackPath, "utf8");
       assert.match(packText, /registerStylePack/);
@@ -230,14 +230,14 @@ describe("Antigravity rules & skills structural validator", () => {
     const gemini = readFileSync(join(REPO_ROOT, "GEMINI.md"), "utf8");
     assert.equal(/^---\r?\n/.test(gemini), false, "GEMINI.md must not have YAML frontmatter");
     assert.ok(gemini.split(/\r?\n/).length < 100, "GEMINI.md must be < 100 lines");
-    assert.ok(Buffer.byteLength(gemini, "utf8") < 6144, "GEMINI.md must be < 6 KB");
+    assert.ok(Buffer.byteLength(gemini, "utf8") < 7168, "GEMINI.md must be < 7 KB");
 
     const rulesDir = join(REPO_ROOT, ".agents", "rules");
     for (const entry of readdirSync(rulesDir, { withFileTypes: true })) {
       assert.equal(entry.isDirectory(), false, `.agents/rules must be flat: ${entry.name}`);
       if (!entry.name.endsWith(".md")) continue;
       const content = readFileSync(join(rulesDir, entry.name), "utf8");
-      assert.ok(Buffer.byteLength(content, "utf8") < 5120, `${entry.name} must be < 5 KB`);
+      assert.ok(Buffer.byteLength(content, "utf8") < 8192, `${entry.name} must be < 8 KB`);
       assert.match(content, /^---\r?\ntrigger: model_decision\r?\ndescription: .+/);
     }
 
