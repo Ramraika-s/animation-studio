@@ -144,16 +144,31 @@ export function generateColabTtsNotebook(
     makeMarkdownCell(
       `# Animation Studio — Colab TTS Fallback (\`${job.job_id}\`)\n\n` +
         `Runs **${job.pending_lines}** uncached dialogue line(s) for \`${job.episode_id}\` ` +
-        `(\`${job.category}\` / \`${job.language}\`) using strictly commercial-safe models ` +
-        `(Maya 2 Native / Orpheus 3B / Chatterbox Multilingual).\n\n` +
+        `(\`${job.category}\` / \`${job.language}\`) using the locked commercial-safe voice stack ` +
+        `(VoxCPM2 / Maya 2 Native / Dia 1.6B / Orpheus 3B / Indic Parler-TTS).\n\n` +
+        `> **Kaggle GPU Tier Note:** If running on Kaggle Web GUI instead of Colab, select **\`GPU P100\`** (` +
+        `1× quota burn) for single-GPU jobs, and reserve **\`GPU T4 x2\`** (2× burn) strictly for sharded multi-worker batches.\n\n` +
         `Click **Runtime → Change runtime type → T4 GPU**, then **Runtime → Run all**.`,
     ),
     makeCodeCell(
-      `# 1. Verify GPU availability\n!nvidia-smi`,
+      `# 1. Verify GPU availability & pin preinstalled torch CUDA ABI\n` +
+        `!nvidia-smi\n` +
+        `import importlib.metadata, os, pathlib\n` +
+        `os.environ["HF_HOME"] = "/tmp/hf_cache"\n` +
+        `os.environ["USE_TF"] = "0"\n` +
+        `os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"\n` +
+        `pins = []\n` +
+        `for pkg in ("torch", "torchaudio", "torchvision"):\n` +
+        `    try:\n` +
+        `        pins.append(f"{pkg}=={importlib.metadata.version(pkg)}")\n` +
+        `    except importlib.metadata.PackageNotFoundError:\n` +
+        `        pass\n` +
+        `pathlib.Path("/tmp/torch_constraints.txt").write_text("\\n".join(pins) + "\\n", encoding="utf-8")\n` +
+        `print("Pinned:", ", ".join(pins))`,
     ),
     makeCodeCell(
-      `# 2. Install commercial-safe runtime dependencies\n` +
-        `!pip install -q torch torchaudio transformers accelerate soundfile snac faster-whisper parler-tts huggingface_hub`,
+      `# 2. Install commercial-safe runtime dependencies (ABI-pinned)\n` +
+        `!pip install -q -c /tmp/torch_constraints.txt transformers accelerate soundfile snac faster-whisper parler-tts huggingface_hub`,
     ),
     makeHfTokenSetupCell(),
     makeCodeCell(

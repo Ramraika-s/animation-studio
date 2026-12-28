@@ -2,16 +2,16 @@
 
 Pure static lookup tables offloaded from `.agents/rules/*.md` so binding rules stay focused on Outcomes, Craft Standards, and Hard Never-Dos.
 
-## 1. Commercial-Safe v2 TTS Model Roster (`Apache-2.0`, Zero Attribution Clutter)
+## 1. Final Locked Commercial-Safe TTS Model Roster
 | Model | Repo ID | License | Primary Studio Role | Key Capabilities |
 |---|---|---|---|---|
-| **VoxCPM2 (2B)** | `openbmb/VoxCPM2` | `Apache-2.0` | Primary All-Rounder (EN + HI / Hinglish) | Native `48 kHz`, 30 languages, Voice Design & controllable cloning |
-| **Qwen3-TTS (1.7B)** | `Qwen/Qwen3-TTS-12Hz-1.7B-*` | `Apache-2.0` | Primary EN Narrator & Character Acting | `VoiceDesign` / `Base` / `CustomVoice`, 3s voice cloning, per-line direction |
+| **VoxCPM2 (2B)** | `openbmb/VoxCPM2` | `Apache-2.0` | Primary History & Dark Romance | Native `48 kHz`; Controllable Cloning default (`denoise=False`, `cfg_value` `1.5–1.8`, `inference_timesteps=15`, `retry_badcase=True`) + opt-in Hi-Fi Continuation |
+| **Maya 2 Native** | `maya-research/maya2-native` | `Apache-2.0` weights + `CC-BY-4.0` Mimi codec | Primary Comedy (HI / Hinglish / Indian EN) | `24 kHz` -> `48 kHz`; 20 built-in voices, zero-shot cloning, optional LoRA hook, mandatory text normalization; auto 1-line `CC-BY-4.0` Mimi credit |
 | **Dia 1.6B** | `nari-labs/dia` | `Apache-2.0` | 2-Character Banter & Cold-Open Skits | Single-pass `[S1]`/`[S2]` dialogue with `(laughs)`, `(sighs)`, `(coughs)` |
-| **Orpheus 3B** | `unsloth/orpheus-3b-0.1-ft` | `Apache-2.0` | Proven EN Backup (Kaggle + local `llama.cpp` `Q8_0`) | Hardened in `kaggle_tts_worker.py` (`5400s` cutoff, CUDA-13 guard) |
-| **Indic Parler-TTS** | `ai4bharat/indic-parler-tts` | `Apache-2.0` | Secondary HI / Hinglish Cast Variety | 69 named voices across 20+ Indian languages, zero attribution |
+| **Orpheus 3B** | `unsloth/orpheus-3b-0.1-ft` | `Apache-2.0` | Local / EN Backup Only | Hardened in `kaggle_tts_worker.py` + local `llama.cpp` `Q8_0` |
+| **Indic Parler-TTS** | `ai4bharat/indic-parler-tts` | `Apache-2.0` | Comedy HI / Hinglish Backup | 69 named voices across 20+ Indian languages; MUST use `attn_implementation="eager"` |
 
-## 2. Banned, Deprecated & Skipped Models (Staged Cutover)
+## 2. Banned, Deprecated & Removed-From-Default Models
 | Model / Tool | Status | Phase | Reason |
 |---|---|---|---|
 | `XTTS-v2` | **HARD BANNED** | Phase 1 | Coqui Public Model License (non-commercial) |
@@ -25,8 +25,8 @@ Pure static lookup tables offloaded from `.agents/rules/*.md` so binding rules s
 | `Kokoro-82M` | **HARD BANNED** | Phase 1 | Removed studio legacy model |
 | `FLUX.2 Klein 9B` | **HARD BANNED** | Phase 1 | Non-commercial license (use `FLUX.2 [klein] 4B`, `Apache-2.0`) |
 | `bria-rmbg` (`rmbg-1.4` / `2.0`) | **HARD BANNED** | Phase 1 | Non-commercial weights (use `rembg` with `birefnet-general`, `u2net`, `isnet-general-use`) |
-| `Chatterbox` (`MIT`) | **Banned for new work -> HARD BANNED** | Phase 1 -> **Phase 3** | Retired Aug 2026; irreversible PerTh audio watermark |
-| `Maya 2 Native` (`Apache-2.0` weights) | **SKIPPED BY DEFAULT** | Default | Mimi audio codec carries `CC-BY-4.0` attribution requirement |
+| `Chatterbox` (`MIT`) | **HARD BANNED** | Phase 3 | Retired Aug 2026; irreversible PerTh audio watermark (`11` banned models unchanged) |
+| `Qwen3-TTS` (`Apache-2.0`) | **Removed from default routing** | Pre-Phase 4 | Rejected by ear during audition (not license-banned) |
 
 ## 3. Commercial-Safe Image & Video Forge Stack
 | Role | Model / Tool | License | Target Use |

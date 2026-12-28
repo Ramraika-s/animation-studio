@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { findWorkspaceRoot, type AllowedCommercialLicense, type LanguageCode } from "@animation-studio/core";
+import {
+  AllowedCommercialLicenseSchema,
+  findWorkspaceRoot,
+  type AllowedCommercialLicense,
+  type LanguageCode,
+} from "@animation-studio/core";
 import { z } from "zod";
 import type { ResolvedVoiceLine } from "./router.js";
 
@@ -63,17 +68,7 @@ export const CachedAudioMetaSchema = z.strictObject({
   language: z.enum(["en", "hi", "hinglish"]),
   text: z.string(),
   speed: z.number().positive(),
-  license: z.enum([
-    "Apache-2.0",
-    "MIT",
-    "CC0-1.0",
-    "Public-Domain",
-    "YouTube-Audio-Library",
-    "Original-Work",
-    "Royalty-Free-Commercial",
-    "Indic-Open-Model-1.0",
-    "SIL-OFL-1.1",
-  ]),
+  license: AllowedCommercialLicenseSchema,
   source: z.enum(["human_drop_in", "character_bible_lock", "studio_config_routing"]),
   original_path: z.string().optional(),
   created_at: z.iso.datetime(),

@@ -19,8 +19,11 @@ export function isDisallowedVoiceModel(name: string): boolean {
     return true;
   }
   const normalized = name.toLowerCase().replace(/[\s._\-/:]+/g, "");
-  return /kokoro|chatterbox|maya2native|maya2/.test(normalized);
+  return /kokoro|chatterbox/.test(normalized);
 }
+
+export const VoxCpmModeSchema = z.enum(["controllable_clone", "hifi_continuation"]);
+export type VoxCpmMode = z.infer<typeof VoxCpmModeSchema>;
 
 export const CharacterVoiceLockSchema = z.strictObject({
   engine: ApprovedVoiceEngineSchema,
@@ -40,6 +43,12 @@ export const CharacterVoiceLockSchema = z.strictObject({
   reference_audio_path: z.string().min(1).optional(),
   reference_transcript: z.string().min(1).optional(),
   voice_direction: z.string().min(1).optional(),
+  voxcpm_mode: VoxCpmModeSchema.optional(),
+  cfg_value: z.number().min(0.5).max(5.0).optional(),
+  inference_timesteps: z.number().int().min(4).max(50).optional(),
+  denoise: z.boolean().optional(),
+  retry_badcase: z.boolean().optional(),
+  lora_adapter_path: z.string().min(1).optional(),
 });
 export type CharacterVoiceLock = z.infer<typeof CharacterVoiceLockSchema>;
 
@@ -56,6 +65,9 @@ export const DialogueLineSchema = z.strictObject({
   text: z.string().min(1),
   language: LanguageCodeSchema.optional(),
   emotion_tag: z.string().min(1).optional(),
+  voice_direction: z.string().min(1).optional(),
+  voxcpm_mode: VoxCpmModeSchema.optional(),
+  cfg_value: z.number().min(0.5).max(5.0).optional(),
   speed: z.number().min(0.5).max(2.0).default(1.0),
   pause_after_ms: z.number().int().nonnegative().default(250),
   two_speaker: z.boolean().optional(),
@@ -89,6 +101,12 @@ export interface ResolvedVoiceLine {
   referenceAudioPath: string | null;
   referenceTranscript: string | null;
   voiceDirection: string | null;
+  voxcpmMode: VoxCpmMode | null;
+  cfgValue: number | null;
+  inferenceTimesteps: number | null;
+  denoise: boolean | null;
+  retryBadcase: boolean | null;
+  loraAdapterPath: string | null;
   altTexts: DialogueAltTexts | null;
 }
 
@@ -143,6 +161,12 @@ export function resolveVoiceForLine(
       referenceAudioPath: null,
       referenceTranscript: null,
       voiceDirection: null,
+      voxcpmMode: null,
+      cfgValue: null,
+      inferenceTimesteps: null,
+      denoise: null,
+      retryBadcase: null,
+      loraAdapterPath: null,
       altTexts: line.alt_texts ?? null,
     };
   }
@@ -197,7 +221,18 @@ export function resolveVoiceForLine(
       customAudioPath: null,
       referenceAudioPath: lock.reference_audio_path ?? null,
       referenceTranscript: lock.reference_transcript ?? null,
-      voiceDirection: lock.voice_direction ?? null,
+      voiceDirection: line.voice_direction ?? lock.voice_direction ?? null,
+      voxcpmMode:
+        lock.engine === "voxcpm2"
+          ? (line.voxcpm_mode ?? lock.voxcpm_mode ?? "controllable_clone")
+          : null,
+      cfgValue:
+        lock.engine === "voxcpm2" ? (line.cfg_value ?? lock.cfg_value ?? 1.65) : null,
+      inferenceTimesteps:
+        lock.engine === "voxcpm2" ? (lock.inference_timesteps ?? 15) : null,
+      denoise: lock.engine === "voxcpm2" ? (lock.denoise ?? false) : null,
+      retryBadcase: lock.engine === "voxcpm2" ? (lock.retry_badcase ?? true) : null,
+      loraAdapterPath: lock.lora_adapter_path ?? null,
       altTexts: line.alt_texts ?? null,
     };
   }
@@ -242,7 +277,13 @@ export function resolveVoiceForLine(
       customAudioPath: null,
       referenceAudioPath: null,
       referenceTranscript: null,
-      voiceDirection: null,
+      voiceDirection: line.voice_direction ?? null,
+      voxcpmMode: null,
+      cfgValue: null,
+      inferenceTimesteps: null,
+      denoise: null,
+      retryBadcase: null,
+      loraAdapterPath: null,
       altTexts: line.alt_texts ?? null,
     };
   }
@@ -292,7 +333,14 @@ export function resolveVoiceForLine(
     customAudioPath: null,
     referenceAudioPath: null,
     referenceTranscript: null,
-    voiceDirection: null,
+    voiceDirection: line.voice_direction ?? null,
+    voxcpmMode:
+      route.engine === "voxcpm2" ? (line.voxcpm_mode ?? "controllable_clone") : null,
+    cfgValue: route.engine === "voxcpm2" ? (line.cfg_value ?? 1.65) : null,
+    inferenceTimesteps: route.engine === "voxcpm2" ? 15 : null,
+    denoise: route.engine === "voxcpm2" ? false : null,
+    retryBadcase: route.engine === "voxcpm2" ? true : null,
+    loraAdapterPath: null,
     altTexts: line.alt_texts ?? null,
   };
 }

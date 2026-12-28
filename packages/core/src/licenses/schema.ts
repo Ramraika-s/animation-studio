@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { CategoryIdSchema, LanguageCodeSchema } from "../config/schema.js";
 
+export const MAYA2_MIMI_ATTRIBUTION =
+  "Audio codec: Kyutai Mimi (CC-BY-4.0), used by Maya 2 Native (Apache-2.0)." as const;
+
 export const ALLOWED_COMMERCIAL_LICENSES = [
   "Apache-2.0",
   "MIT",
@@ -11,6 +14,7 @@ export const ALLOWED_COMMERCIAL_LICENSES = [
   "Royalty-Free-Commercial",
   "Indic-Open-Model-1.0",
   "SIL-OFL-1.1",
+  "CC-BY-4.0",
 ] as const;
 
 export const AllowedCommercialLicenseSchema = z.enum(ALLOWED_COMMERCIAL_LICENSES);
@@ -108,6 +112,13 @@ export const LicenseEntrySchema = z
     notes: z.string().optional(),
   })
   .superRefine((val, ctx) => {
+    if (val.license === "CC-BY-4.0" && (!val.attribution_required || !val.attribution_text)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["attribution_text"],
+        message: "CC-BY-4.0 entries require attribution_required: true and attribution_text",
+      });
+    }
     if (val.attribution_required && !val.attribution_text) {
       ctx.addIssue({
         code: "custom",

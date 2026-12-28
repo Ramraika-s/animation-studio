@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import {
+  MAYA2_MIMI_ATTRIBUTION,
   StudioConfigSchema,
   findWorkspaceRoot,
   loadStudioConfig,
@@ -37,10 +38,13 @@ describe("studio_config.json & loader", () => {
       "colab_fallback",
       "local",
     ]);
-    assert.equal(config.voice_routing.kaggle.en.engine, "qwen3_tts");
-    assert.equal(config.voice_routing.kaggle.hi.engine, "voxcpm2");
-    assert.equal(config.voice_routing.kaggle.hinglish.engine, "voxcpm2");
+    assert.equal(config.voice_routing.kaggle.en.engine, "voxcpm2");
+    assert.equal(config.voice_routing.kaggle.hi.engine, "maya2_native");
+    assert.equal(config.voice_routing.kaggle.hinglish.engine, "maya2_native");
+    assert.equal(config.voice_routing.kaggle.hi.required_attribution, MAYA2_MIMI_ATTRIBUTION);
+    assert.equal(config.voice_routing.kaggle.hinglish.required_attribution, MAYA2_MIMI_ATTRIBUTION);
     assert.equal(config.voice_routing.local.en.engine, "orpheus_3b");
+    assert.deepEqual(config.voice_routing.local.en.fallback_engines, ["voxcpm2"]);
     assert.equal(config.voice_routing.local.hi.engine, "indic_parler_tts");
     assert.equal(config.voice_routing.local.hinglish.engine, "indic_parler_tts");
     assert.equal(config.global.kaggle.secrets_dataset_slug, "animation-studio-secrets");
@@ -59,6 +63,8 @@ describe("studio_config.json & loader", () => {
       "ACE-Step/acestep-v15-xl-turbo-diffusers",
     );
     assert.equal(config.model_registry.voice.voxcpm2.repo_id, "openbmb/VoxCPM2");
+    assert.equal(config.model_registry.voice.maya2_native.repo_id, "maya-research/maya2-native");
+    assert.equal(config.model_registry.voice.maya2_native.required_attribution, MAYA2_MIMI_ATTRIBUTION);
     assert.equal(config.model_registry.voice.qwen3_tts.repo_id, "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign");
     assert.equal(config.model_registry.voice.dia_1_6b.repo_id, "nari-labs/dia");
     assert.equal(config.model_registry.voice.orpheus_3b.repo_id, "canopylabs/orpheus-3b-0.1-ft");
@@ -96,8 +102,8 @@ describe("studio_config.json & loader", () => {
       "u2net",
       "isnet-general-use",
     ]);
-    assert.equal(config.voice_routing.kaggle.en.repo_id, "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign");
-    assert.equal(config.voice_routing.kaggle.hi.repo_url, "https://huggingface.co/openbmb/VoxCPM2");
+    assert.equal(config.voice_routing.kaggle.en.repo_id, "openbmb/VoxCPM2");
+    assert.equal(config.voice_routing.kaggle.hi.repo_url, "https://huggingface.co/maya-research/maya2-native");
     assert.equal(config.global.strict_commercial_licenses, true);
 
     const unburnedPresets = {
@@ -234,6 +240,24 @@ describe("studio_config.json & loader", () => {
             en: {
               ...valid.voice_routing.kaggle.en,
               repo_id: "someone/other-repo",
+            },
+          },
+        },
+      }).success,
+      false,
+    );
+
+    // Rejects missing/mismatched required_attribution vs model_registry
+    assert.equal(
+      StudioConfigSchema.safeParse({
+        ...valid,
+        voice_routing: {
+          ...valid.voice_routing,
+          kaggle: {
+            ...valid.voice_routing.kaggle,
+            hinglish: {
+              ...valid.voice_routing.kaggle.hinglish,
+              required_attribution: undefined,
             },
           },
         },

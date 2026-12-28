@@ -4,6 +4,7 @@ import {
   ALLOWED_COMMERCIAL_LICENSES,
   BANNED_NON_COMMERCIAL_MODELS,
   LicenseEntrySchema,
+  MAYA2_MIMI_ATTRIBUTION,
   createEpisodeLicenseManifest,
   isBannedModelName,
   isCommercialSafeLicense,
@@ -24,19 +25,28 @@ function baseEntry(overrides: Record<string, unknown> = {}) {
 }
 
 describe("license ledger security", () => {
-  it("accepts all 9 commercial-safe licenses (incl. Royalty-Free-Commercial, Indic-Open-Model-1.0, SIL-OFL-1.1) and valid attribution", () => {
-    assert.equal(ALLOWED_COMMERCIAL_LICENSES.length, 9);
+  it("accepts all 10 commercial-safe licenses (incl. CC-BY-4.0 w/ required attribution) and rejects CC-BY-4.0 without attribution", () => {
+    assert.equal(ALLOWED_COMMERCIAL_LICENSES.length, 10);
     assert.equal(isCommercialSafeLicense("Royalty-Free-Commercial"), true);
     assert.equal(isCommercialSafeLicense("Indic-Open-Model-1.0"), true);
     assert.equal(isCommercialSafeLicense("SIL-OFL-1.1"), true);
+    assert.equal(isCommercialSafeLicense("CC-BY-4.0"), true);
     const entries = ALLOWED_COMMERCIAL_LICENSES.map((license, idx) => {
       assert.equal(isCommercialSafeLicense(license), true);
+      const needsAttr = idx === 0 || license === "CC-BY-4.0";
       return {
         ...baseEntry({
           asset_id: `ok_${idx}`,
           name: `Approved Asset ${idx}`,
-          attribution_required: idx === 0,
-          ...(idx === 0 ? { attribution_text: "Credit: Approved Creator (Apache-2.0)" } : {}),
+          attribution_required: needsAttr,
+          ...(needsAttr
+            ? {
+                attribution_text:
+                  license === "CC-BY-4.0"
+                    ? MAYA2_MIMI_ATTRIBUTION
+                    : "Credit: Approved Creator (Apache-2.0)",
+              }
+            : {}),
         }),
         license,
       };
@@ -50,6 +60,18 @@ describe("license ledger security", () => {
     });
     assert.equal(manifest.commercial_safe, true);
     assert.equal(manifest.entries.length, ALLOWED_COMMERCIAL_LICENSES.length);
+
+    // CC-BY-4.0 MUST fail without attribution_required: true & attribution_text
+    assert.equal(
+      LicenseEntrySchema.safeParse(baseEntry({ license: "CC-BY-4.0" })).success,
+      false,
+    );
+    assert.equal(
+      LicenseEntrySchema.safeParse(
+        baseEntry({ license: "CC-BY-4.0", attribution_required: true }),
+      ).success,
+      false,
+    );
   });
 
   it("rejects empty, unknown, non-commercial, and Coqui licenses", () => {

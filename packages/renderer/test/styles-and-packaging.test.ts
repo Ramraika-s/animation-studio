@@ -27,7 +27,12 @@ import {
   stylizeCaptionProfanity,
   type EpisodeScene,
 } from "../src/index.js";
-import { INDIC_SPEAK_ATTRIBUTION, formatYouTubeTimestamp, generateYouTubeMetadata } from "../src/packaging/metadata.js";
+import {
+  INDIC_SPEAK_ATTRIBUTION,
+  MAYA2_MIMI_ATTRIBUTION,
+  formatYouTubeTimestamp,
+  generateYouTubeMetadata,
+} from "../src/packaging/metadata.js";
 import { buildVaapiFfmpegArgs, reencodeWithVaapi, renderEpisodePipeline } from "../src/render/pipeline.js";
 import { stageEpisodePublicAssets, stageGenreFontsIntoPublic } from "../src/render/staging.js";
 import {
@@ -454,6 +459,30 @@ describe("style packs, SVG ID uniqueness, asset staging, VA-API safety & packagi
     });
     const metaWith = generateYouTubeMetadata({ scene, brandProfile: comedyBrand, licenses: indicLic });
     assert.equal(metaWith.description.includes(INDIC_SPEAK_ATTRIBUTION), true);
+    assert.equal(metaWith.description.includes(MAYA2_MIMI_ATTRIBUTION), false);
+
+    // With Maya 2 Native -> CC-BY-4.0 Kyutai Mimi codec credit MUST be appended automatically
+    const mayaLic = createEpisodeLicenseManifest({
+      episode_id: "ep_with_maya2",
+      category: "comedy",
+      entries: [
+        {
+          asset_id: "maya2_native",
+          kind: "voice_model",
+          name: "Maya 2 Native",
+          provider_or_author: "Maya Research",
+          license: "Apache-2.0",
+          source_url: "https://huggingface.co/maya-research/maya2-native",
+          attribution_required: true,
+          attribution_text: MAYA2_MIMI_ATTRIBUTION,
+          verified_at: "2026-12-27T00:00:00.000Z",
+        },
+      ],
+    });
+    const metaWithMaya = generateYouTubeMetadata({ scene, brandProfile: comedyBrand, licenses: mayaLic });
+    assert.equal(metaWithMaya.description.includes(MAYA2_MIMI_ATTRIBUTION), true);
+    assert.equal(metaWithMaya.description.includes(INDIC_SPEAK_ATTRIBUTION), false);
+    assert.equal(metaWithout.description.includes(MAYA2_MIMI_ATTRIBUTION), false);
   });
 
   it("renders BrandChrome IntroSting + OutroEndScreen cleanly on 16:9 with empty channel_name and omits on 9:16 Shorts", () => {

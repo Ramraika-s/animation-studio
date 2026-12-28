@@ -1,9 +1,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import type { BrandProfile, EpisodeLicenseManifest } from "@animation-studio/core";
+import {
+  MAYA2_MIMI_ATTRIBUTION,
+  type BrandProfile,
+  type EpisodeLicenseManifest,
+} from "@animation-studio/core";
 import { z } from "zod";
 import { getEpisodeDurationMs, type EpisodeScene } from "../scene/schema.js";
 
+export { MAYA2_MIMI_ATTRIBUTION };
 export const INDIC_SPEAK_ATTRIBUTION = "Built with Indic-Speak from Bodhan AI / AI4Bharat." as const;
 
 export const YouTubeMetadataSchema = z.strictObject({
@@ -62,6 +67,18 @@ export function licenseManifestUsesIndicSpeak(
       entry.license === "Indic-Open-Model-1.0" ||
       /indic[\s_-]?speak/i.test(entry.name) ||
       /bodhan-ai\/indic-speak/i.test(entry.source_url ?? ""),
+  );
+}
+
+export function licenseManifestUsesMaya2Native(
+  manifest: Pick<EpisodeLicenseManifest, "entries"> | null | undefined,
+): boolean {
+  if (!manifest?.entries) return false;
+  return manifest.entries.some(
+    (entry) =>
+      /maya[\s_-]?2[\s_-]?native/i.test(entry.name) ||
+      /maya-research\/maya2-native/i.test(entry.source_url ?? "") ||
+      /kyutai\s+mimi/i.test(entry.attribution_text ?? ""),
   );
 }
 
@@ -153,6 +170,9 @@ export function generateYouTubeMetadata(options: {
   });
   if (licenseManifestUsesIndicSpeak(licenses)) {
     descriptionLines.push("", INDIC_SPEAK_ATTRIBUTION);
+  }
+  if (licenseManifestUsesMaya2Native(licenses)) {
+    descriptionLines.push("", MAYA2_MIMI_ATTRIBUTION);
   }
 
   const description = descriptionLines.join("\n");

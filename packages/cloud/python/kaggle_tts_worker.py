@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Split-GPU TTS worker for Kaggle T4 x 2 (degrades cleanly to single GPU on Colab).
+"""Split-GPU TTS worker for Kaggle (GPU P100 1x for single-GPU; GPU T4 x2 2x strictly
+for sharded multi-worker batch jobs actively splitting cuda:0 + cuda:1).
 
 Consumes `dialogue_job.json` exported by `@animation-studio/audio`, shards
 uncached lines across available CUDA devices (`cuda:0`, `cuda:1`) using Python
@@ -7,13 +8,16 @@ uncached lines across available CUDA devices (`cuda:0`, `cuda:1`) using Python
 enforces a strict commercial-safe voice allowlist + internal wall-clock cutoff,
 and writes `output_manifest.json` (including `remaining_hashes` on partial runs).
 
-Real zero-stub inference backends (Apache-2.0 primary stack):
-  - voxcpm2: `openbmb/VoxCPM2` (native 48 kHz EN + HI/Hinglish + cloning)
-  - qwen3_tts: `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` (English acting + 3s cloning)
-  - dia_1_6b: `nari-labs/dia` (2-speaker cold-open banter)
-  - orpheus_3b: Transformers `AutoModelForCausalLM` + `snac` decoder (English backup)
-  - indic_parler_tts: `ai4bharat/indic-parler-tts` (Hindi/Hinglish variety)
-  - indic_speak: `bodhan-ai/indic-speak` (strips unsupported emotion tags)
+Final locked studio voice architecture:
+  - voxcpm2: `openbmb/VoxCPM2` (Apache-2.0, native 48 kHz; History & Dark Romance primary)
+      Default Controllable Voice Cloning (`reference_wav_path`, `denoise=False`, `cfg_value` 1.5-1.8,
+      `inference_timesteps=15`, `retry_badcase=True`) + opt-in Hi-Fi Continuation Mode.
+  - maya2_native: `maya-research/maya2-native` (24 kHz -> resampled 48 kHz; Comedy HI/Hinglish primary;
+      mandatory spoken-word text normalization + 1-line CC-BY-4.0 Kyutai Mimi codec credit).
+  - dia_1_6b: `nari-labs/dia` (Apache-2.0, 2-speaker cold-open banter).
+  - orpheus_3b: Transformers `AutoModelForCausalLM` + `snac` decoder (Apache-2.0, local/EN backup).
+  - indic_parler_tts: `ai4bharat/indic-parler-tts` (Apache-2.0, Comedy backup; attn_implementation="eager").
+  - indic_speak: `bodhan-ai/indic-speak` (Indic-Open-Model-1.0, strips unsupported emotion tags).
   - alignment: `faster_whisper.WhisperModel(..., compute_type="float16", word_timestamps=True)`
     with `maya-research/maya-transcribe` strictly for Hinglish/Devanagari transcript refinement.
 """
@@ -22,27 +26,34 @@ from __future__ import annotations
 
 import os
 
-# Protect Kaggle's 20 GB /kaggle/working disk cap BEFORE ML/HF imports
+# Protect Kaggle's 20 GB /kaggle/working disk cap & disable TF BEFORE ML/HF imports
 os.environ["HF_HOME"] = "/tmp/hf_cache"
 os.environ["HUGGINGFACE_HUB_CACHE"] = "/tmp/hf_cache/hub"
+os.environ.setdefault("TMPDIR", "/tmp")
+os.environ["USE_TF"] = "0"
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
 
 import argparse
 import ctypes
 from datetime import datetime, timezone
 import gc
+import importlib.metadata
 import json
 import math
 import multiprocessing as mp
 from pathlib import Path
 import re
 import struct
+import subprocess
 import sys
 import time
 from typing import Any
 
 SAMPLE_RATE_24K = 24000
 SAMPLE_RATE_48K = 48000
+TORCH_CONSTRAINTS_PATH = Path("/tmp/torch_constraints.txt")
 DEFAULT_INDIC_SPEAK_SPEAKER = "Amit"
+MAYA2_MIMI_ATTRIBUTION = "Audio codec: Kyutai Mimi (CC-BY-4.0), used by Maya 2 Native (Apache-2.0)."
 
 APPROVED_CLOUD_ENGINES: dict[str, dict[str, Any]] = {
     "voxcpm2": {
@@ -51,6 +62,14 @@ APPROVED_CLOUD_ENGINES: dict[str, dict[str, Any]] = {
         "license": "Apache-2.0",
         "repo_id": "openbmb/VoxCPM2",
         "repo_url": "https://huggingface.co/openbmb/VoxCPM2",
+    },
+    "maya2_native": {
+        "model": "Maya 2 Native",
+        "provider": "Maya Research",
+        "license": "Apache-2.0",
+        "repo_id": "maya-research/maya2-native",
+        "repo_url": "https://huggingface.co/maya-research/maya2-native",
+        "required_attribution": MAYA2_MIMI_ATTRIBUTION,
     },
     "qwen3_tts": {
         "model": "Qwen3-TTS 1.7B",
@@ -133,6 +152,158 @@ BANNED_TOKENS = (
 
 BANNED_PATTERNS = (re.compile(r"bria[a-z0-9]{0,6}rmbg"),)
 _INLINE_TAG_RE = re.compile(r"\[([^\[\]]+)\]")
+
+
+def write_torch_constraints(path: Path = TORCH_CONSTRAINTS_PATH) -> list[str]:
+    """Pins preinstalled torch/torchaudio/torchvision so pip never breaks Kaggle's CUDA ABI."""
+    pins: list[str] = []
+    for pkg in ("torch", "torchaudio", "torchvision"):
+        try:
+            ver = importlib.metadata.version(pkg)
+            pins.append(f"{pkg}=={ver}")
+        except importlib.metadata.PackageNotFoundError:
+            continue
+    if pins:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(pins) + "\n", encoding="utf-8")
+        print(f"[abi] Wrote {path}: {', '.join(pins)}", flush=True)
+    return pins
+
+
+def _pip_install(packages: list[str], no_deps: bool = False) -> None:
+    cmd = [sys.executable, "-m", "pip", "install", "-q"]
+    if no_deps:
+        cmd.append("--no-deps")
+    elif TORCH_CONSTRAINTS_PATH.is_file():
+        cmd.extend(["-c", str(TORCH_CONSTRAINTS_PATH)])
+    cmd.extend(packages)
+    print(f"[pip] Installing ({'no-deps' if no_deps else 'constrained'}): {' '.join(packages)}", flush=True)
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        tail = (proc.stderr or proc.stdout or "")[-700:]
+        raise RuntimeError(f"pip install failed ({proc.returncode}): {tail}")
+
+
+def _resample_to_mono_48k(audio: Any, orig_sr: int) -> Any:
+    import numpy as np  # type: ignore
+
+    if isinstance(audio, tuple):
+        audio = audio[0]
+    if hasattr(audio, "detach"):
+        arr = audio.detach().float().cpu().numpy().squeeze()
+    else:
+        arr = np.asarray(audio, dtype=np.float32).squeeze()
+    arr = np.asarray(arr, dtype=np.float32)
+    if arr.ndim > 1:
+        arr = arr.mean(axis=0 if arr.shape[0] <= 4 and arr.shape[1] > arr.shape[0] else 1)
+    arr = np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
+    sr = max(1, int(orig_sr))
+    if sr != SAMPLE_RATE_48K and arr.size > 1:
+        target_len = max(1, int(round(arr.size * SAMPLE_RATE_48K / float(sr))))
+        x_old = np.linspace(0.0, 1.0, num=arr.size, endpoint=False)
+        x_new = np.linspace(0.0, 1.0, num=target_len, endpoint=False)
+        arr = np.interp(x_new, x_old, arr).astype(np.float32)
+    return arr
+
+
+_EN_ONES = (
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+    "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+)
+_EN_TENS = ("", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+_HI_ROMAN_0_99 = (
+    "shunya", "ek", "do", "teen", "chaar", "paanch", "chhah", "saat", "aath", "nau",
+    "das", "gyarah", "barah", "terah", "chaudah", "pandrah", "solah", "satrah", "atharah", "unnees",
+    "bees", "ikkees", "baees", "teees", "chaubees", "pachchees", "chhabbees", "sattaees", "atthaees", "untees",
+    "tees", "ikattees", "battees", "taintees", "chauntees", "paintees", "chhattees", "saintees", "adtees", "untaalees",
+    "chaalees", "iktaalees", "bayaalees", "taintaalees", "chauvaalees", "paintaalees", "chhiyaalees", "saintaalees", "adtaalees", "unchaas",
+    "pachaas", "ikyaavan", "baavan", "tirpan", "chauvan", "pachpan", "chhappan", "sattaavan", "atthaavan", "unsath",
+    "saath", "iksath", "baasath", "tirsath", "chaunsath", "painsath", "chhiyasath", "sadsath", "adsath", "unhattar",
+    "sattar", "ikhattar", "bahattar", "tihattar", "chauhattar", "pachhattar", "chhihattar", "sathattar", "athhattar", "unaasi",
+    "assi", "ikyaasi", "bayaasi", "tiraasi", "chauraasi", "pachaasi", "chhiyaasi", "sataasi", "athaasi", "navaasi",
+    "nabbe", "ikyaanave", "baanave", "tiraanave", "chauraanave", "pachaanave", "chhiyaanave", "sataanave", "athaanave", "ninyaanave",
+)
+
+
+def _int_to_en_words(n: int) -> str:
+    if n < 20:
+        return _EN_ONES[n]
+    if n < 100:
+        t, r = divmod(n, 10)
+        return f"{_EN_TENS[t]} {_EN_ONES[r]}" if r else _EN_TENS[t]
+    if n < 1000:
+        h, r = divmod(n, 100)
+        return f"{_EN_ONES[h]} hundred {_int_to_en_words(r)}" if r else f"{_EN_ONES[h]} hundred"
+    if n < 1_000_000:
+        k, r = divmod(n, 1000)
+        return f"{_int_to_en_words(k)} thousand {_int_to_en_words(r)}" if r else f"{_int_to_en_words(k)} thousand"
+    return " ".join(_EN_ONES[int(ch)] for ch in str(n))
+
+
+def _int_to_hi_roman_words(n: int) -> str:
+    if n < 100:
+        return _HI_ROMAN_0_99[n]
+    if n < 1000:
+        h, r = divmod(n, 100)
+        return f"{_HI_ROMAN_0_99[h]} sau {_int_to_hi_roman_words(r)}" if r else f"{_HI_ROMAN_0_99[h]} sau"
+    if n < 100_000:
+        k, r = divmod(n, 1000)
+        return f"{_int_to_hi_roman_words(k)} hazaar {_int_to_hi_roman_words(r)}" if r else f"{_int_to_hi_roman_words(k)} hazaar"
+    if n < 10_000_000:
+        lk, r = divmod(n, 100_000)
+        return f"{_int_to_hi_roman_words(lk)} lakh {_int_to_hi_roman_words(r)}" if r else f"{_int_to_hi_roman_words(lk)} lakh"
+    cr, r = divmod(n, 10_000_000)
+    return f"{_int_to_hi_roman_words(cr)} crore {_int_to_hi_roman_words(r)}" if r else f"{_int_to_hi_roman_words(cr)} crore"
+
+
+def normalize_text_for_maya2(text: str, language: str = "hinglish") -> str:
+    """Defense-in-depth spoken-word normalizer for Maya 2 Native (currencies, numbers, URLs, symbols)."""
+    is_indic = language in ("hi", "hinglish")
+
+    def _num(raw: str) -> str:
+        clean = raw.replace(",", "")
+        if "." in clean:
+            ip, fp = clean.split(".", 1)
+            dot = "dashamlav" if is_indic else "point"
+            fn = _int_to_hi_roman_words if is_indic else _int_to_en_words
+            digits = " ".join((_HI_ROMAN_0_99 if is_indic else _EN_ONES)[int(c)] for c in fp if c.isdigit())
+            return f"{fn(int(ip or 0))} {dot} {digits}".strip()
+        val = int(clean)
+        return _int_to_hi_roman_words(val) if is_indic else _int_to_en_words(val)
+
+    def _norm_seg(seg: str) -> str:
+        out = re.sub(
+            r"\b(?:https?://|www\.)\S+",
+            lambda m: re.sub(r"\s+", " ", m.group(0).replace("https://", "").replace("http://", "").replace(".", " dot ").replace("/", " slash ")).strip(),
+            seg,
+            flags=re.I,
+        )
+        out = re.sub(
+            r"(?:₹|\bRs\.?\s*|\bINR\s*)(\d[\d,]*(?:\.\d+)?)",
+            lambda m: f"{_num(m.group(1))} {'rupaye' if is_indic else ('rupee' if float(m.group(1).replace(',', '')) == 1 else 'rupees')}",
+            out,
+            flags=re.I,
+        )
+        out = re.sub(
+            r"\$(\d[\d,]*(?:\.\d+)?)",
+            lambda m: f"{_num(m.group(1))} {'dollar' if float(m.group(1).replace(',', '')) == 1 else 'dollars'}",
+            out,
+        )
+        out = re.sub(r"(\d[\d,]*(?:\.\d+)?)\s*%", lambda m: f"{_num(m.group(1))} {'pratishat' if is_indic else 'percent'}", out)
+        out = out.replace("&", " aur " if is_indic else " and ").replace("@", " at ").replace("#", " number ")
+        out = re.sub(r"\b\d[\d,]*(?:\.\d+)?\b", lambda m: _num(m.group(0)), out)
+        return out
+
+    parts: list[str] = []
+    cursor = 0
+    for match in _INLINE_TAG_RE.finditer(text):
+        if match.start() > cursor:
+            parts.append(_norm_seg(text[cursor : match.start()]))
+        parts.append(match.group(0))
+        cursor = match.end()
+    if cursor < len(text):
+        parts.append(_norm_seg(text[cursor:]))
+    return re.sub(r"\s+", " ", "".join(parts)).strip()
 
 
 def select_torch_dtype(device: str) -> Any:
@@ -467,21 +638,42 @@ def evaluate_generated_take(
     min_wpm: float = 90.0,
     max_wpm: float = 240.0,
     min_pitch_std_hz: float = 10.0,
+    language: str = "en",
+    rms: float | None = None,
+    peak: float | None = None,
 ) -> dict[str, Any]:
-    wer = _compute_wer(subtitle_text, transcript)
+    is_indic = language in ("hi", "hinglish")
+    wer = None if is_indic else _compute_wer(subtitle_text, transcript)
     words = len(_tokenize_eval_words(subtitle_text))
     wpm = round((words / duration_sec) * 60.0, 1) if duration_sec > 0 else 0.0
     glitches = _detect_spoken_tag_glitch(tts_text, subtitle_text, transcript)
     reasons: list[str] = []
-    if wer > max_wer:
+    if not is_indic and wer is not None and wer > max_wer:
         reasons.append(f"WER {wer:.3f} > {max_wer:.3f}")
+    if is_indic and duration_sec < 1.5:
+        reasons.append(f"duration too short ({duration_sec:.2f}s < 1.5s)")
+    if rms is not None and rms < 0.01:
+        reasons.append(f"near-silent RMS {rms:.4f} < 0.01")
+    if peak is not None and peak < 0.05:
+        reasons.append(f"low peak amplitude {peak:.4f} < 0.05")
     if glitches:
         reasons.append(f"spoken-tag glitch: {', '.join(glitches)}")
     if words >= 4 and (wpm < min_wpm or wpm > max_wpm):
         reasons.append(f"WPM {wpm} outside [{min_wpm}, {max_wpm}]")
     if pitch_std_hz < min_pitch_std_hz:
         reasons.append(f"flat pitch variance {pitch_std_hz:.1f} Hz < {min_pitch_std_hz:.1f} Hz")
-    return {"pass": len(reasons) == 0, "wer": wer, "wpm": wpm, "spoken_tag_glitches": glitches, "reasons": reasons}
+    return {
+        "pass": len(reasons) == 0,
+        "wer": wer,
+        "wer_mode": "hinglish_sanity" if is_indic else "exact_en",
+        "wpm": wpm,
+        "duration_sec": round(duration_sec, 2),
+        **({"rms": round(rms, 4)} if rms is not None else {}),
+        **({"peak": round(peak, 4)} if peak is not None else {}),
+        "pitch_std_hz": round(pitch_std_hz, 2),
+        "spoken_tag_glitches": glitches,
+        "reasons": reasons,
+    }
 
 
 def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
@@ -575,17 +767,66 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
             mdl = model_cache[cache_key]
             ref_audio = line.get("reference_audio_path")
             ref_text = line.get("reference_transcript")
+            voxcpm_mode = str(line.get("voxcpm_mode") or "controllable_clone")
+            cfg_value = float(line.get("cfg_value", 1.65))
+            inference_timesteps = int(line.get("inference_timesteps", 15))
+            denoise = bool(line.get("denoise", False))
+            retry_badcase = bool(line.get("retry_badcase", True))
             prompt_text = str(line["text"]).strip()
-            direction = line.get("voice_direction")
-            if direction:
-                prompt_text = f"({direction}) {prompt_text}"
+            direction = str(line.get("voice_direction") or "").strip()
+
+            gen_kwargs: dict[str, Any] = {
+                "cfg_value": cfg_value,
+                "inference_timesteps": inference_timesteps,
+                "denoise": denoise,
+                "retry_badcase": retry_badcase,
+            }
+            if voxcpm_mode == "hifi_continuation" and ref_audio and ref_text:
+                # Hi-Fi Continuation Mode: exact cadence matching (VoxCPM2 ignores parenthesized tags here)
+                gen_kwargs["text"] = prompt_text
+                gen_kwargs["prompt_wav_path"] = ref_audio
+                gen_kwargs["prompt_text"] = ref_text
+                gen_kwargs["reference_wav_path"] = ref_audio
+            else:
+                # Default Controllable Voice Cloning: parenthesized emotion/pace direction + reference_wav_path
+                if direction:
+                    dir_clean = direction.strip("()")
+                    prompt_text = f"({dir_clean}) {prompt_text}"
+                gen_kwargs["text"] = prompt_text
+                if ref_audio:
+                    gen_kwargs["reference_wav_path"] = ref_audio
             with torch.no_grad():
-                audio = mdl.generate(
-                    text=prompt_text,
-                    prompt_wav_path=ref_audio if ref_audio else None,
-                    prompt_text=ref_text if ref_text else None,
-                )
+                audio = mdl.generate(**gen_kwargs)
             _save_wav_array(audio, wav_path, sample_rate=SAMPLE_RATE_48K)
+        elif engine == "maya2_native":
+            from maya3 import Maya3TTS  # type: ignore  # pragma: no cover
+
+            cache_key = f"maya2_native:{repo_id}"
+            if cache_key not in model_cache:
+                model_cache[cache_key] = Maya3TTS.from_pretrained(repo_id, max_seats=1)
+            tts = model_cache[cache_key]
+            voice_id = str(line.get("voice_id") or "default")
+            ref_audio = line.get("reference_audio_path")
+            ref_text = line.get("reference_transcript")
+            lora_adapter = line.get("lora_adapter_path")
+            if lora_adapter:
+                if hasattr(tts, "load_lora_adapter"):
+                    tts.load_lora_adapter(lora_adapter)
+                elif hasattr(tts, "set_lora"):
+                    tts.set_lora(lora_adapter)
+            if ref_audio and ref_text and hasattr(tts, "register_voice"):
+                tts.register_voice(voice_id, ref_audio, ref_text)
+            line_lang = str(line.get("language") or "hinglish")
+            maya_lang = "hi" if line_lang in ("hi", "hinglish") else "en"
+            normalized_text = normalize_text_for_maya2(str(line["text"]), line_lang)
+            audio = tts.generate(
+                normalized_text,
+                lang=maya_lang,
+                voice=voice_id,
+                normalize=True,
+            )
+            audio_48k = _resample_to_mono_48k(audio, SAMPLE_RATE_24K)
+            _save_wav_array(audio_48k, wav_path, sample_rate=SAMPLE_RATE_48K)
         elif engine == "qwen3_tts":
             import torch  # type: ignore  # pragma: no cover
             from qwen_tts import Qwen3TTSModel  # type: ignore  # pragma: no cover
@@ -702,7 +943,11 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
 
             cache_key = f"indic_parler:{repo_id}"
             if cache_key not in model_cache:
-                mdl = ParlerTTSForConditionalGeneration.from_pretrained(repo_id).to(runtime_device)
+                # MUST use attn_implementation="eager" — NEVER "sdpa" on T5EncoderModel
+                mdl = ParlerTTSForConditionalGeneration.from_pretrained(
+                    repo_id,
+                    attn_implementation="eager",
+                ).to(runtime_device)
                 tok = AutoTokenizer.from_pretrained(repo_id)
                 desc_tok = AutoTokenizer.from_pretrained(mdl.config.text_encoder._name_or_path)
                 model_cache[cache_key] = (mdl, tok, desc_tok)
@@ -714,7 +959,8 @@ def _synthesize_shard(payload: dict[str, Any]) -> dict[str, Any]:
             with torch.no_grad():
                 audio = mdl.generate(input_ids=desc_ids, prompt_input_ids=prompt_ids)
             sr = int(getattr(mdl.config, "sampling_rate", 44100))
-            _save_wav_array(audio, wav_path, sample_rate=sr)
+            audio_48k = _resample_to_mono_48k(audio, sr)
+            _save_wav_array(audio_48k, wav_path, sample_rate=SAMPLE_RATE_48K)
         elif engine == "indic_speak":
             import torch  # type: ignore  # pragma: no cover
             from transformers import AutoModel, AutoTokenizer  # type: ignore  # pragma: no cover
@@ -976,6 +1222,7 @@ def main(argv: list[str] | None = None) -> int:
                 {
                     "job_id": job.get("job_id"),
                     "hf_home": os.environ["HF_HOME"],
+                    "torch_constraints_path": str(TORCH_CONSTRAINTS_PATH),
                     "devices": devices,
                     "total_pending": len(lines),
                     "shard_sizes": [len(s) for s in shards],
@@ -988,6 +1235,8 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         return 0
+
+    write_torch_constraints()
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)

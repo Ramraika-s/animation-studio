@@ -6,7 +6,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { promisify } from "node:util";
-import { createEpisodeLicenseManifest, loadStudioConfig } from "@animation-studio/core";
+import {
+  MAYA2_MIMI_ATTRIBUTION,
+  createEpisodeLicenseManifest,
+  loadStudioConfig,
+} from "@animation-studio/core";
 import {
   AudioLineCache,
   buildVoiceLicenseEntries,
@@ -18,6 +22,7 @@ import {
   ensureLocalTtsRuntime,
   exportDialogueJob,
   normalizeDialogueText,
+  normalizeTextForMaya2Native,
   planLocalTtsBootstrap,
   resolveVoiceForLine,
 } from "../src/index.js";
@@ -57,30 +62,42 @@ function createTinyWavBuffer(
 describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and job exporter", () => {
   const config = loadStudioConfig();
 
-  it("routes v2 Apache-2.0 models (incl. 2-speaker dia_1_6b + Indic-Speak attribution) and logs exact commercial licenses", () => {
+  it("routes final locked voice stack (VoxCPM2 EN, Maya 2 Native HI/Hinglish w/ Mimi credit, Dia 1.6B, Indic-Speak) and logs licenses", () => {
     const locks = {
       villain: {
         engine: "voxcpm2" as const,
         voice_id: "villain_clone_01",
         speed: 0.95,
+        reference_audio_path: "/tmp/ref_villain.wav",
+        reference_transcript: "You are too late.",
+        voxcpm_mode: "hifi_continuation" as const,
+        cfg_value: 1.7,
+        lora_adapter_path: "/tmp/lora_villain",
       },
     };
 
     const enKaggle = resolveVoiceForLine(
-      { line_id: "l1", character_id: "narrator", text: "[laughs] Wait what?" },
+      { line_id: "l1", character_id: "narrator", text: "[laughs] Wait what?", voice_direction: "low dangerous whisper" },
       { config, language: "en", computeTarget: "kaggle", characterVoiceLocks: locks },
     );
-    assert.equal(enKaggle.engine, "qwen3_tts");
-    assert.equal(enKaggle.repoId, "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign");
+    assert.equal(enKaggle.engine, "voxcpm2");
+    assert.equal(enKaggle.repoId, "openbmb/VoxCPM2");
     assert.equal(enKaggle.license, "Apache-2.0");
+    assert.equal(enKaggle.voxcpmMode, "controllable_clone");
+    assert.equal(enKaggle.cfgValue, 1.65);
+    assert.equal(enKaggle.inferenceTimesteps, 15);
+    assert.equal(enKaggle.denoise, false);
+    assert.equal(enKaggle.retryBadcase, true);
+    assert.equal(enKaggle.voiceDirection, "low dangerous whisper");
 
     const hiKaggle = resolveVoiceForLine(
-      { line_id: "l2", character_id: "hero", text: "[sighs] Arre yaar!" },
+      { line_id: "l2", character_id: "hero", text: "[sighs] Arre yaar ₹500 gaye!" },
       { config, language: "hinglish", computeTarget: "kaggle", characterVoiceLocks: locks },
     );
-    assert.equal(hiKaggle.engine, "voxcpm2");
-    assert.equal(hiKaggle.repoId, "openbmb/VoxCPM2");
+    assert.equal(hiKaggle.engine, "maya2_native");
+    assert.equal(hiKaggle.repoId, "maya-research/maya2-native");
     assert.equal(hiKaggle.license, "Apache-2.0");
+    assert.match(hiKaggle.ttsText, /paanch sau rupaye/i);
 
     const hiLocal = resolveVoiceForLine(
       { line_id: "l3", character_id: "hero", text: "[laughs] नमस्ते दोस्त!" },
@@ -122,6 +139,9 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
     assert.equal(locked.engine, "voxcpm2");
     assert.equal(locked.repoId, "openbmb/VoxCPM2");
     assert.equal(locked.license, "Apache-2.0");
+    assert.equal(locked.voxcpmMode, "hifi_continuation");
+    assert.equal(locked.cfgValue, 1.7);
+    assert.equal(locked.loraAdapterPath, "/tmp/lora_villain");
 
     const licenseEntries = buildVoiceLicenseEntries([
       enKaggle,
@@ -132,6 +152,10 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
       locked,
     ]);
     assert.ok(licenseEntries.every((e) => typeof e.source_url === "string" && e.source_url.startsWith("https://")));
+    const mayaEntry = licenseEntries.find((e) => e.name === "Maya 2 Native");
+    assert.equal(mayaEntry?.attribution_required, true);
+    assert.equal(mayaEntry?.attribution_text, MAYA2_MIMI_ATTRIBUTION);
+
     const indicEntry = licenseEntries.find((e) => e.name === "Indic-Speak");
     assert.equal(indicEntry?.attribution_required, true);
     assert.equal(
@@ -145,7 +169,8 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
       entries: licenseEntries,
     });
     assert.equal(manifest.commercial_safe, true);
-    assert.equal(manifest.entries.length, 6);
+    // enKaggle and locked share voxcpm2/en, so buildVoiceLicenseEntries deduplicates to 5 unique entries.
+    assert.equal(manifest.entries.length, 5);
   });
 
   it("hard-bans Chatterbox, rejects banned models + Kokoro-82M, and blocks cloud-primary engines locally", () => {
@@ -159,7 +184,6 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
       "black-forest-labs/FLUX.2-klein-9B",
       "ResembleAI/chatterbox",
       "chatterbox_multilingual",
-      "maya2_native",
       "Kokoro-82M",
       "hexgrad/kokoro_82m",
     ];
@@ -181,8 +205,20 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
       );
     }
     assert.throws(() => createLocalTtsAdapter("voxcpm2"), /cloud GPU primary/i);
+    assert.throws(() => createLocalTtsAdapter("maya2_native"), /cloud GPU primary/i);
     assert.throws(() => createLocalTtsAdapter("qwen3_tts"), /cloud GPU primary/i);
     assert.throws(() => createLocalTtsAdapter("dia_1_6b"), /cloud GPU primary/i);
+  });
+
+  it("normalizes numbers, dates, currencies, symbols, and URLs for Maya 2 Native while keeping inline emotion tags", () => {
+    assert.equal(
+      normalizeTextForMaya2Native("[laughs] Chai ₹500 ki hai & 10% tax!", "hinglish"),
+      "[laughs] Chai paanch sau rupaye ki hai aur das pratishat tax!",
+    );
+    assert.equal(
+      normalizeTextForMaya2Native("Paid ₹500 and $20 on 2026-05-12 at https://example.com/a", "en"),
+      "Paid five hundred rupees and twenty dollars on twelve May two thousand twenty six at example dot com slash a",
+    );
   });
 
   it("enforces interactive 80% Kaggle GPU quota prompt policy", () => {
@@ -342,9 +378,9 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
       const editedLines = lines.map((orig, idx) =>
         idx === 1 || idx === 3
           ? resolveVoiceForLine(
-              { line_id: orig.lineId, character_id: orig.characterId, text: `Edited ${idx + 1}!` },
-              { config, language: "en", computeTarget: "kaggle" },
-            )
+            { line_id: orig.lineId, character_id: orig.characterId, text: `Edited ${idx + 1}!` },
+            { config, language: "en", computeTarget: "kaggle" },
+          )
           : orig,
       );
 
@@ -378,7 +414,12 @@ describe("TTS router, normalizer, cache, lazy bootstrap, real tts_worker.py, and
         job.lines.map((l) => l.line_id),
         ["l2", "l4"],
       );
-      assert.equal(job.lines[0]?.repo_id, "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign");
+      assert.equal(job.lines[0]?.repo_id, "openbmb/VoxCPM2");
+      assert.equal(job.lines[0]?.voxcpm_mode, "controllable_clone");
+      assert.equal(job.lines[0]?.cfg_value, 1.65);
+      assert.equal(job.lines[0]?.inference_timesteps, 15);
+      assert.equal(job.lines[0]?.denoise, false);
+      assert.equal(job.lines[0]?.retry_badcase, true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

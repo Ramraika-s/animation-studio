@@ -39,6 +39,15 @@
         "supports_emotion_tags": true,
         "supports_cloning": true
       },
+      "maya2_native": {
+        "repo_id": "maya-research/maya2-native",
+        "repo_url": "https://huggingface.co/maya-research/maya2-native",
+        "license": "Apache-2.0",
+        "gated": false,
+        "supports_emotion_tags": true,
+        "supports_cloning": true,
+        "required_attribution": "Audio codec: Kyutai Mimi (CC-BY-4.0), used by Maya 2 Native (Apache-2.0)."
+      },
       "qwen3_tts": {
         "repo_id": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
         "repo_url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
@@ -146,41 +155,44 @@
   "voice_routing": {
     "kaggle": {
       "en": {
-        "engine": "qwen3_tts",
-        "model": "Qwen3-TTS 1.7B",
-        "repo_id": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
-        "repo_url": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+        "engine": "voxcpm2",
+        "model": "VoxCPM2 2B",
+        "repo_id": "openbmb/VoxCPM2",
+        "repo_url": "https://huggingface.co/openbmb/VoxCPM2",
         "license": "Apache-2.0",
-        "default_voice_id": "narrator_en_default",
+        "default_voice_id": "voxcpm2_en_default",
         "supports_emotion_tags": true,
         "fallback_engines": [
-          "voxcpm2",
           "orpheus_3b",
           "dia_1_6b"
         ]
       },
       "hi": {
-        "engine": "voxcpm2",
-        "model": "VoxCPM2 2B",
-        "repo_id": "openbmb/VoxCPM2",
-        "repo_url": "https://huggingface.co/openbmb/VoxCPM2",
+        "engine": "maya2_native",
+        "model": "Maya 2 Native",
+        "repo_id": "maya-research/maya2-native",
+        "repo_url": "https://huggingface.co/maya-research/maya2-native",
         "license": "Apache-2.0",
-        "default_voice_id": "voxcpm2_hi_default",
+        "default_voice_id": "maya2_hi_default",
         "supports_emotion_tags": true,
+        "required_attribution": "Audio codec: Kyutai Mimi (CC-BY-4.0), used by Maya 2 Native (Apache-2.0).",
         "fallback_engines": [
-          "indic_parler_tts"
+          "indic_parler_tts",
+          "voxcpm2"
         ]
       },
       "hinglish": {
-        "engine": "voxcpm2",
-        "model": "VoxCPM2 2B",
-        "repo_id": "openbmb/VoxCPM2",
-        "repo_url": "https://huggingface.co/openbmb/VoxCPM2",
+        "engine": "maya2_native",
+        "model": "Maya 2 Native",
+        "repo_id": "maya-research/maya2-native",
+        "repo_url": "https://huggingface.co/maya-research/maya2-native",
         "license": "Apache-2.0",
-        "default_voice_id": "voxcpm2_hinglish_default",
+        "default_voice_id": "maya2_hinglish_default",
         "supports_emotion_tags": true,
+        "required_attribution": "Audio codec: Kyutai Mimi (CC-BY-4.0), used by Maya 2 Native (Apache-2.0).",
         "fallback_engines": [
-          "indic_parler_tts"
+          "indic_parler_tts",
+          "voxcpm2"
         ]
       }
     },
@@ -194,7 +206,6 @@
         "default_voice_id": "tara",
         "supports_emotion_tags": true,
         "fallback_engines": [
-          "qwen3_tts",
           "voxcpm2"
         ]
       },

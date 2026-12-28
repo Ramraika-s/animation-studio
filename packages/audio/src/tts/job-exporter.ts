@@ -25,6 +25,12 @@ export const DialogueJobLineSchema = z.strictObject({
   reference_audio_path: z.string().min(1).optional(),
   reference_transcript: z.string().min(1).optional(),
   voice_direction: z.string().min(1).optional(),
+  voxcpm_mode: z.enum(["controllable_clone", "hifi_continuation"]).optional(),
+  cfg_value: z.number().min(0.5).max(5.0).optional(),
+  inference_timesteps: z.number().int().min(4).max(50).optional(),
+  denoise: z.boolean().optional(),
+  retry_badcase: z.boolean().optional(),
+  lora_adapter_path: z.string().min(1).optional(),
   output_relative_path: z.string().min(1),
 });
 export type DialogueJobLine = z.infer<typeof DialogueJobLineSchema>;
@@ -96,6 +102,14 @@ export function exportDialogueJob(options: ExportDialogueJobOptions): DialogueJo
         ? { reference_transcript: item.line.referenceTranscript }
         : {}),
       ...(item.line.voiceDirection ? { voice_direction: item.line.voiceDirection } : {}),
+      ...(item.line.voxcpmMode ? { voxcpm_mode: item.line.voxcpmMode } : {}),
+      ...(item.line.cfgValue !== null ? { cfg_value: item.line.cfgValue } : {}),
+      ...(item.line.inferenceTimesteps !== null
+        ? { inference_timesteps: item.line.inferenceTimesteps }
+        : {}),
+      ...(item.line.denoise !== null ? { denoise: item.line.denoise } : {}),
+      ...(item.line.retryBadcase !== null ? { retry_badcase: item.line.retryBadcase } : {}),
+      ...(item.line.loraAdapterPath ? { lora_adapter_path: item.line.loraAdapterPath } : {}),
       output_relative_path: `${item.hash}/audio.wav`,
     })),
   });

@@ -35,8 +35,8 @@ describe("Voice library, pronunciation lexicon & thought-chunking (v2)", () => {
         voice_id: "buried_narrator_us",
         character_id: "narrator",
         category: "history",
-        model_preference: "qwen3_tts",
-        fallback_engines: ["voxcpm2", "orpheus_3b"],
+        model_preference: "voxcpm2",
+        fallback_engines: ["orpheus_3b"],
         language: "en",
         reference_wav: "reference.wav",
         reference_transcript: "Welcome back to Buried Timeline.",
@@ -53,7 +53,7 @@ describe("Voice library, pronunciation lexicon & thought-chunking (v2)", () => {
       });
       assert.ok(resolvedLib);
       assert.equal(resolvedLib.scope, "library");
-      assert.equal(resolvedLib.profile.model_preference, "qwen3_tts");
+      assert.equal(resolvedLib.profile.model_preference, "voxcpm2");
 
       const drSeriesPath = resolveVoiceProfilePath({
         workspaceRoot: tmp,
@@ -139,7 +139,7 @@ describe("Voice library, pronunciation lexicon & thought-chunking (v2)", () => {
         { line_id: "h1", character_id: "rohan", text: "Bhai, yeh full jugaad hai!" },
         { config, language: "hinglish", computeTarget: "kaggle", lexicon },
       );
-      assert.equal(hinglishLine.engine, "voxcpm2");
+      assert.equal(hinglishLine.engine, "maya2_native");
       assert.equal(hinglishLine.ttsText, "Bhai, yeh full जुगाड़ hai!");
       assert.equal(hinglishLine.subtitleText, "Bhai, yeh full jugaad hai!");
     } finally {

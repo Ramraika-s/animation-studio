@@ -191,6 +191,7 @@ export function createLocalTtsAdapter(
     case "indic_speak":
       return new PythonWorkerTtsAdapter(engine, options);
     case "voxcpm2":
+    case "maya2_native":
     case "qwen3_tts":
     case "dia_1_6b":
       throw new Error(

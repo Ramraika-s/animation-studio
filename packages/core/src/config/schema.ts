@@ -8,6 +8,7 @@ export type ComputeMode = z.infer<typeof ComputeModeSchema>;
 
 export const ApprovedVoiceEngineSchema = z.enum([
   "voxcpm2",
+  "maya2_native",
   "qwen3_tts",
   "dia_1_6b",
   "orpheus_3b",
@@ -542,6 +543,7 @@ export const ModelRegistrySchema = z
   .strictObject({
     voice: z.strictObject({
       voxcpm2: VoiceModelRegistryEntrySchema,
+      maya2_native: VoiceModelRegistryEntrySchema,
       qwen3_tts: VoiceModelRegistryEntrySchema,
       dia_1_6b: VoiceModelRegistryEntrySchema,
       orpheus_3b: VoiceModelRegistryEntrySchema,
@@ -600,6 +602,13 @@ export const StudioConfigSchema = z
             code: "custom",
             path: ["voice_routing", bucket, lang, "license"],
             message: `license "${route.license}" does not match model_registry.voice.${route.engine}.license ("${reg.license}")`,
+          });
+        }
+        if (reg.required_attribution && route.required_attribution !== reg.required_attribution) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["voice_routing", bucket, lang, "required_attribution"],
+            message: `required_attribution must match model_registry.voice.${route.engine}.required_attribution ("${reg.required_attribution}")`,
           });
         }
       }

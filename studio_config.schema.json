@@ -240,6 +240,59 @@
               ],
               "additionalProperties": false
             },
+            "maya2_native": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT",
+                    "Indic-Open-Model-1.0"
+                  ]
+                },
+                "gated": {
+                  "type": "boolean"
+                },
+                "supports_emotion_tags": {
+                  "type": "boolean"
+                },
+                "supports_cloning": {
+                  "type": "boolean"
+                },
+                "required_attribution": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "gguf_repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "gguf_filename": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "gguf_quant": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license",
+                "gated"
+              ],
+              "additionalProperties": false
+            },
             "qwen3_tts": {
               "type": "object",
               "properties": {
@@ -508,6 +561,7 @@
           },
           "required": [
             "voxcpm2",
+            "maya2_native",
             "qwen3_tts",
             "dia_1_6b",
             "orpheus_3b",
@@ -849,6 +903,7 @@
                   "type": "string",
                   "enum": [
                     "voxcpm2",
+                    "maya2_native",
                     "qwen3_tts",
                     "dia_1_6b",
                     "orpheus_3b",
@@ -894,6 +949,7 @@
                     "type": "string",
                     "enum": [
                       "voxcpm2",
+                      "maya2_native",
                       "qwen3_tts",
                       "dia_1_6b",
                       "orpheus_3b",
@@ -922,6 +978,7 @@
                   "type": "string",
                   "enum": [
                     "voxcpm2",
+                    "maya2_native",
                     "qwen3_tts",
                     "dia_1_6b",
                     "orpheus_3b",
@@ -967,6 +1024,7 @@
                     "type": "string",
                     "enum": [
                       "voxcpm2",
+                      "maya2_native",
                       "qwen3_tts",
                       "dia_1_6b",
                       "orpheus_3b",
@@ -995,6 +1053,7 @@
                   "type": "string",
                   "enum": [
                     "voxcpm2",
+                    "maya2_native",
                     "qwen3_tts",
                     "dia_1_6b",
                     "orpheus_3b",
@@ -1040,6 +1099,7 @@
                     "type": "string",
                     "enum": [
                       "voxcpm2",
+                      "maya2_native",
                       "qwen3_tts",
                       "dia_1_6b",
                       "orpheus_3b",
@@ -1079,6 +1139,7 @@
                   "type": "string",
                   "enum": [
                     "voxcpm2",
+                    "maya2_native",
                     "qwen3_tts",
                     "dia_1_6b",
                     "orpheus_3b",
@@ -1124,6 +1185,7 @@
                     "type": "string",
                     "enum": [
                       "voxcpm2",
+                      "maya2_native",
                       "qwen3_tts",
                       "dia_1_6b",
                       "orpheus_3b",
@@ -1152,6 +1214,7 @@
                   "type": "string",
                   "enum": [
                     "voxcpm2",
+                    "maya2_native",
                     "qwen3_tts",
                     "dia_1_6b",
                     "orpheus_3b",
@@ -1197,6 +1260,7 @@
                     "type": "string",
                     "enum": [
                       "voxcpm2",
+                      "maya2_native",
                       "qwen3_tts",
                       "dia_1_6b",
                       "orpheus_3b",
@@ -1225,6 +1289,7 @@
                   "type": "string",
                   "enum": [
                     "voxcpm2",
+                    "maya2_native",
                     "qwen3_tts",
                     "dia_1_6b",
                     "orpheus_3b",
@@ -1270,6 +1335,7 @@
                     "type": "string",
                     "enum": [
                       "voxcpm2",
+                      "maya2_native",
                       "qwen3_tts",
                       "dia_1_6b",
                       "orpheus_3b",

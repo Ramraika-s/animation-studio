@@ -17,6 +17,11 @@ export const ClonePromptParamsSchema = z.strictObject({
   repetition_penalty: z.number().positive().max(2).optional(),
   guidance_scale: z.number().positive().max(10).optional(),
   cfg_weight: z.number().nonnegative().max(5).optional(),
+  cfg_value: z.number().min(0.5).max(5).optional(),
+  inference_timesteps: z.number().int().min(4).max(50).optional(),
+  denoise: z.boolean().optional(),
+  retry_badcase: z.boolean().optional(),
+  voxcpm_mode: z.enum(["controllable_clone", "hifi_continuation"]).optional(),
   speaker_hint: z.string().min(1).optional(),
 });
 export type ClonePromptParams = z.infer<typeof ClonePromptParamsSchema>;
@@ -40,6 +45,7 @@ export const VoiceProfileSchema = z
     default_wpm: z.number().positive().max(300).optional(),
     speed: z.number().min(0.5).max(2.0).default(1.0),
     voice_direction: z.string().min(1).optional(),
+    lora_adapter_path: z.string().min(1).optional(),
     usage_notes: z.string().min(1).optional(),
     world_tag: z.string().min(1).optional(),
     series_id: z.string().min(1).optional(),
@@ -185,6 +191,7 @@ export function voiceProfileToCharacterLock(
   const engine: ApprovedVoiceEngine = profile.model_preference;
   const language: LanguageCode | undefined = profile.language;
 
+  const params = profile.clone_prompt_params;
   return {
     engine,
     voice_id: profile.voice_id,
@@ -193,5 +200,13 @@ export function voiceProfileToCharacterLock(
     ...(resolvedRefWav ? { reference_audio_path: resolvedRefWav } : {}),
     ...(profile.reference_transcript ? { reference_transcript: profile.reference_transcript } : {}),
     ...(profile.voice_direction ? { voice_direction: profile.voice_direction } : {}),
+    ...(params?.voxcpm_mode ? { voxcpm_mode: params.voxcpm_mode } : {}),
+    ...(params?.cfg_value !== undefined ? { cfg_value: params.cfg_value } : {}),
+    ...(params?.inference_timesteps !== undefined
+      ? { inference_timesteps: params.inference_timesteps }
+      : {}),
+    ...(params?.denoise !== undefined ? { denoise: params.denoise } : {}),
+    ...(params?.retry_badcase !== undefined ? { retry_badcase: params.retry_badcase } : {}),
+    ...(profile.lora_adapter_path ? { lora_adapter_path: profile.lora_adapter_path } : {}),
   };
 }

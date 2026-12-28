@@ -30,10 +30,10 @@ Whenever an earlier doc conflicts with a later studio-wide upgrade, apply this e
    - Default extracted Short length is `45–58s`, **flexible up to `2:00` (`120s`) max** so strong stories/punchlines are never truncated.
 3. **Clean-Export Sanitization (Doc #5 governs all 3 channels):**
    - All `.png`, `.wav`, and `.mp4` outputs undergo full clean-room metadata/C2PA/encoder-tag/SEI scrubbing (explicitly stripping `Made with Remotion`, `comment`, `Lavf`, `Lavc`, and H.264 x264 SEI NALs via `-bsf:v filter_units=remove_types=6`, plus PNG `tEXt`/`iTXt`/`zTXt`/`eXIf`/`caBX` and audio RIFF/ID3 tags) + automated `npm run verify:exports` leak check.
-4. **Staged TTS Cutover (Doc #2 & Doc #5):**
-   - **`Voxtral` & `Higgs TTS 3`:** Banned immediately in **Phase 1**.
-   - **`Chatterbox`:** Banned-for-new-work in **Phase 1** and **hard-banned in Phase 3 cutover** (once `VoxCPM2` / `Qwen3-TTS` / `Dia 1.6B` / `Indic Parler-TTS` replace `voice_routing`).
-   - **`Maya 2 Native`:** Skipped-by-default (`CC-BY-4.0` Mimi audio codec attribution avoidance).
+4. **Final Locked Voice Architecture (Supersedes Doc #2 Staged Defaults):**
+   - **History (`Buried Timeline`) & Dark Romance (`Midnight Alibi`) -> `voxcpm2` (`openbmb/VoxCPM2`, `Apache-2.0`, native `48 kHz`):** Default **Controllable Voice Cloning** (`reference_wav_path`, per-line parenthesized emotion/pace direction, `denoise=False`, `cfg_value` `1.5–1.8`, `inference_timesteps=15`, `retry_badcase=True`) + opt-in **Hi-Fi Continuation Mode** (`prompt_wav_path` + `prompt_text` + `reference_wav_path`).
+   - **Comedy (`Zero Survival Skills`, Hindi / Hinglish / Indian English) -> `maya2_native` (`maya-research/maya2-native`, `24 kHz` -> resampled to `48 kHz`):** 20 built-in voices + zero-shot cloning + optional LoRA hook, mandatory spoken-word text normalization (numbers, dates, symbols, currencies like `₹500`, URLs), and automatic 1-line `CC-BY-4.0` Kyutai Mimi codec credit in YouTube descriptions when used.
+   - **Backups & Cutover:** `indic_parler_tts` (`attn_implementation="eager"` — never `"sdpa"` on `T5EncoderModel`) as Comedy backup; `orpheus_3b` local/EN backup only; `dia_1_6b` for 2-speaker banter; **`qwen3_tts` removed from default routing** (rejected by ear); **`Chatterbox` strictly hard-banned** (`11` banned models unchanged); `Voxtral` & `Higgs TTS 3` hard-banned.
 5. **Exact Deterministic `verify:scene` Thresholds & Universal Checkpoint 2:**
    - **Dark Romance (`16:9`):** `tension_hold <= 7500 ms` (active parallax/particle/focus/expression motion required — never frozen).
    - **Dark Romance (`9:16` Shorts):** `<= 4000 ms` visual shift ceiling; default lip-sync mode is **`"expression_swaps"`** (`"motion_comic_cuts"` retained as an accepted backward-compatible alias).
@@ -44,6 +44,10 @@ Whenever an earlier doc conflicts with a later studio-wide upgrade, apply this e
    - **Universal Checkpoint 2:** Required across **ALL 3 genres** (`history`, `comedy`, `dark_romance`) for any newly forged raster/video assets, gated by `>= 15%` Alpha Edge-Clip Detection prior to Contact Sheet sign-off.
 6. **Local VLM Visual Critic (`llama.cpp`, ZERO Ollama):**
    - Standardized 100% on local `llama-server` (`llama.cpp/build/bin/llama-server`) loading `./models/Qwen3.5-4B-UD-Q8_K_XL.gguf` + `--mmproj ./models/mmproj-F16.gguf` with `--reasoning-budget 0`, on-demand start/stop, and structured JSON output (strictly advisory).
+7. **Permanent Kaggle Execution Rule (GUI-vs-API Checkpoint & GPU Tier Guidance):**
+   - Before ANY Kaggle run (TTS synthesis, Voice Audition, Image Forge, Video FLF2V/I2V), save the ready-to-run `.ipynb` + job bundle locally and **STOP to ask the user**: *"Do you want to run this notebook yourself in the Kaggle Web GUI (and return the outputs), or should I push it via the Kaggle API?"*
+   - **NEVER** auto-push a Kaggle kernel via API without explicit user approval for that run (API runs suffer long queue waits; GUI runs let the user start immediately and choose GPU tier).
+   - Recommend **`GPU P100`** (`1×` quota burn) for single-GPU jobs/auditions, and reserve **`GPU T4 x2`** (`2×` quota burn) strictly for sharded multi-worker batch jobs actively splitting work across `cuda:0` and `cuda:1`.
 
 ---
 
