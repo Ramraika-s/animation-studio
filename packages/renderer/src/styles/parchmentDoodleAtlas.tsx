@@ -9,6 +9,28 @@ import {
   seededRandom,
   type RhubarbMouthShape,
 } from "../engine/motion.js";
+import {
+  CharacterNameplateBadge,
+  ComicMicroFx,
+  DoodleChibiCharacter,
+  PoseSmearArcs,
+  isCharacterActivelySpeakingAtMs,
+} from "../history/DoodleChibiRig.js";
+import {
+  ForegroundSilhouetteFrame,
+  computeRackFocusBlurs,
+} from "../history/HistoryCinematography.js";
+import { HistoryGagRenderer } from "../history/HistoryGags.js";
+import {
+  HistoryStoryOverlayRenderer,
+  QuantizedFlf2vLayer,
+} from "../history/HistoryStoryOverlays.js";
+import {
+  ForegroundOcclusionPlane,
+  ModularVehicleRig,
+  ParchmentBackdrop,
+} from "../history/ParchmentBackdrop.js";
+import { HISTORY_PALETTE } from "../history/theme.js";
 import { getGenreTypography } from "../overlays/fonts.js";
 import { VintageAtlasMap } from "../maps/VintageAtlasMap.js";
 import type { MapOverlay, ShotCharacter, VisualBeatOverlay } from "../scene/schema.js";
@@ -815,21 +837,39 @@ export function HistoryPuppetSvg(props: {
   frame: number;
   fps: number;
   mouthShape: RhubarbMouthShape;
+  extraHeadTiltDeg?: number;
+  extraHeadBobY?: number;
+  headOffsetX?: number;
+  headOffsetY?: number;
+  leftArmDeg?: number;
+  rightArmDeg?: number;
+  isBlinking?: boolean;
+  smearOpacity?: number;
+  smearDirection?: "left" | "right" | "up" | "down";
+  impactBurst?: boolean;
 }): ReactNode {
   const { character, frame, fps, mouthShape } = props;
-  const ink = character.rig_overrides?.ink_color ?? "#1D2D35";
+  const ink = character.rig_overrides?.ink_color ?? HISTORY_PALETTE.sepiaInk;
   const outfit = character.rig_overrides?.outfit_color ?? "#264653";
-  const skin = character.rig_overrides?.skin_color ?? "#F5D4AE";
+  const skin = character.rig_overrides?.skin_color ?? HISTORY_PALETTE.parchmentIvory;
   const hat = character.rig_overrides?.hat ?? "none";
-  const blink = computeBlinkState(frame, character.character_id, fps);
+  const blink = props.isBlinking !== undefined
+    ? { isBlinking: props.isBlinking }
+    : computeBlinkState(frame, character.character_id, fps);
   const breathe = computeBreathingOffset(frame, character.character_id, fps);
   const isOfficer = hat === "bicorne" || hat === "crown";
   const isPanicked = character.expression === "panicked" || character.expression === "shocked";
+  const isDeadpan = character.expression === "deadpan" || character.expression === "exhausted";
   const armWave = character.is_speaking
     ? Math.sin(frame * 0.45) * 14
     : isPanicked
       ? -28
       : 0;
+  const leftArmAngle = (props.leftArmDeg ?? 0) - armWave * 0.7;
+  const rightArmAngle = (props.rightArmDeg ?? 0) + armWave;
+  const headTx = props.headOffsetX ?? 0;
+  const headTy = (props.headOffsetY ?? 0) + (props.extraHeadBobY ?? 0);
+  const headTilt = props.extraHeadTiltDeg ?? 0;
   // Strictly closed neutral mouth unless actively speaking
   const activeMouth: RhubarbMouthShape = character.is_speaking ? mouthShape : "X";
 
@@ -840,16 +880,24 @@ export function HistoryPuppetSvg(props: {
       height="100%"
       data-style-pack="parchment_doodle_atlas"
       data-character-id={character.character_id}
-      style={{ overflow: "visible", filter: "drop-shadow(0 12px 22px rgba(0,0,0,0.45))" }}
+      style={{ overflow: "visible", filter: "drop-shadow(0 12px 22px rgba(28,24,21,0.38))" }}
     >
       <g transform={`translate(0, ${breathe.translateY})`}>
+        {/* Layer 1 pose-swap smear whoosh arcs */}
+        {props.smearOpacity && props.smearOpacity > 0 ? (
+          <PoseSmearArcs
+            opacity={props.smearOpacity}
+            direction={props.smearDirection ?? "right"}
+          />
+        ) : null}
+
         {/* Animated arms behind torso */}
-        <g transform={`rotate(${-armWave * 0.7}, -68, 92)`}>
+        <g transform={`rotate(${leftArmAngle.toFixed(1)}, -68, 92)`}>
           <path d="M -68 92 Q -108 134 -90 188" fill="none" stroke={ink} strokeWidth={34} strokeLinecap="round" />
           <path d="M -68 92 Q -108 134 -90 188" fill="none" stroke={outfit} strokeWidth={22} strokeLinecap="round" />
           <circle cx={-90} cy={188} r={14} fill={skin} stroke={ink} strokeWidth={5} />
         </g>
-        <g transform={`rotate(${armWave}, 68, 92)`}>
+        <g transform={`rotate(${rightArmAngle.toFixed(1)}, 68, 92)`}>
           <path d="M 68 92 Q 108 132 90 184" fill="none" stroke={ink} strokeWidth={34} strokeLinecap="round" />
           <path d="M 68 92 Q 108 132 90 184" fill="none" stroke={outfit} strokeWidth={22} strokeLinecap="round" />
           <circle cx={90} cy={184} r={14} fill={skin} stroke={ink} strokeWidth={5} />
@@ -863,8 +911,14 @@ export function HistoryPuppetSvg(props: {
           strokeWidth={7}
           strokeLinejoin="round"
         />
+        {/* 2-tone cel inner shadow along right/lower tunic fold */}
+        <path
+          d="M 38 60 Q 72 64 74 96 L 70 230 Q 70 242 54 242 L 24 242 Q 48 160 38 60 Z"
+          fill={HISTORY_PALETTE.celShadowSlate}
+          pointerEvents="none"
+        />
         {/* Uniform collar & brass buttons */}
-        <polygon points="-24,56 0,88 24,56" fill="#F5EAD4" stroke={ink} strokeWidth={4} strokeLinejoin="round" />
+        <polygon points="-24,56 0,88 24,56" fill={HISTORY_PALETTE.agedParchment} stroke={ink} strokeWidth={4} strokeLinejoin="round" />
         <line x1={0} y1={88} x2={0} y2={242} stroke={ink} strokeWidth={4} opacity={0.65} />
         <circle cx={-12} cy={112} r={5} fill="#E8B86D" stroke={ink} strokeWidth={2} />
         <circle cx={12} cy={112} r={5} fill="#E8B86D" stroke={ink} strokeWidth={2} />
@@ -879,49 +933,83 @@ export function HistoryPuppetSvg(props: {
             <ellipse cx={-60} cy={68} rx={24} ry={11} fill="#E8B86D" stroke={ink} strokeWidth={4} transform="rotate(-12, -60, 68)" />
             <ellipse cx={60} cy={68} rx={24} ry={11} fill="#E8B86D" stroke={ink} strokeWidth={4} transform="rotate(12, 60, 68)" />
             {/* Chest medal ribbon */}
-            <rect x={-48} y={102} width={22} height={10} rx={2} fill="#B0413E" stroke={ink} strokeWidth={2} />
+            <rect x={-48} y={102} width={22} height={10} rx={2} fill="#B83B3B" stroke={ink} strokeWidth={2} />
           </g>
         ) : null}
 
-        {/* Chunky round head */}
-        <circle cx={0} cy={-16} r={76} fill={skin} stroke={ink} strokeWidth={7} />
-        {/* Warm cheek blush for comedy contrast */}
-        {character.expression === "furious" || isPanicked ? (
-          <g opacity={0.35}>
-            <ellipse cx={-40} cy={2} rx={12} ry={7} fill="#B0413E" />
-            <ellipse cx={40} cy={2} rx={12} ry={7} fill="#B0413E" />
+        {/* Articulated head group (non-front head_angle, syllable bob, cel inner shadow) */}
+        <g transform={`translate(${headTx.toFixed(1)}, ${headTy.toFixed(1)}) rotate(${headTilt.toFixed(1)}, 0, 12)`}>
+          {/* Chunky round head (#F6EFE2 warm parchment-ivory signature) */}
+          <circle cx={0} cy={-16} r={76} fill={skin} stroke={ink} strokeWidth={7} />
+          {/* Subtle 2-tone cel inner shadow under hairline/chin */}
+          <path
+            d="M -68 -48 A 76 76 0 0 1 68 -48 Q 0 -30 -68 -48 Z"
+            fill={HISTORY_PALETTE.celShadowWarm}
+            pointerEvents="none"
+          />
+          <path
+            d="M -52 38 Q 0 68 52 38 A 76 76 0 0 1 -52 38 Z"
+            fill={HISTORY_PALETTE.celShadowWarm}
+            pointerEvents="none"
+          />
+          {/* Warm cheek blush for comedy contrast */}
+          {character.expression === "furious" || isPanicked ? (
+            <g opacity={0.35}>
+              <ellipse cx={-40} cy={2} rx={12} ry={7} fill="#B83B3B" />
+              <ellipse cx={40} cy={2} rx={12} ry={7} fill="#B83B3B" />
+            </g>
+          ) : null}
+
+          {renderHat(hat, ink)}
+          {renderEyebrows(character.expression, ink)}
+
+          {/* Expressive eyes */}
+          {blink.isBlinking ? (
+            <g stroke={ink} strokeWidth={6} strokeLinecap="round">
+              <line x1={-36} y1={-18} x2={-16} y2={-18} />
+              <line x1={16} y1={-18} x2={36} y2={-18} />
+            </g>
+          ) : isPanicked ? (
+            <g>
+              <circle cx={-26} cy={-18} r={13} fill={HISTORY_PALETTE.parchmentIvory} stroke={ink} strokeWidth={4} />
+              <circle cx={26} cy={-18} r={13} fill={HISTORY_PALETTE.parchmentIvory} stroke={ink} strokeWidth={4} />
+              <circle cx={-26} cy={-18} r={5} fill={ink} />
+              <circle cx={26} cy={-18} r={5} fill={ink} />
+            </g>
+          ) : isDeadpan ? (
+            <g>
+              <rect x={-38} y={-24} width={24} height={9} rx={3} fill={ink} />
+              <rect x={14} y={-24} width={24} height={9} rx={3} fill={ink} />
+            </g>
+          ) : (
+            <g>
+              <circle cx={-26} cy={-18} r={8.5} fill={ink} />
+              <circle cx={26} cy={-18} r={8.5} fill={ink} />
+              <circle cx={-23.5} cy={-20.5} r={2.4} fill={HISTORY_PALETTE.parchmentIvory} />
+              <circle cx={28.5} cy={-20.5} r={2.4} fill={HISTORY_PALETTE.parchmentIvory} />
+            </g>
+          )}
+
+          {/* Beard / mustache underneath mouth */}
+          {renderFacialHair(character.character_id, ink)}
+          {/* Mouth (always closed unless actively speaking) */}
+          {renderMouth(activeMouth, ink)}
+
+          {/* Optional comic micro-FX framing face */}
+          {character.comic_fx ? (
+            <ComicMicroFx fx={character.comic_fx} frame={frame} fps={fps} x={86} y={-86} />
+          ) : null}
+        </g>
+
+        {/* Impact burst on slamming_desk / throwing_prop mini-cycles */}
+        {props.impactBurst ? (
+          <g stroke={HISTORY_PALETTE.crimsonAlert} strokeWidth={4.5} strokeLinecap="round">
+            <line x1={-110} y1={170} x2={-136} y2={156} />
+            <line x1={110} y1={170} x2={136} y2={156} />
+            <line x1={-106} y1={194} x2={-132} y2={204} />
+            <line x1={106} y1={194} x2={132} y2={204} />
           </g>
         ) : null}
-
-        {renderHat(hat, ink)}
-        {renderEyebrows(character.expression, ink)}
-
-        {/* Expressive eyes */}
-        {blink.isBlinking ? (
-          <g stroke={ink} strokeWidth={6} strokeLinecap="round">
-            <line x1={-36} y1={-18} x2={-16} y2={-18} />
-            <line x1={16} y1={-18} x2={36} y2={-18} />
-          </g>
-        ) : isPanicked ? (
-          <g>
-            <circle cx={-26} cy={-18} r={13} fill="#FFFFFF" stroke={ink} strokeWidth={4} />
-            <circle cx={26} cy={-18} r={13} fill="#FFFFFF" stroke={ink} strokeWidth={4} />
-            <circle cx={-26} cy={-18} r={5} fill={ink} />
-            <circle cx={26} cy={-18} r={5} fill={ink} />
-          </g>
-        ) : (
-          <g>
-            <circle cx={-26} cy={-18} r={8.5} fill={ink} />
-            <circle cx={26} cy={-18} r={8.5} fill={ink} />
-            <circle cx={-23.5} cy={-20.5} r={2.4} fill="#FFFFFF" />
-            <circle cx={28.5} cy={-20.5} r={2.4} fill="#FFFFFF" />
-          </g>
-        )}
-
-        {/* Beard / mustache underneath mouth */}
-        {renderFacialHair(character.character_id, ink)}
-        {/* Mouth (always closed unless actively speaking) */}
-        {renderMouth(activeMouth, ink)}
 
         {/* Historical character props */}
         {character.props.map((p, idx) => (
@@ -1283,11 +1371,12 @@ function SafeBackdropImg(props: {
 }
 
 function renderParchmentDoodleAtlasShot(props: StylePackRendererProps): ReactNode {
-  const { scene, shot, frame, timeMs, shotProgress, layout, brand, lipsyncByCharacter } = props;
+  const { scene, shot, frame, localFrame, timeMs, shotProgress, layout, brand, lipsyncByCharacter } = props;
   const typo = getGenreTypography("parchment_doodle_atlas", scene.language);
   const isVertical = layout.canvasHeight > layout.canvasWidth;
   const localMs = Math.max(0, timeMs - shot.start_ms);
   const shotDurationMs = Math.max(1, shot.end_ms - shot.start_ms);
+  const shotDurationFrames = Math.max(1, Math.round((shotDurationMs / 1000) * scene.fps));
   const visualBeats = shot.visual_beats ?? [];
 
   // Quantize character motion/lip-sync onto 12 fps cadence ("on twos")
@@ -1339,10 +1428,144 @@ function renderParchmentDoodleAtlasShot(props: StylePackRendererProps): ReactNod
   );
   const stageTx = Number((layout.cameraTranslateX + punch.shakeX).toFixed(2));
   const stageTy = Number((layout.cameraTranslateY + punch.shakeY).toFixed(2));
+  const verticalGagShift = isVertical && shot.history_gag?.kind === "checklist_strike";
+  const charScaleBoost = verticalGagShift ? 0.78 : 1;
+  const charOffsetY = verticalGagShift ? 250 : 0;
+  const hasForegroundOcclusion = Boolean(
+    shot.location_layers?.foreground ||
+    (shot.history_occlusion_prop && shot.history_occlusion_prop !== "none"),
+  );
 
   // Cutaway card entrance animation
   const cutawayPop = Math.min(1, localMs / 240);
   const cutawayScale = 0.92 + 0.08 * (1 - Math.pow(1 - cutawayPop, 3));
+
+  // Whole-scene flat-stage beat resolution (12 fps-quantized shot-level swap, optional punch-zoom & micro-shake)
+  const localQuantizedMs = Math.max(0, Math.round(quantizedTimeMs - shot.start_ms));
+  const activeBeatFrame =
+    shot.beat_frames && shot.beat_frames.length > 0
+      ? [...shot.beat_frames]
+          .sort((a, b) => a.at_ms - b.at_ms)
+          .reduce<(typeof shot.beat_frames)[number] | undefined>(
+            (acc, cur) => (cur.at_ms <= localQuantizedMs ? cur : acc),
+            undefined,
+          ) ?? shot.beat_frames[0]
+      : undefined;
+  const bgImageSrc =
+    activeBeatFrame?.image_src ??
+    shot.cg_plate_src ??
+    shot.location_layers?.background ??
+    shot.location_image_src;
+  const isWholeScenePlate = Boolean(
+    shot.whole_scene_plate ||
+      activeBeatFrame ||
+      (shot.cg_plate_src && shot.characters.length === 0),
+  );
+  const sceneFocalX = activeBeatFrame?.focal_x ?? shot.scene_focal_x ?? 0.5;
+  const beatZoomBoost = activeBeatFrame?.zoom_boost ?? 0;
+  const beatAgeMs = activeBeatFrame ? Math.max(0, localQuantizedMs - activeBeatFrame.at_ms) : 0;
+  const beatShakeAmp =
+    activeBeatFrame?.shake_px && beatAgeMs <= 260
+      ? activeBeatFrame.shake_px * (1 - beatAgeMs / 260)
+      : 0;
+  const beatShakeSign = animFrame % 2 === 0 ? 1 : -1;
+  const beatShakeX = Number((beatShakeAmp * beatShakeSign).toFixed(2));
+  const beatShakeY = Number((beatShakeAmp * 0.45 * -beatShakeSign).toFixed(2));
+  const hasMap = Boolean(shot.vintage_atlas || shot.map_overlay);
+  const useProceduralBackdrop = !shot.flf2v_clip && !bgImageSrc && !hasMap;
+  const rackBlurs = computeRackFocusBlurs(shot.rack_focus, shotProgress);
+  const effectiveWaistOcclusionY =
+    shot.waist_occlusion_y ??
+    shot.characters.find((c) => c.waist_occlusion_y !== undefined)?.waist_occlusion_y ??
+    0.74;
+  const occlusionTopY = Math.round(
+    Math.min(0.92, Math.max(0.42, effectiveWaistOcclusionY)) * layout.canvasHeight,
+  );
+  // Normalized vertical tabletop/railing line inside a raster fg_occlusion PNG (decoupled from tall props like candlesticks)
+  const isRasterForeground = Boolean(shot.location_layers?.foreground);
+  const occlusionSurfaceRatio = shot.occlusion_surface_y ?? (isRasterForeground ? 0.22 : 0);
+  const clipBelowOcclusion =
+    shot.clip_below_occlusion === true ||
+    (isRasterForeground &&
+      shot.clip_below_occlusion !== false &&
+      shot.occlusion_surface_y !== undefined);
+  const bottomClipInsetPx = clipBelowOcclusion
+    ? Math.max(0, layout.canvasHeight - occlusionTopY)
+    : 0;
+  const hasRasterBehindDesk = Boolean(
+    isRasterForeground &&
+    shot.location_layers?.background &&
+    shot.waist_occlusion_y !== undefined,
+  );
+  // Ambient lighting match for #F2EDE4-lit FLUX cutouts placed inside dimmer painted rooms
+  const ambientSpec =
+    shot.ambient_tint ??
+    (hasRasterBehindDesk
+      ? { brightness: 0.93, contrast: 1.03, warm_overlay_opacity: 0.08 }
+      : undefined);
+  const ambientFilter = ambientSpec
+    ? `brightness(${ambientSpec.brightness.toFixed(2)}) contrast(${ambientSpec.contrast.toFixed(2)})`
+    : undefined;
+  // Proportional hero & foreground table dimensions (prevents giant 2x banquet-slab scaling in 16:9)
+  const fgVisibleBelowSurfacePx = layout.canvasHeight - occlusionTopY;
+  const fgScaledHeight = Math.round(
+    fgVisibleBelowSurfacePx / Math.max(0.25, 1 - occlusionSurfaceRatio),
+  );
+  const fgPlateTopY = occlusionTopY - Math.round(occlusionSurfaceRatio * fgScaledHeight);
+  const heroTargetHeight = isVertical
+    ? Math.round(layout.canvasHeight * 0.48)
+    : Math.round(layout.canvasHeight * 0.56);
+  const computeCharacterBox = (
+    placement: {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      panelClip?: "top" | "bottom";
+    },
+    character?: {
+      image_src?: string | undefined;
+      source_width?: number | undefined;
+      source_height?: number | undefined;
+    },
+  ): { left: number; top: number; width: number; height: number; occShiftY: number } => {
+    if (hasRasterBehindDesk && !placement.panelClip) {
+      const scaledH = heroTargetHeight;
+      const isRasterSprite = Boolean(character?.image_src);
+      const sourceAspect =
+        character?.source_width && character?.source_height
+          ? character.source_width / Math.max(1, character.source_height)
+          : isRasterSprite
+            ? 1
+            : placement.width / Math.max(1, placement.height);
+      const scaledW = Math.round(scaledH * sourceAspect);
+      const centerX = placement.x + placement.width / 2;
+      // Waist line (~62% down the sprite box) sits squarely at the tabletop surface line
+      const waistOffsetInBox = Math.round(scaledH * 0.62);
+      const top = occlusionTopY - waistOffsetInBox;
+      return {
+        left: Math.round(centerX - scaledW / 2),
+        top,
+        width: scaledW,
+        height: scaledH,
+        occShiftY: Math.max(0, top - placement.y),
+      };
+    }
+    const minOverlapPx = Math.round(placement.height * (isVertical ? 0.2 : 0.14));
+    const desiredBottomY = occlusionTopY + minOverlapPx;
+    const currentBottomY = placement.y + placement.height + charOffsetY;
+    const occShiftY =
+      hasForegroundOcclusion && !placement.panelClip
+        ? Math.max(0, desiredBottomY - currentBottomY)
+        : 0;
+    return {
+      left: placement.x,
+      top: placement.y + charOffsetY + occShiftY,
+      width: placement.width,
+      height: placement.height,
+      occShiftY,
+    };
+  };
 
   return (
     <div
@@ -1350,42 +1573,64 @@ function renderParchmentDoodleAtlasShot(props: StylePackRendererProps): ReactNod
         position: "relative",
         width: layout.canvasWidth,
         height: layout.canvasHeight,
-        backgroundColor: brand.background,
+        backgroundColor: HISTORY_PALETTE.parchmentIvory,
         overflow: "hidden",
       }}
       data-style-pack="parchment_doodle_atlas"
       data-ken-burns={shot.motion_preset ?? "auto"}
     >
-      {/* Full-bleed background plate with continuous deterministic Ken Burns drift */}
-      {shot.location_image_src ? (
+      {/* Plane 1: Selective 12fps FLF2V hero bridge OR raster/parallax backdrop OR procedural parchment room */}
+      {shot.flf2v_clip ? (
+        <QuantizedFlf2vLayer
+          clip={shot.flf2v_clip}
+          localFrame={localFrame}
+          shotDurationFrames={shotDurationFrames}
+          fps={scene.fps}
+        />
+      ) : null}
+
+      {bgImageSrc ? (
         <div
           data-layer="ken-burns-bg"
+          data-parallax-layer="background"
+          data-whole-scene-plate={isWholeScenePlate ? "true" : "false"}
+          data-active-beat-src={activeBeatFrame?.image_src}
+          data-scene-focal-x={sceneFocalX.toFixed(2)}
           style={{
             position: "absolute",
             inset: 0,
             overflow: "hidden",
-            transform: `scale(${(kb.scale + punch.scaleBoost * 0.45).toFixed(4)}) translate(${(kb.tx + punch.shakeX * 0.5).toFixed(2)}px, ${(kb.ty + punch.shakeY * 0.5).toFixed(2)}px)`,
-            transformOrigin: isVertical ? `${Math.round(safeCenterX)}px ${Math.round(safeCenterY)}px` : "center center",
+            zIndex: 0,
+            transform: `scale(${(kb.scale + punch.scaleBoost * 0.45 + beatZoomBoost).toFixed(4)}) translate(${(kb.tx * 0.3 + punch.shakeX * 0.5 + beatShakeX).toFixed(2)}px, ${(kb.ty * 0.3 + punch.shakeY * 0.5 + beatShakeY).toFixed(2)}px)`,
+            transformOrigin: isVertical
+              ? `${Math.round(layout.canvasWidth * sceneFocalX)}px ${Math.round(safeCenterY)}px`
+              : "center center",
+            filter: rackBlurs.bgBlurPx > 0.05 ? `blur(${rackBlurs.bgBlurPx}px)` : undefined,
           }}
         >
           <SafeBackdropImg
-            src={resolveAssetUrl(shot.location_image_src)}
+            src={resolveAssetUrl(bgImageSrc)}
             alt={shot.location_id}
             style={{
               width: "100%",
               height: "100%",
               objectFit: "cover",
-              objectPosition: isVertical ? "50% 44%" : "center",
+              objectPosition: isVertical
+                ? `${Math.round(sceneFocalX * 100)}% 48%`
+                : `${Math.round(sceneFocalX * 100)}% center`,
             }}
           />
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              background:
-                "linear-gradient(180deg, rgba(16,22,20,0.34) 0%, rgba(16,22,20,0.12) 45%, rgba(16,22,20,0.58) 100%)",
-            }}
-          />
+          {isWholeScenePlate ? null : (
+            <div
+              data-layer="backdrop-vignette"
+              style={{
+                position: "absolute",
+                inset: 0,
+                background:
+                  "linear-gradient(180deg, rgba(16,22,20,0.34) 0%, rgba(16,22,20,0.12) 45%, rgba(16,22,20,0.58) 100%)",
+              }}
+            />
+          )}
         </div>
       ) : null}
 
@@ -1416,6 +1661,63 @@ function renderParchmentDoodleAtlasShot(props: StylePackRendererProps): ReactNod
           uid={`${shot.shot_id}-${isVertical ? "v" : "h"}`}
         />
       ) : null}
+
+      {/* Procedural 2D Hand-Inked Parchment / Room Backdrop (embeds real d3-geo wall map when configured) */}
+      {useProceduralBackdrop ? (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            filter: rackBlurs.bgBlurPx > 0.05 ? `blur(${rackBlurs.bgBlurPx}px)` : undefined,
+          }}
+        >
+          <ParchmentBackdrop
+            preset={shot.history_backdrop ?? "parchment_stage"}
+            width={layout.canvasWidth}
+            height={layout.canvasHeight}
+            frame={frame}
+            fps={scene.fps}
+            seed={shot.shot_id}
+            uid={`${shot.shot_id}-pbg-${isVertical ? "v" : "h"}`}
+            {...(shot.wall_map_atlas ? { wallMapSpec: shot.wall_map_atlas } : {})}
+            shotProgress={shotProgress}
+          />
+        </div>
+      ) : null}
+
+      {/* Plane 1.5: Midground raster plate (z_index: 5, 0.60x parallax) + Modular Multi-Part Vehicle Rigs */}
+      {shot.location_layers?.midground ? (
+        <div
+          data-parallax-layer="midground"
+          style={{
+            position: "absolute",
+            inset: 0,
+            pointerEvents: "none",
+            zIndex: 5,
+            transform: `translate(${(kb.tx * 0.6 + punch.shakeX * 0.65).toFixed(2)}px, ${(kb.ty * 0.6 + punch.shakeY * 0.65).toFixed(2)}px)`,
+          }}
+        >
+          <SafeBackdropImg
+            src={resolveAssetUrl(shot.location_layers.midground)}
+            alt={`${shot.location_id}_midground`}
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+        </div>
+      ) : null}
+
+      {shot.history_vehicles && shot.history_vehicles.length > 0
+        ? shot.history_vehicles.map((rig, idx) => (
+          <ModularVehicleRig
+            key={`${shot.shot_id}-veh-${idx}`}
+            rig={rig}
+            width={layout.canvasWidth}
+            height={layout.canvasHeight}
+            frame={frame}
+            fps={scene.fps}
+            index={idx}
+          />
+        ))
+        : null}
 
       {/* Cutaway Headline / Scorecard editorial card with crisp pop-in spring */}
       {shot.cutaway_text ? (
@@ -1453,6 +1755,230 @@ function renderParchmentDoodleAtlasShot(props: StylePackRendererProps): ReactNod
         </div>
       ) : null}
 
+      {/* Plane 2: Character Stage with 4-Layer 12fps Hybrid Motion & episode-absolute timeMs */}
+      <div
+        data-layer="character-stage"
+        data-occlusion-bottom-clip={clipBelowOcclusion ? String(bottomClipInsetPx) : undefined}
+        style={{
+          position: "absolute",
+          inset: 0,
+          transform: `translate(${stageTx}px, ${stageTy}px) scale(${effectiveStageScale})`,
+          transformOrigin: `${Math.round(stageOriginX)}px ${Math.round(stageOriginY)}px`,
+          zIndex: 12,
+          ...(clipBelowOcclusion ? { clipPath: `inset(0 0 ${bottomClipInsetPx}px 0)` } : {}),
+        }}
+      >
+        {layout.placements.map((placement) => {
+          const character = shot.characters.find((c) => c.character_id === placement.character_id);
+          if (!character) return null;
+          // *Historically*-style acting rule: mouth stays closed during narration;
+          // lip-sync activates strictly when is_speaking AND inside active lip_sync_segments (if provided).
+          const mouthActive = isCharacterActivelySpeakingAtMs(character, quantizedTimeMs);
+          const cues = lipsyncByCharacter?.[character.character_id];
+          const mouthShape = mouthActive
+            ? cues && cues.length > 0
+              ? getMouthShapeAtMs(cues, Math.max(0, quantizedTimeMs))
+              : ((["D", "E", "C", "X"] as const)[Math.floor(animFrame / 2) % 4] ?? "X")
+            : "X";
+          const charBox = computeCharacterBox(placement, character);
+          return (
+            <div
+              key={`${shot.shot_id}-${character.character_id}`}
+              data-character-occlusion-shift={charBox.occShiftY}
+              data-character-hero-height={charBox.height}
+              style={{
+                position: "absolute",
+                left: charBox.left,
+                top: charBox.top,
+                width: charBox.width,
+                height: charBox.height,
+                zIndex: placement.zIndex,
+                overflow: placement.panelClip ? "hidden" : "visible",
+                transform: charScaleBoost !== 1 ? `scale(${charScaleBoost})` : undefined,
+                transformOrigin: "center top",
+              }}
+            >
+              <DoodleChibiCharacter
+                character={character}
+                frame={frame}
+                localFrame={localFrame}
+                fps={scene.fps}
+                animFps={scene.anim_fps}
+                mouthShape={mouthShape}
+                boxWidth={charBox.width}
+                boxHeight={charBox.height}
+                displayFont={typo.displayStack}
+                hideNameplate={hasForegroundOcclusion}
+                allowProceduralFallback={scene.allow_procedural_fallback ?? true}
+                isMouthActive={mouthActive}
+                {...(ambientFilter ? { ambientFilter } : {})}
+                renderProceduralPuppet={(opts) => (
+                  <HistoryPuppetSvg
+                    character={character}
+                    frame={animFrame}
+                    fps={scene.fps}
+                    mouthShape={opts.mouthShape}
+                    extraHeadTiltDeg={opts.extraHeadTiltDeg}
+                    extraHeadBobY={opts.extraHeadBobY}
+                    headOffsetX={opts.headOffsetX}
+                    headOffsetY={opts.headOffsetY}
+                    leftArmDeg={opts.leftArmDeg}
+                    rightArmDeg={opts.rightArmDeg}
+                    isBlinking={opts.isBlinking}
+                    smearOpacity={opts.smearOpacity}
+                    smearDirection={opts.smearDirection}
+                    impactBurst={opts.impactBurst}
+                  />
+                )}
+              />
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Plane 3: Foreground Occlusion Plane (z_index: 15, 1.45x parallax, aligned to occlusion_surface_y) */}
+      {shot.location_layers?.foreground ? (
+        <div
+          data-parallax-layer="foreground"
+          data-waist-occlusion-y={String(effectiveWaistOcclusionY)}
+          data-occlusion-surface-y={String(occlusionSurfaceRatio)}
+          style={{
+            position: "absolute",
+            ...(hasRasterBehindDesk
+              ? {
+                left: "50%",
+                top: fgPlateTopY,
+                width: isVertical ? "100%" : "68%",
+                height: fgScaledHeight,
+                transform: `translateX(-50%) translate(${(kb.tx * 1.45 + punch.shakeX * 1.1).toFixed(2)}px, ${(kb.ty * 0.8 + punch.shakeY * 1.1).toFixed(2)}px)`,
+              }
+              : {
+                left: 0,
+                right: 0,
+                top: shot.waist_occlusion_y !== undefined ? occlusionTopY : 0,
+                bottom: 0,
+                transform: `translate(${(kb.tx * 1.45 + punch.shakeX * 1.1).toFixed(2)}px, ${(kb.ty * 0.8 + punch.shakeY * 1.1).toFixed(2)}px)`,
+              }),
+            pointerEvents: "none",
+            zIndex: 15,
+            ...(ambientFilter ? { filter: ambientFilter } : {}),
+          }}
+        >
+          {/* Subtle warm contact shadow along desk back edge for natural 3-plane grounding */}
+          {hasRasterBehindDesk && ambientSpec && ambientSpec.warm_overlay_opacity > 0 ? (
+            <div
+              data-layer="occlusion-contact-blend"
+              style={{
+                position: "absolute",
+                left: "10%",
+                right: "10%",
+                top: `${Math.round(occlusionSurfaceRatio * 100)}%`,
+                height: 28,
+                transform: "translateY(-50%)",
+                background: `radial-gradient(ellipse at center, rgba(28, 22, 16, ${(ambientSpec.warm_overlay_opacity * 3.2).toFixed(2)}) 0%, rgba(28, 22, 16, 0) 75%)`,
+                pointerEvents: "none",
+                zIndex: 1,
+              }}
+            />
+          ) : null}
+          <SafeBackdropImg
+            src={resolveAssetUrl(shot.location_layers.foreground)}
+            alt={`${shot.location_id}_foreground`}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: hasRasterBehindDesk ? "contain" : "cover",
+              objectPosition: hasRasterBehindDesk
+                ? "50% bottom"
+                : shot.waist_occlusion_y !== undefined
+                  ? "50% top"
+                  : `50% ${Math.round(effectiveWaistOcclusionY * 100)}%`,
+            }}
+          />
+        </div>
+      ) : shot.history_occlusion_prop && shot.history_occlusion_prop !== "none" ? (
+        <ForegroundOcclusionPlane
+          prop={shot.history_occlusion_prop}
+          waistOcclusionY={effectiveWaistOcclusionY}
+          width={layout.canvasWidth}
+          height={layout.canvasHeight}
+        />
+      ) : null}
+
+      {/* Unoccluded brass nameplates mounted cleanly on foreground desk/railing face */}
+      {hasForegroundOcclusion
+        ? layout.placements.map((placement) => {
+          const character = shot.characters.find((c) => c.character_id === placement.character_id);
+          if (!character?.nameplate) return null;
+          return (
+            <div
+              key={`${shot.shot_id}-np-${character.character_id}`}
+              data-nameplate-anchored-to="foreground-occlusion"
+              data-nameplate-top-y={String(occlusionTopY + 38)}
+              style={{
+                position: "absolute",
+                left: placement.x,
+                top: occlusionTopY + 38,
+                width: placement.width,
+                height: 76,
+                pointerEvents: "none",
+                zIndex: 19,
+              }}
+            >
+              <CharacterNameplateBadge
+                nameplate={character.nameplate}
+                fontFamily={typo.displayStack}
+                bottomPx={0}
+              />
+            </div>
+          );
+        })
+        : null}
+
+      {/* Rack-Focus Foreground Silhouette Framing */}
+      {shot.rack_focus && shot.rack_focus.silhouette_frame !== "none" ? (
+        <ForegroundSilhouetteFrame
+          kind={shot.rack_focus.silhouette_frame}
+          width={layout.canvasWidth}
+          height={layout.canvasHeight}
+          blurPx={rackBlurs.fgBlurPx}
+        />
+      ) : null}
+
+      {/* Modern Gag Cutaway Template */}
+      {shot.history_gag ? (
+        <HistoryGagRenderer
+          gag={shot.history_gag}
+          width={layout.canvasWidth}
+          height={layout.canvasHeight}
+          localMs={localMs}
+          frame={frame}
+          fps={scene.fps}
+          isVertical={isVertical}
+          displayFont={typo.displayStack}
+          bodyFont={typo.bodyStack}
+        />
+      ) : null}
+
+      {/* OverSimplified-Grade History Storytelling Overlays */}
+      {shot.history_story_overlays && shot.history_story_overlays.length > 0
+        ? shot.history_story_overlays.map((overlay, idx) => (
+          <HistoryStoryOverlayRenderer
+            key={`${shot.shot_id}-hso-${idx}-${overlay.kind}`}
+            overlay={overlay}
+            width={layout.canvasWidth}
+            height={layout.canvasHeight}
+            localMs={localMs}
+            shotDurationMs={shotDurationMs}
+            frame={frame}
+            fps={scene.fps}
+            isVertical={isVertical}
+            displayFont={typo.displayStack}
+            bodyFont={typo.bodyStack}
+          />
+        ))
+        : null}
+
       {/* Kinetic visual beat overlays (stamps, counters, headlines, callouts) */}
       {renderVisualBeatOverlays({
         beats: visualBeats,
@@ -1466,49 +1992,6 @@ function renderParchmentDoodleAtlasShot(props: StylePackRendererProps): ReactNod
         hasCutaway: Boolean(shot.cutaway_text),
         dividerY: layout.dividerY,
       })}
-
-      {/* Character layer with 9:16-aware focal transform origin & punch-zoom */}
-      <div
-        data-layer="character-stage"
-        style={{
-          position: "absolute",
-          inset: 0,
-          transform: `translate(${stageTx}px, ${stageTy}px) scale(${effectiveStageScale})`,
-          transformOrigin: `${Math.round(stageOriginX)}px ${Math.round(stageOriginY)}px`,
-          zIndex: 12,
-        }}
-      >
-        {layout.placements.map((placement) => {
-          const character = shot.characters.find((c) => c.character_id === placement.character_id);
-          if (!character) return null;
-          // Use Rhubarb cues strictly when character.is_speaking is true
-          const mouthShape = character.is_speaking
-            ? getMouthShapeAtMs(lipsyncByCharacter?.[character.character_id], Math.max(0, quantizedTimeMs))
-            : "X";
-          return (
-            <div
-              key={`${shot.shot_id}-${character.character_id}`}
-              style={{
-                position: "absolute",
-                left: placement.x,
-                top: placement.y,
-                width: placement.width,
-                height: placement.height,
-                zIndex: placement.zIndex,
-                overflow: placement.panelClip ? "hidden" : "visible",
-                transform: character.facing === "left" ? "scaleX(-1)" : undefined,
-              }}
-            >
-              <HistoryPuppetSvg
-                character={character}
-                frame={animFrame}
-                fps={scene.fps}
-                mouthShape={mouthShape}
-              />
-            </div>
-          );
-        })}
-      </div>
 
       {layout.dividerY !== null && (
         <div

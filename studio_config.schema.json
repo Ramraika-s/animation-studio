@@ -643,6 +643,139 @@
         "forge": {
           "type": "object",
           "properties": {
+            "flux2_klein_base_4b": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "gated": {
+                  "type": "boolean"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "primary",
+                    "general_master",
+                    "optional_fallback"
+                  ]
+                },
+                "primary_for_categories": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  }
+                },
+                "default_lora_checkpoint": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "scene_beat_base_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "scene_beat_ci_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "character_lora_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "env_prop_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "env_lora_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "prop_lora_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "default_steps": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "default_guidance": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "precision": {
+                  "type": "string",
+                  "enum": [
+                    "bf16",
+                    "fp8",
+                    "q4_k_m"
+                  ]
+                },
+                "preferred_cloud_runtime": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "fallback_cloud_runtime": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "blocked_cloud_gpus": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "note": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "gguf_filename": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "base_pipeline_repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "lightning_repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "lightning_repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "lightning_4step_filename": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "lightning_8step_filename": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license",
+                "gated"
+              ],
+              "additionalProperties": false
+            },
             "flux2_klein_4b": {
               "type": "object",
               "properties": {
@@ -663,6 +796,85 @@
                 },
                 "gated": {
                   "type": "boolean"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "primary",
+                    "general_master",
+                    "optional_fallback"
+                  ]
+                },
+                "primary_for_categories": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  }
+                },
+                "default_lora_checkpoint": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "scene_beat_base_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "scene_beat_ci_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "character_lora_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "env_prop_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "env_lora_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "prop_lora_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "default_steps": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "default_guidance": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "precision": {
+                  "type": "string",
+                  "enum": [
+                    "bf16",
+                    "fp8",
+                    "q4_k_m"
+                  ]
+                },
+                "preferred_cloud_runtime": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "fallback_cloud_runtime": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "blocked_cloud_gpus": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "note": {
+                  "type": "string",
+                  "minLength": 1
                 },
                 "gguf_filename": {
                   "type": "string",
@@ -717,6 +929,85 @@
                 },
                 "gated": {
                   "type": "boolean"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "primary",
+                    "general_master",
+                    "optional_fallback"
+                  ]
+                },
+                "primary_for_categories": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  }
+                },
+                "default_lora_checkpoint": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "scene_beat_base_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "scene_beat_ci_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "character_lora_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "env_prop_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "env_lora_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "prop_lora_multiplier": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "default_steps": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "default_guidance": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "precision": {
+                  "type": "string",
+                  "enum": [
+                    "bf16",
+                    "fp8",
+                    "q4_k_m"
+                  ]
+                },
+                "preferred_cloud_runtime": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "fallback_cloud_runtime": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "blocked_cloud_gpus": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "note": {
+                  "type": "string",
+                  "minLength": 1
                 },
                 "gguf_filename": {
                   "type": "string",

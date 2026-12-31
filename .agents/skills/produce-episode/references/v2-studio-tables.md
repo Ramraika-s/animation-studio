@@ -28,13 +28,14 @@ Pure static lookup tables offloaded from `.agents/rules/*.md` so binding rules s
 | `Chatterbox` (`MIT`) | **HARD BANNED** | Phase 3 | Retired Aug 2026; irreversible PerTh audio watermark (`11` banned models unchanged) |
 | `Qwen3-TTS` (`Apache-2.0`) | **Removed from default routing** | Pre-Phase 4 | Rejected by ear during audition (not license-banned) |
 
-## 3. Commercial-Safe Image & Video Forge Stack
-| Role | Model / Tool | License | Target Use |
+## 3. Commercial-Safe Image & Video Forge Stack (Hybrid Cloud Split)
+| Role | Model / Tool | License | Target Use & Runtime |
 |---|---|---|---|
-| Master Image Forge | `black-forest-labs/FLUX.2-klein-4B` | `Apache-2.0` | Master portraits, locations, CG base |
-| Consistent Edit / Wardrobe | `unsloth/Qwen-Image-Edit-2511-GGUF` + `lightx2v/Qwen-Image-Edit-2511-Lightning` | `Apache-2.0` | Poses, expressions, 8-layer wardrobe, variants |
-| Alpha Matting | `rembg` (`birefnet-general` / `u2net` / `isnet-general-use`) | `MIT` | Cutouts after `>= 15%` breathing room check |
-| FLF2V / I2V Hero Motion | `Wan 2.1 / 2.2` or `LTX-Video` | `Apache-2.0` | `12 fps` History/Comedy FLF2V; `24 fps` Dark Romance I2V |
+| **History Primary Raster & Option A Beats** | `black-forest-labs/FLUX.2-klein-base-4B` + `btimeline2d_flux2_klein_4b_v1-000008.safetensors` (`Ep 08`, `28` steps, `CFG 4.0`, pure `bf16`) | `Apache-2.0` | **Colab Pro pure `bf16` (High-RAM OFF: `L4` small batches / `A100` full episodes; T4 blocked).** Option A whole-scene bases **`0.85–0.90`** (`0.90`) + room-locked `--ci` beats **`0.80`** (~75%, `scenes/`); cutouts/busts **`0.95`**, backdrops/props/solid barriers **`0.75`** (~25%). `#F2EDE4` cream, `#DDE2E5` busts (no `#8FA89B`, no literal oval shadows). |
+| General Master Image Forge | `black-forest-labs/FLUX.2-klein-4B` | `Apache-2.0` | Non-history masters (never for expressive Buried Timeline chibi re-posing) |
+| **Optional Edit Fallback** | `Qwen/Qwen-Image-Edit-2511` (`GGUF` + Lightning) | `Apache-2.0` | Optional fallback strictly for rare high-precision in-place costume edits (`134.3 s/img`, `21.55 GiB` VRAM w/ fp8 + CPU offload); Dark Romance wardrobe edits |
+| Alpha Matting | `rembg` (`birefnet-general` / `u2net` / `isnet-general-use`) | `MIT` | **Local Fedora only** (never in Colab), after `>= 15%` breathing room check |
+| FLF2V / I2V Hero Motion | `Wan 2.1 / 2.2` or `LTX-Video` | `Apache-2.0` | **Colab Pro `A100`/`L4`**, quantized `12 fps` History/Comedy FLF2V; `24 fps` Dark Romance I2V |
 | Audio Forge (Niche Gaps) | `OpenMOSS-Team/MOSS-SoundEffect-v2.0` (`<= 30s`, `48 kHz`) / `ACE-Step 1.5` | `Apache-2.0` / `MIT` | Missing niche SFX/BGM only |
 
 ## 4. Clean-Export 5-Layer Sanitization Reference (`npm run verify:exports`)

@@ -10,7 +10,7 @@ import {
   type StudioConfig,
 } from "@animation-studio/core";
 import { CANVAS_16X9, CANVAS_9X16, SHORTS_SAFE_ZONE, computeResponsiveLayout } from "../engine/layout.js";
-import { validateAtlasRoutePhysics } from "../maps/geo.js";
+import { validateAtlasRoutePhysics, validateTacticalArrowPhysics } from "../maps/geo.js";
 import {
   EpisodeSceneSchema,
   computeFramingShifts,
@@ -211,7 +211,11 @@ function hasExplicitMotionOrOverlay(shot: SceneShot): boolean {
       shot.atmosphere?.dust ||
       shot.location_layers?.background ||
       shot.location_layers?.midground ||
-      shot.location_layers?.foreground,
+      shot.location_layers?.foreground ||
+      shot.history_gag ||
+      (shot.history_story_overlays && shot.history_story_overlays.length > 0) ||
+      (shot.history_vehicles && shot.history_vehicles.length > 0) ||
+      shot.flf2v_clip,
   );
 }
 
@@ -241,8 +245,10 @@ function parseEarliestYear(label?: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-function isValidComedyDeadpanHold(category: string, shot: SceneShot): boolean {
-  if (category !== "comedy" || shot.hold_mode !== "deadpan_hold") return false;
+function isValidDeadpanHold(category: string, shot: SceneShot): boolean {
+  if ((category !== "comedy" && category !== "history") || shot.hold_mode !== "deadpan_hold") {
+    return false;
+  }
   const dur = shot.end_ms - shot.start_ms;
   return dur >= MIN_COMEDY_DEADPAN_HOLD_MS && dur <= MAX_COMEDY_DEADPAN_HOLD_MS;
 }
@@ -404,7 +410,7 @@ export function verifyScene(
         }
       }
 
-      if (segDur > maxStatic9x16Ms && !isValidComedyDeadpanHold(scene.category, shot)) {
+      if (segDur > maxStatic9x16Ms && !isValidDeadpanHold(scene.category, shot)) {
         const relStartSec = ((ovStart - clip.start_ms) / 1000).toFixed(2);
         const relEndSec = ((ovEnd - clip.start_ms) / 1000).toFixed(2);
         const maxGap = maxStaticSpanMs(ovStart, ovEnd, shot);
@@ -413,6 +419,10 @@ export function verifyScene(
           Boolean(shot.map_overlay) ||
           Boolean(shot.vintage_atlas) ||
           Boolean(shot.cutaway_text) ||
+          Boolean(shot.history_gag) ||
+          Boolean(shot.history_story_overlays && shot.history_story_overlays.length > 0) ||
+          Boolean(shot.history_vehicles && shot.history_vehicles.length > 0) ||
+          Boolean(shot.flf2v_clip) ||
           (isComedy && shot.backdrop_mode === "emotion_stage");
 
         if (!hasFocalSubject && maxGap > maxStatic9x16Ms) {
@@ -487,7 +497,9 @@ export function verifyScene(
   }
 
   const requiresBibles = scene.style_pack === "noir_manhwa_cinema";
+  const isHistory = scene.category === "history";
   let prevContinuityShot: SceneShot | null = null;
+  let flf2vTotalMs = 0;
 
   const checkAssetScrubbing = (shotId: string, fieldName: string, assetPath: string) => {
     if (/^(https?:\/\/|data:|blob:)/i.test(assetPath)) return;
@@ -542,6 +554,11 @@ export function verifyScene(
         shot.vintage_atlas ||
         shot.characters.length > 0 ||
         shot.cutaway_text ||
+        shot.history_backdrop ||
+        shot.history_gag ||
+        (shot.history_story_overlays && shot.history_story_overlays.length > 0) ||
+        (shot.history_vehicles && shot.history_vehicles.length > 0) ||
+        shot.flf2v_clip ||
         (isComedy && shot.backdrop_mode === "emotion_stage") ||
         (shot.visual_beats && shot.visual_beats.length > 0),
     );
@@ -553,13 +570,13 @@ export function verifyScene(
     }
 
     if (shot.hold_mode === "deadpan_hold") {
-      if (!isComedy) {
+      if (!isComedy && !isHistory) {
         errors.push(
-          `Invalid hold_mode "deadpan_hold" in shot "${shot.shot_id}": only allowed in comedy (got "${scene.category}").`,
+          `Invalid hold_mode "deadpan_hold" in shot "${shot.shot_id}": only allowed in comedy or history (got "${scene.category}").`,
         );
       } else if (shotDurMs < MIN_COMEDY_DEADPAN_HOLD_MS || shotDurMs > MAX_COMEDY_DEADPAN_HOLD_MS) {
         errors.push(
-          `Comedy deadpan_hold violation in shot "${shot.shot_id}": duration ${shotDurMs}ms must stay within ${MIN_COMEDY_DEADPAN_HOLD_MS}–${MAX_COMEDY_DEADPAN_HOLD_MS}ms.`,
+          `${isHistory ? "History" : "Comedy"} deadpan_hold violation in shot "${shot.shot_id}": duration ${shotDurMs}ms must stay within ${MIN_COMEDY_DEADPAN_HOLD_MS}–${MAX_COMEDY_DEADPAN_HOLD_MS}ms.`,
         );
       }
     } else if (shot.hold_mode === "tension_hold") {
@@ -587,7 +604,7 @@ export function verifyScene(
       }
     }
 
-    // 5e. Offline d3-geo Vintage Atlas route physics & label lint
+    // 5e. Offline d3-geo Vintage Atlas route/arrow physics & label lint
     if (shot.vintage_atlas) {
       for (const route of shot.vintage_atlas.routes) {
         const phys = validateAtlasRoutePhysics(route);
@@ -599,6 +616,19 @@ export function verifyScene(
         if (route.label) {
           for (const issue of lintDiegeticText(route.label)) {
             errors.push(`Diegetic text lint in shot "${shot.shot_id}" route "${route.id}": ${issue}`);
+          }
+        }
+      }
+      for (const arrow of shot.vintage_atlas.tactical_arrows ?? []) {
+        const phys = validateTacticalArrowPhysics(arrow);
+        if (!phys.valid) {
+          for (const v of phys.violations) {
+            errors.push(`Domain physics violation in shot "${shot.shot_id}" tactical_arrow "${arrow.id}": ${v.message}`);
+          }
+        }
+        if (arrow.label) {
+          for (const issue of lintDiegeticText(arrow.label)) {
+            errors.push(`Diegetic text lint in shot "${shot.shot_id}" tactical_arrow "${arrow.id}": ${issue}`);
           }
         }
       }
@@ -783,7 +813,214 @@ export function verifyScene(
       }
     }
 
-    // 5k. Scrubbed asset path checks
+    // 5k. Phase 5 History FLF2V, Gag & Storytelling Overlay validation
+    if (shot.flf2v_clip) {
+      flf2vTotalMs += shotDurMs;
+      if (isHistory && shot.flf2v_clip.quantized_fps !== 12) {
+        errors.push(
+          `History FLF2V cadence violation in shot "${shot.shot_id}": quantized_fps must be 12 (got ${shot.flf2v_clip.quantized_fps}).`,
+        );
+      }
+      for (const [k, src] of [
+        ["video_src", shot.flf2v_clip.video_src],
+        ["start_frame_src", shot.flf2v_clip.start_frame_src],
+        ["end_frame_src", shot.flf2v_clip.end_frame_src],
+      ] as const) {
+        if (!src) continue;
+        checkAssetScrubbing(shot.shot_id, `flf2v_clip.${k}`, src);
+        if (!/^(https?:\/\/|data:|blob:)/i.test(src) && !existsSync(resolveAssetPath(src))) {
+          errors.push(`Shot "${shot.shot_id}" missing flf2v_clip.${k}: ${resolveAssetPath(src)}`);
+        }
+      }
+    }
+
+    if (shot.history_gag) {
+      const g = shot.history_gag;
+      const lintStr = (label: string, text?: string) => {
+        if (!text) return;
+        for (const issue of lintDiegeticText(text)) {
+          errors.push(`Diegetic text lint in shot "${shot.shot_id}" history_gag.${label}: ${issue}`);
+        }
+      };
+      const checkContrast = (label: string, fg: string | undefined, bg: string) => {
+        if (!fg) return;
+        const ratio = computeContrastRatio(fg, bg);
+        if (ratio !== null && ratio < MIN_WCAG_CONTRAST_RATIO) {
+          errors.push(
+            `WCAG contrast violation in shot "${shot.shot_id}" history_gag.${label}: ${fg} on ${bg} is ${ratio}:1 (< ${MIN_WCAG_CONTRAST_RATIO}:1 minimum).`,
+          );
+        }
+      };
+      if (g.kind === "fake_chat") {
+        lintStr("channel_name", g.channel_name);
+        lintStr("platform_badge", g.platform_badge);
+        lintStr("typing_sender", g.typing_sender);
+        for (const [mi, m] of g.messages.entries()) {
+          lintStr(`messages[${mi}].sender`, m.sender);
+          lintStr(`messages[${mi}].text`, m.text);
+          lintStr(`messages[${mi}].role`, m.role);
+          checkContrast(`messages[${mi}].avatar_color`, m.avatar_color, "#F6EFE2");
+        }
+      } else if (g.kind === "versus_clash") {
+        lintStr("round_label", g.round_label);
+        lintStr("vs_label", g.vs_label);
+        lintStr("left.name", g.left.name);
+        lintStr("left.subtitle", g.left.subtitle);
+        lintStr("right.name", g.right.name);
+        lintStr("right.subtitle", g.right.subtitle);
+        checkContrast("left.accent_color", g.left.accent_color, "#1C2522");
+        checkContrast("right.accent_color", g.right.accent_color, "#1C2522");
+      } else if (g.kind === "checklist_strike") {
+        lintStr("title", g.title);
+        lintStr("subtitle", g.subtitle);
+        lintStr("stamp_text", g.stamp_text);
+        checkContrast("stamp_color", g.stamp_color, "#F6EFE2");
+        for (const [ii, item] of g.items.entries()) {
+          lintStr(`items[${ii}].text`, item.text);
+        }
+      } else if (g.kind === "prop_popup") {
+        lintStr("headline", g.headline);
+        lintStr("subtext", g.subtext);
+        lintStr("date_tag", g.date_tag);
+        lintStr("stamp_text", g.stamp_text);
+      }
+    }
+
+    if (shot.history_story_overlays && shot.history_story_overlays.length > 0) {
+      for (const [oi, o] of shot.history_story_overlays.entries()) {
+        const lintStr = (label: string, text?: string) => {
+          if (!text) return;
+          for (const issue of lintDiegeticText(text)) {
+            errors.push(`Diegetic text lint in shot "${shot.shot_id}" history_story_overlays[${oi}].${label}: ${issue}`);
+          }
+        };
+        const checkContrast = (label: string, fg: string | undefined, bg: string) => {
+          if (!fg) return;
+          const ratio = computeContrastRatio(fg, bg);
+          if (ratio !== null && ratio < MIN_WCAG_CONTRAST_RATIO) {
+            errors.push(
+              `WCAG contrast violation in shot "${shot.shot_id}" history_story_overlays[${oi}].${label}: ${fg} on ${bg} is ${ratio}:1 (< ${MIN_WCAG_CONTRAST_RATIO}:1 minimum).`,
+            );
+          }
+        };
+        if (o.kind === "era_header") {
+          lintStr("era_title", o.era_title);
+          o.milestone_labels?.forEach((m, mi) => lintStr(`milestone_labels[${mi}]`, m));
+        } else if (o.kind === "portrait_card") {
+          lintStr("name", o.name);
+          lintStr("rank_badge", o.rank_badge);
+          lintStr("title", o.title);
+          lintStr("dates", o.dates);
+          checkContrast("faction_color", o.faction_color, "#F6EFE2");
+          if (o.image_src) checkAssetScrubbing(shot.shot_id, `history_story_overlays[${oi}].image_src`, o.image_src);
+        } else if (o.kind === "split_compare") {
+          lintStr("header", o.header);
+          lintStr("left_label", o.left_label);
+          lintStr("left_value", o.left_value);
+          lintStr("left_detail", o.left_detail);
+          lintStr("right_label", o.right_label);
+          lintStr("right_value", o.right_value);
+          lintStr("right_detail", o.right_detail);
+          checkContrast("left_accent", o.left_accent, "#1C2522");
+          checkContrast("right_accent", o.right_accent, "#1C2522");
+        } else if (o.kind === "battle_stat") {
+          lintStr("title", o.title);
+          lintStr("verdict_stamp", o.verdict_stamp);
+          o.rows.forEach((r, ri) => {
+            lintStr(`rows[${ri}].label`, r.label);
+            lintStr(`rows[${ri}].unit`, r.unit);
+            checkContrast(`rows[${ri}].accent_color`, r.accent_color, "#1C2522");
+          });
+        } else if (o.kind === "tactical_markers") {
+          o.arrows.forEach((a, ai) => lintStr(`arrows[${ai}].label`, a.label));
+          o.x_markers.forEach((x, xi) => lintStr(`x_markers[${xi}].label`, x.label));
+        } else if (o.kind === "quote_card") {
+          lintStr("quote", o.quote);
+          lintStr("attribution", o.attribution);
+          lintStr("role_badge", o.role_badge);
+          lintStr("year_tag", o.year_tag);
+        } else if (o.kind === "deadpan_beat") {
+          lintStr("headline", o.headline);
+          lintStr("punchline", o.punchline);
+        } else if (o.kind === "archival_frame") {
+          lintStr("caption", o.caption);
+          lintStr("date_tag", o.date_tag);
+          lintStr("source_credit", o.source_credit);
+          if (o.image_src) checkAssetScrubbing(shot.shot_id, `history_story_overlays[${oi}].image_src`, o.image_src);
+        } else if (o.kind === "running_gag_counter") {
+          lintStr("title", o.title);
+          lintStr("subtext", o.subtext);
+        }
+      }
+    }
+
+    // 5k-2. Validate embedded war-room wall_map_atlas physics
+    if (shot.wall_map_atlas) {
+      for (const route of shot.wall_map_atlas.routes) {
+        const phys = validateAtlasRoutePhysics(route);
+        if (!phys.valid) {
+          for (const v of phys.violations) {
+            errors.push(`Domain physics violation in shot "${shot.shot_id}" wall_map_atlas: ${v.message}`);
+          }
+        }
+      }
+      for (const arrow of shot.wall_map_atlas.tactical_arrows ?? []) {
+        const phys = validateTacticalArrowPhysics(arrow);
+        if (!phys.valid) {
+          for (const v of phys.violations) {
+            errors.push(`Domain physics violation in shot "${shot.shot_id}" wall_map_atlas tactical_arrow "${arrow.id}": ${v.message}`);
+          }
+        }
+      }
+    }
+
+    // 5k-3. Production History Anti-SVG-Placeholder Guard
+    // Real production history scenes MUST provide forged character/background sprites
+    // unless `allow_procedural_fallback: true` is explicitly set for dev/unit-tests.
+    if (isHistory && scene.allow_procedural_fallback !== true) {
+      const isNonSceneCutaway = Boolean(
+        shot.vintage_atlas ||
+          shot.flf2v_clip ||
+          shot.cg_plate_src ||
+          shot.history_gag ||
+          shot.cutaway_text ||
+          shot.history_story_overlays?.some(
+            (o) => o.kind === "split_compare" || o.kind === "archival_frame",
+          ),
+      );
+      const locBibleEntry = loadedLocBibles.get(shot.location_id);
+      const locVariantEntry = locBibleEntry?.variants[shot.location_variant];
+      const hasForgedBg = Boolean(
+        shot.location_image_src ||
+          shot.location_layers?.background ||
+          (locVariantEntry?.status === "approved" &&
+            (locVariantEntry.image_path || locVariantEntry.layer_paths?.background)),
+      );
+      if (!isNonSceneCutaway && !hasForgedBg) {
+        errors.push(
+          `Procedural backdrop fallback forbidden in production history shot "${shot.shot_id}": provide a forged location_image_src, location_layers.background, or approved Location Bible variant (or set allow_procedural_fallback: true for dev/tests).`,
+        );
+      }
+      for (const ch of shot.characters) {
+        const cb = loadedCharBibles.get(ch.character_id);
+        const slotKey = ch.plate_slot ?? ch.expression;
+        const slot = ch.plate_slot
+          ? cb?.poses?.[ch.plate_slot] ?? cb?.cg_plates?.[ch.plate_slot] ?? cb?.expressions[ch.plate_slot]
+          : cb?.expressions[ch.expression] ?? cb?.poses?.[ch.expression] ?? cb?.cg_plates?.[ch.expression];
+        const hasForgedChar = Boolean(
+          ch.image_src ||
+            ch.mini_cycle?.sprite_sheet_src ||
+            (slot?.status === "approved" && slot.image_path),
+        );
+        if (!hasForgedChar) {
+          errors.push(
+            `Procedural SVG character fallback forbidden in production history shot "${shot.shot_id}" for "${ch.character_id}": provide a forged image_src, mini_cycle.sprite_sheet_src, or approved Character Bible slot (or set allow_procedural_fallback: true for dev/tests).`,
+          );
+        }
+      }
+    }
+
+    // 5l. Scrubbed asset path checks
     if (shot.location_image_src) checkAssetScrubbing(shot.shot_id, "location_image_src", shot.location_image_src);
     if (shot.cg_plate_src) checkAssetScrubbing(shot.shot_id, "cg_plate_src", shot.cg_plate_src);
     if (shot.location_layers) {
@@ -859,6 +1096,21 @@ export function verifyScene(
     // Characters check
     for (const ch of shot.characters) {
       if (ch.image_src) checkAssetScrubbing(shot.shot_id, `characters.${ch.character_id}.image_src`, ch.image_src);
+      if (ch.mini_cycle?.sprite_sheet_src) {
+        checkAssetScrubbing(
+          shot.shot_id,
+          `characters.${ch.character_id}.mini_cycle.sprite_sheet_src`,
+          ch.mini_cycle.sprite_sheet_src,
+        );
+        if (
+          !/^(https?:\/\/|data:|blob:)/i.test(ch.mini_cycle.sprite_sheet_src) &&
+          !existsSync(resolveAssetPath(ch.mini_cycle.sprite_sheet_src))
+        ) {
+          errors.push(
+            `Shot "${shot.shot_id}" missing mini_cycle.sprite_sheet_src for "${ch.character_id}": ${resolveAssetPath(ch.mini_cycle.sprite_sheet_src)}`,
+          );
+        }
+      }
       const charBible = loadedCharBibles.get(ch.character_id);
       if (requiresBibles && !charBible) {
         errors.push(
@@ -1013,6 +1265,12 @@ export function verifyScene(
     }
   } else {
     warnings.push("licenses_path not set; ensure licenses.json is validated before final export.");
+  }
+
+  if (isHistory && durationMs > 0 && flf2vTotalMs / durationMs > 0.25) {
+    warnings.push(
+      `History FLF2V share is ${((flf2vTotalMs / durationMs) * 100).toFixed(1)}% (> ~15–25% recommended hero-shot budget).`,
+    );
   }
 
   return {

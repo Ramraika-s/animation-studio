@@ -2,7 +2,7 @@
 
 **Status:** Locked Blueprint (Ready for Engineering Implementation)  
 **Scope:** `dark_romance` (`Midnight Alibi`) ONLY — strict single-genre isolation.  
-**Core Philosophy:** **Quality over speed** (maximize Kaggle GPU & local CPU cores when running, never compromise atmosphere, attractiveness, or emotional tension). Every rule below defines **Target Outcomes + Hard Never-Dos** while leaving implementation freedom open.
+**Core Philosophy:** **Quality over speed** (run Voice/TTS on free Kaggle `GPU T4 x2` w/ GUI-vs-API checkpoint, Image/LoRA/I2V on Colab Pro `A100`/`L4` pure `bf16`, local `rembg`/scrubbing/QA/render; never compromise atmosphere, attractiveness, or emotional tension). Every rule below defines **Target Outcomes + Hard Never-Dos** while leaving implementation freedom open.
 
 ---
 
@@ -42,7 +42,7 @@ Direct episodes across three complementary visual tiers so `9–12 min` dramas f
 - Forge a single unified full-bleed **CG Interaction Plate** anchored to both leads' `master_reference.png` via **`FLUX.2 [klein] 4B`** (`Apache-2.0`) / **`Qwen-Image-Edit-2511`** (`Apache-2.0`) **forged directly in full cinematic scene lighting**, gated by Checkpoint 2 Contact Sheet approval.
 
 ### Tier 3 — Selective `24 fps` Smooth Cinema I2V / FLF2V Hero Shots (~15–20% of Shots)
-- Unlike History and Comedy (which quantize motion to `12 fps`), *Midnight Alibi* uses **smooth `24 fps` restrained cinema motion** via **`Wan 2.1 / 2.2`** or **`LTX-Video`** (`Apache-2.0`) on Kaggle for `2–4s` slow-burn hero beats: hair shifting in night wind, rain tracing down window glass as eyes flick up, a slow turn over the shoulder, fingers tilting a chin, or headlights sweeping across a dark room.
+- Unlike History and Comedy (which quantize motion to `12 fps`), *Midnight Alibi* uses **smooth `24 fps` restrained cinema motion** via **`Wan 2.1 / 2.2`** or **`LTX-Video`** (`Apache-2.0`) on **Colab Pro (`A100`/`L4`, pure `bf16`)** for `2–4s` slow-burn hero beats: hair shifting in night wind, rain tracing down window glass as eyes flick up, a slow turn over the shoulder, fingers tilting a chin, or headlights sweeping across a dark room.
 - Motion must stay deliberate and subtle (zero chaotic AI morphing), with mandatory Checkpoint 2 visual sign-off.
 
 ---

@@ -134,7 +134,12 @@ export function buildVlmCritiquePayload(options: BuildVlmPayloadOptions): Record
     "3. Map & visual logic (clean coastlines, readable pins/routes, no route crossing unintended landmass).",
     "4. Visual clutter or blank/broken tiles.",
     "5. Alignment with the category quality bar (e.g. warm vintage parchment atlas for history).",
-    "If all HUD widgets, badges, compass rose, routes, and labels sit cleanly inside safe margins with clear legibility and no major/critical defects, set \"pass\": true and \"score\" >= 8.",
+    "MANDATORY ART CRAFT, ANATOMY & ANTI-AI-SLOP GATE:",
+    "Immediately set \"pass\": false (with severity \"critical\" or \"major\") if you detect ANY of:",
+    "- Missing legs/limbs on standing characters, or detached beards/hats/props floating off hands or torsos.",
+    "- Crude programmer-art geometric SVG blobs, capsule torsos, or fake 2-polygon wall maps (real d3-geo Natural Earth atlas maps with real country coastlines are VALID).",
+    "- Glossy 3D Pixar/airbrushed plastic 'AI slop' textures or white cutout halos around transparent sprites.",
+    "If all HUD widgets, badges, compass rose, routes, and labels sit cleanly inside safe margins with clear legibility, solid craft/anatomy, and no major/critical defects, set \"pass\": true and \"score\" >= 8.",
     options.contextNotes ? `Additional context: ${options.contextNotes}` : "",
     "Respond ONLY with valid JSON matching the schema: {\"pass\": boolean, \"score\": number (0..10), \"defects\": [{\"severity\": \"critical\"|\"major\"|\"minor\", \"area\": string, \"description\": string, \"fix_hint\": string}]}.",
   ]

@@ -1,6 +1,6 @@
 # 05 — Standalone Viral Shorts, Clean-Export Hygiene & Visual QA v2
 
-**Status:** Locked Blueprint (Ready for Engineering Implementation)
+**Status:** Locked Blueprint — **Phase 1–4 Stage B Verified (Synced to `studio_config.json`)**
 **Scope:** Studio-Wide (`history`, `comedy`, `dark_romance`).
 **Core Philosophy:** **Quality over speed** (never truncate a great Short just to force `< 60s`, never leak AI provenance metadata in deliverable files, and never pass broken physics/readability silently). Every rule defines **Target Outcomes + Hard Never-Dos**.
 
@@ -43,10 +43,10 @@ Shorts are never naive `16:9` center-crops. Every Short runs through a **native 
 
 Enforced across **all 3 channels** so zero hidden AI provenance, prompts, seeds, or encoder signatures leak into any deliverable `.png`, `.wav`, or `.mp4`—leaving manual platform disclosure 100% in the creator's control.
 
-### Layer A — Source-Model Hygiene & Staged TTS Cutover
-- Use exclusively allowlisted self-hosted open-weights models (`FLUX.2 [klein] 4B`, `Qwen-Image-Edit-2511`, `Qwen3-TTS`, `VoxCPM2`, `Dia 1.6B`, `Orpheus 3B`, `Indic Parler-TTS`, `Wan 2.1/2.2` / `LTX-Video`).
-- **Banned Immediately (Phase 1):** `XTTS-v2`, `Voxtral`, `Dia2`, `Fish Audio S2-Pro`, `VibeVoice`, `Higgs TTS 3`, `MMS-TTS`, `edge-tts`, `Kokoro-82M`, `FLUX.2 Klein 9B`, `bria-rmbg`.
-- **Staged Cutover:** `Chatterbox` is **banned-for-new-work in Phase 1** and **hard-banned in Phase 3 cutover**; `Maya 2 Native` is **skipped-by-default** (`CC-BY-4.0` Mimi codec attribution avoidance).
+### Layer A — Source-Model Hygiene & Locked Stack
+- Use exclusively allowlisted self-hosted open-weights models (`FLUX.2-klein-base-4B` + `Ep 08` LoRA primary for `history` on Colab Pro `A100`/`L4` pure `bf16`, `Qwen-Image-Edit-2511` optional fallback for rare in-place costume edits, `VoxCPM2`, `Maya 2 Native` w/ 1-line `CC-BY-4.0` Kyutai Mimi codec credit, `Dia 1.6B`, `Orpheus 3B`, `Indic Parler-TTS`, `Wan 2.1/2.2` / `LTX-Video` `Apache-2.0`).
+- **Hard-Banned (`11` models + `Kokoro-82M`):** `XTTS-v2`, `Voxtral`, `Dia2`, `Fish Audio S2-Pro`, `VibeVoice`, `Higgs TTS 3`, `MMS-TTS`, `edge-tts`, `Kokoro-82M`, `FLUX.2 Klein 9B`, `bria-rmbg`, and **`Chatterbox`** (retired Aug 2026; PerTh audio watermark).
+- **Removed from Default Routing:** `qwen3_tts` (rejected by ear during audition; NOT license-banned).
 
 ### Layer B — Image & Thumbnail Scrubbing (Post-Forge & Pre-Export)
 - Rebuild every forged sprite, background, CG plate, and final thumbnail PNG from raw pixel buffers (`Pillow` `Image.new` + pixel copy / `pnginfo=None`, or `magick -strip`) to strip all PNG `tEXt`, `iTXt`, `zTXt`, `eXIf`, and `caBX` (C2PA) chunks, prompts, seeds, and workflow JSONs.

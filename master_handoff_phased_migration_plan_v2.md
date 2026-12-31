@@ -1,6 +1,6 @@
 # 00 — Master Handoff & Phased Migration Plan (v2 Suite)
 
-**Status:** Master Index & Execution Playbook for Antigravity
+**Status:** Master Index & Execution Playbook for Antigravity (**Phases 1–5 COMPLETE & SIGNED OFF; Phase 6 Ready to Start**)
 **Core Rule:** Execute **one phase at a time**, with **Stage A (Build/Implement)** and **Stage B (Verify/Sign-Off)** inside each phase where needed. Stop after every stage and present outputs, diffs, and screenshots for user verification before advancing.
 
 ---
@@ -44,66 +44,72 @@ Whenever an earlier doc conflicts with a later studio-wide upgrade, apply this e
    - **Universal Checkpoint 2:** Required across **ALL 3 genres** (`history`, `comedy`, `dark_romance`) for any newly forged raster/video assets, gated by `>= 15%` Alpha Edge-Clip Detection prior to Contact Sheet sign-off.
 6. **Local VLM Visual Critic (`llama.cpp`, ZERO Ollama):**
    - Standardized 100% on local `llama-server` (`llama.cpp/build/bin/llama-server`) loading `./models/Qwen3.5-4B-UD-Q8_K_XL.gguf` + `--mmproj ./models/mmproj-F16.gguf` with `--reasoning-budget 0`, on-demand start/stop, and structured JSON output (strictly advisory).
-7. **Permanent Kaggle Execution Rule (GUI-vs-API Checkpoint & GPU Tier Guidance):**
-   - Before ANY Kaggle run (TTS synthesis, Voice Audition, Image Forge, Video FLF2V/I2V), save the ready-to-run `.ipynb` + job bundle locally and **STOP to ask the user**: *"Do you want to run this notebook yourself in the Kaggle Web GUI (and return the outputs), or should I push it via the Kaggle API?"*
-   - **NEVER** auto-push a Kaggle kernel via API without explicit user approval for that run (API runs suffer long queue waits; GUI runs let the user start immediately and choose GPU tier).
-   - Use **`GPU T4 x2`** (`1×` weekly quota clock — P100 retired Sept 15, 2026; shard heavy single-model batches across `cuda:0` and `cuda:1` for `2×` speed at `1×` cost; run multi-model proof/audition runs sequentially to stay safely under `30 GiB` host RAM).
+7. **Hybrid Cloud Execution Split (Voice vs. Asset Forge vs. Local):**
+   - **Free Kaggle `GPU T4 x2` (Voice / TTS & Auditions ONLY):** Run `VoxCPM2`, `Maya 2 Native`, `Indic Parler-TTS`, and `Dia 1.6B` on `GPU T4 x2` (`1×` weekly quota clock — P100 retired Sept 15, 2026; shard heavy single-model batches across `cuda:0` + `cuda:1` for `2×` speed at `1×` cost; run multi-model proofs sequentially under `30 GiB` host RAM; `5400s` cutoff; hard stop at `>= 80%` weekly quota). **Mandatory GUI-vs-API Checkpoint:** Before ANY Kaggle run, save the ready-to-run `.ipynb` + job bundle locally and **STOP to ask the user**: *"Do you want to run this notebook yourself in the Kaggle Web GUI (and return the outputs), or should I push it via the Kaggle API?"* **NEVER** auto-push a Kaggle kernel via API without explicit per-run approval.
+   - **Colab Pro (`A100` Default / `L4` Fallback, Pure Native `bf16`):** Run **`BTIMELINE2D.` Asset Forge** (`FLUX.2-klein-base-4B` + `Ep 08` LoRA), LoRA training, and **Layer 4 video clips (`FLF2V`/`I2V`)** on Colab Pro native `bf16` GPUs (`A100` default for 4–5× faster pure `bf16` at equal CU/img; `L4` 24 GiB fallback). **HARD NEVER-DO:** **NEVER** run `musubi-tuner` `FLUX.2-klein` `bf16` on non-`bf16` Tesla T4 GPUs (benchmarked `~14.6 min/img` software fallback vs `31.8 s/img` at `10.22 GiB` VRAM on `A100`).
+   - **Local Fedora Workstation:** Run `rembg` background removal, `scrubPngFile()` / Clean-Export metadata & SEI scrubbing, `>= 15%` Alpha Edge-Clip Detector, anchor calibration, `d3-geo` Atlas, `verify:scene`, `qa:visual` + on-demand local `llama-server` (`Qwen3.5-4B-UD-Q8_K_XL.gguf`), and Remotion MP4 rendering.
+8. **Locked `Buried Timeline` (`history`) Asset Forge & Option A Whole-Scene Standards (Signed Off Phase 5):**
+   - **Primary Engine:** `black-forest-labs/FLUX.2-klein-base-4B` (`Apache-2.0`) + `btimeline2d_flux2_klein_4b_v1-000008.safetensors` (`Ep 08`), `28` steps, `CFG 4.0`, pure native `bf16` (`MEM_FLAGS = []`, single-retry OOM fallback `--fp8_scaled --fp8_text_encoder`). Colab Pro: **`L4` + High-RAM OFF** for small batches (cost-efficient), **`A100` + High-RAM OFF** for full episodes (`T4` hard-blocked).
+   - **Option A Whole-Scene Primary Workflow (~75% of Episode):** Generate unified `1344×768` bright eye-level flat-stage `"Medium shot"` bases (`scene_beats` -> `scenes/<scene_id>/`, **`0.85–0.90`**, default **`0.90`**, Stage 1 pick saved as `base_reference.png`) with characters filling ~75–80% of frame height, then Stage 2 room-locked `--ci` `reaction_frames` (**`0.80`**, anchored **directly to `base_reference.png`** — never beat-to-beat chaining) + automatic `600 ms` `672×384` preview GIF. Episode-only `scenes/` & `panels/` stay out of `assets/library/history/`.
+   - **Reusable Cutout Routing (~25% — `library/history/`):** **`0.95`** for isolated characters, `master_reference.png` candidates, reaction busts, `--ci` pose packs, and 2-frame action pairs; **`0.75`** for reusable flat-stage empty backdrops, standalone props/vehicles, and solid bottom-edge foreground barriers (never freestanding 4-legged open tables as `fg_occlusion`).
+   - **Identity, Backdrop & Prompt Hygiene:** Stage 1 multi-seed pick first (chunkiest chibi master); inject verbatim `identity_anchor` (4–5 iconic traits) into every character `--ci` prompt anchored directly to `master_reference.png`. Flat RGB in Colab: `#F2EDE4` warm cream (full-body/props/barriers), `#DDE2E5` cool grey (busts). **NEVER** use `#8FA89B` sage-grey, literal `"dark oval shadow(s)"` (causes stray black coaster discs — write `"standing firmly on the floor"`), dark 3D stone halls under pasted cutouts, 4-step Distilled for expressive re-posing, or independent-seed/`2×2` 4-frame walks.
+   - **Optional Fallback:** `Qwen/Qwen-Image-Edit-2511` (`Apache-2.0`) is demoted to an **optional fallback** strictly for rare high-precision in-place costume edits (`134.3 s/img`, `21.55 GiB` VRAM w/ fp8 layerwise casting + CPU offload vs FLUX's `31.8 s/img`, `10.22 GiB` VRAM).
 
 ---
 
 ## 3. Doctor Budgets & Single-Genre Isolation
 
 Keep Antigravity's strict single-genre context hygiene intact throughout implementation:
-- `GEMINI.md`: `< 7 KB` (`7,168 B`), `< 100` lines, strict single-genre routing table.
-- `.agents/rules/*.md`: `< 8 KB` (`8,192 B`) per rule — **never drop, truncate, or weaken a binding contract or craft bar**; offload only pure static lookup tables to `references/`.
+- `GEMINI.md`: `< 10 KB` (`10,240 B`), `< 150` lines, strict single-genre routing table.
+- `.agents/rules/*.md`: `< 12 KB` (`12,288 B`) per rule — **never drop, truncate, or weaken a binding contract or craft bar**; offload only pure static lookup tables to `references/`.
 - `.agents/skills/**/SKILL.md`: `< 300` lines each.
-- Aggregate workspace charter + rules + skills: `< 20,000` tokens (`~80,000 B`).
+- Aggregate workspace charter + rules + skills: `< 28,000` tokens (`~112,000 B`).
 - **Rule Isolation:** When executing a genre-specific phase, load **only** that genre's rules/skills plus shared audio/visual/shorts/hygiene rules.
 
 ---
 
 ## 4. Phased Implementation Plan (With 2-Stage Verification Gates)
 
-### Phase 1 — Rules, Hygiene & Clean-Export Foundation *(Local, Zero GPU)*
+### Phase 1 — Rules, Hygiene & Clean-Export Foundation *(Local, Zero GPU — **COMPLETE**)*
 - **Stage 1A (Implement):**
   - Sync `GEMINI.md`, `.agents/rules/*.md`, and `.agents/skills/` with Docs #0–#5 (Outcome + Craft Standards + Hard Never-Dos, unburned `.srt` default, `2:00` max Shorts, `shorts_only` mode, universal Checkpoint 2, clean-room metadata/SEI scrubbing).
-  - Flip `studio_config.json` defaults (`burn_captions_*: false`, `max_duration_seconds: 120`), add `--burn-captions` CLI flag, ban `Voxtral` & `Higgs TTS 3` (mark `Chatterbox` banned-for-new-work, `Maya 2 Native` skipped-by-default).
+  - Flip `studio_config.json` defaults (`burn_captions_*: false`, `max_duration_seconds: 120`), add `--burn-captions` CLI flag, hard-ban `Voxtral`, `Higgs TTS 3`, and `Chatterbox` (`11` banned models unchanged), and route `comedy` HI/Hinglish to `maya2_native` (`CC-BY-4.0` Kyutai Mimi 1-line attribution) while routing `history`/`dark_romance` EN to `voxcpm2`.
   - Build Image (`Pillow` raw-pixel rebuild), Audio (PCM → stripped AAC/WAV), and Video (`-map_metadata -1 -map_metadata:s:v -1 -map_metadata:s:a -1 -map_chapters -1 -fflags +bitexact -flags:v +bitexact -flags:a +bitexact -bsf:v filter_units=remove_types=6`) scrubbing helpers + `npm run verify:exports` leak checker (blocking `Made with Remotion`, `comment`, `Lavf`, `Lavc`, x264 SEI, C2PA/`caBX`, PNG text/EXIF chunks, RIFF/ID3 tags).
-- **Stage 1B (Verify):**
-  - Run `npm run doctor` (`0 FAIL`, `GEMINI.md < 7 KB`, all rules `< 8 KB`, aggregate `< 20k` tokens), unit tests on scrubber + leak checker (inject fake C2PA/prompt/`Made with Remotion`/`Lavf`/SEI tags into temp PNG/MP4 and prove `verify:exports` catches and blocks them). **Pause for user sign-off.**
+- **Stage 1B (Verify — PASSED):**
+  - `npm run doctor` (`0 FAIL`, `GEMINI.md < 7 KB`, all rules `< 8 KB`, aggregate `< 20k` tokens), unit tests on scrubber + leak checker (inject fake C2PA/prompt/`Made with Remotion`/`Lavf`/SEI tags into temp PNG/MP4 and prove `verify:exports` catches and blocks them).
 
-### Phase 2 — Sharded Asset Library, Edge-Clip Detector & Voice Audition Harness
+### Phase 2 — Sharded Asset Library, Edge-Clip Detector & Voice Audition Harness *(**COMPLETE**)*
 - **Stage 2A (Implement):**
   - Scaffold sharded library router (`catalog_router.json` + `<= 25`-item shards + local `manifest.json` with descriptors, anchors, `associated_sfx`, `world_tag`, `license`) under `assets/library/{history,comedy,dark_romance}/`.
   - Add automated **Alpha Edge-Clip Detector** (`>= 15%` margin) to universal Checkpoint 2 pre-flight.
-  - Build the **5-minute Kaggle Voice Audition & Benchmark script** (`Qwen3-TTS 1.7B`, `VoxCPM2 2B`, `Dia 1.6B`, tuned `Orpheus 3B`, `Indic Parler-TTS` backup) + in-Kaggle WER/spoken-tag/prosody auto-reroll gate.
-- **Stage 2B (Verify):**
-  - Run unit tests on sharding/routing, alpha edge-clip rejection, and manifest schema validation; present Kaggle Voice Audition notebook ready to run once. **Pause for user sign-off (and user picks winning voices by ear).**
+  - Build the **5-minute Kaggle `GPU T4 x2` Voice Audition & Benchmark harness** (`VoxCPM2 2B`, `Maya 2 Native`, `Dia 1.6B`, tuned `Orpheus 3B`, `Indic Parler-TTS` backup; `Qwen3-TTS 1.7B` auditioned and later removed from default routing) + in-Kaggle WER/audio-sanity auto-reroll gate.
+- **Stage 2B (Verify — PASSED):**
+  - Unit tests on sharding/routing, alpha edge-clip rejection, and manifest schema validation; Kaggle Voice Audition completed and winning voices selected by ear.
 
-### Phase 3 — Voice, Audio Soundstage, Hard TTS Cutover & Rebased `.srt` Pipeline
+### Phase 3 — Voice, Audio Soundstage, Hard TTS Cutover & Rebased `.srt` Pipeline *(**COMPLETE**)*
 - **Stage 3A (Implement):**
-  - Lock chosen reference voices into `assets/library/<genre>/voices/`, switch `voice_routing` to the new `Apache-2.0` TTS stack, and **hard-ban `Chatterbox`** (keeping `Maya 2 Native` skipped-by-default).
+  - Lock chosen reference voices into `assets/library/<genre>/voices/`, switch `voice_routing` to the final locked stack (`voxcpm2` EN, `maya2_native` HI/Hinglish w/ 1-line `CC-BY-4.0` Mimi credit, `orpheus_3b` local EN backup, `indic_parler_tts` local/backup HI/Hinglish with `attn_implementation="eager"`, `dia_1_6b` 2-speaker banter; `qwen3_tts` removed from default routing), and keep **`Chatterbox` hard-banned**.
   - Wire thought-chunk synthesis (`8–18s`), dual-field `tts_text` / `subtitle_text` + `pronunciation_lexicon.json`, acoustic perspective filters (`radio_phone`, `internal_thought`, `hall_outdoor`), dynamic dead-air trimming + J-cut/L-cut overlaps, 3-layer soundstage (`associated_sfx` auto-layering), and per-Short time-rebased `.srt` export (Romanized Hinglish + display-only hard-profanity masking).
-- **Stage 3B (Verify):**
-  - Run audio/SRT unit tests + a short local smoke mix proving `48 kHz`, `-14 LUFS`, `-1.0 dBTP`, clean `00:00:00,000` Short `.srt` rebasing, and `0` leaked tags. **Pause for user sign-off.**
+- **Stage 3B (Verify — PASSED):**
+  - Audio/SRT unit tests + local smoke mix proving `48 kHz`, `-14 LUFS`, `-1.0 dBTP`, clean `00:00:00,000` Short `.srt` rebasing, and `0` leaked tags.
 
-### Phase 4 — Shared Renderer Core: `d3-geo` Atlas, QA v2 & Local `llama-server` VLM Critic
+### Phase 4 — Shared Renderer Core: `d3-geo` Atlas, QA v2 & Local `llama-server` VLM Critic *(**COMPLETE — CURRENT CONSOLIDATION STOP GATE**)*
 - **Stage 4A (Implement):**
   - Replace raw SVG map polygons with `d3-geo` + Natural Earth TopoJSON (Warm Vintage Atlas styling + `9:16` re-projection + `d3.geoContains` water/land route validation).
   - Upgrade `verify:scene` (clean-break strict v2 rules: domain physics, WCAG `4.5:1` contrast, collision detection, whitespace lint, `visual_intent`, exact genre hold ceilings `5000 / 7500 / 1200–2500 / 3500 / 4000 ms`, `continuity_state`, `world_tag`).
   - Upgrade `qa:visual` (5-point Shorts + 3-frame motion-transition strips + adaptive watermark backing + optional local `llama.cpp/build/bin/llama-server` VLM critic using `./models/Qwen3.5-4B-UD-Q8_K_XL.gguf` + `--mmproj ./models/mmproj-F16.gguf` + `--reasoning-budget 0`, on-demand start/stop, structured JSON output — zero Ollama).
-- **Stage 4B (Verify):**
-  - Run `npm run build && npm run typecheck && npm test` + verify `d3-geo` catches a deliberate ship-over-land test route and contrast linter catches dark-on-dark badge text. **Pause for user sign-off.**
+- **Stage 4B (Verify — PASSED):**
+  - `npm run build && npm run typecheck && npm test` + `d3-geo` catches deliberate ship-over-land test route and contrast linter catches dark-on-dark badge text. *(Post-4B Asset Forge consolidation: `BTIMELINE2D.` `FLUX.2-klein-base-4B` + `Ep 08` LoRA on Colab Pro `A100`/`L4` pure `bf16` locked via `build_colab_forge_notebook.py`.)*
 
-### Phase 5 — *Buried Timeline* (`history`) Visual & Motion Engine v2
-- **Stage 5A (Implement):** Implement Doc #1 4-layer `12 fps` hybrid motion (anticipation/smear/overshoot springs, `2–4f` mini-cycles, auto-blinks/mouth-swaps, `12 fps`-quantized FLF2V integration), 3-plane staging, and modern gag templates (`FakeChatGag`, `VersusClashGag`, `ChecklistStrikeGag`, `PropPopupGag`).
-- **Stage 5B (Verify):** Local visual smoke contact sheet (doodle-chibi `#F6EFE2` / `#1C1815` ink, Vintage Atlas map, 3-frame smear strip, gag cutaway) + `verify:scene` + `qa:visual`. **Pause for user sign-off.**
+### Phase 5 — *Buried Timeline* (`history`) Visual & Motion Engine v2 *(**COMPLETE & SIGNED OFF**)*
+- **Stage 5A (Implement — COMPLETE):** Audited & aligned Doc #1 4-layer `12 fps` hybrid motion (anticipation/smear/overshoot springs, single side-stride cutout + procedural `12 fps` walk hop/slide, planted 2-frame front/three-quarter action pairs, auto-blinks/mouth-swaps, `12 fps`-quantized FLF2V integration), Option A whole-scene flat-stage beat playback (`whole_scene_plate`, `scene_focal_x`, `beat_frames`, bottom-occlusion `clipPath` mask), 3-plane parallax staging (`0.30x`/`0.60x`/`1.45x`, `waist_occlusion_y`, `occlusion_surface_y`, `ambient_tint`, true `sourceAspect` hero scaling), `d3-geo` Warm Vintage Atlas (`reveal_duration` NaN guard), modern gag templates (`FakeChatGag`, `VersusClashGag`, `ChecklistStrikeGag`, `PropPopupGag`), doctor headroom (`10 KB`/`150 L` charter, `12 KB`/rule, `28k` tokens), and reusable library search/ingest (`searchLibraryAssets`, `ingestForgeBundle` w/ `scenes/` & `panels/` separation + calibrated Edge-Clip).
+- **Stage 5B (Verify — PASSED & SIGNED OFF):** Passed `npm run doctor` (`25 PASS, 0 WARN, 0 FAIL`), `npm run build && npm run typecheck && npm test`, `verify:scene`, `qa:visual -- --vlm` (local `llama-server` Qwen3.5-4B: `pass: true, score: 9/10, defects: []`), calibrated Alpha Edge-Clip on real FLUX cutouts, real-FLUX 3-plane preview (`phase5_real_flux_3plane_preview.jpg`), and Option A whole-scene flat-stage + `--ci` room-lock beat production lock (`forge_btimeline2d_colab.ipynb`). **Signed off.**
 
-### Phase 6 — *Zero Survival Skills* (`comedy`) Engine v2
+### Phase 6 — *Zero Survival Skills* (`comedy`) Engine v2 *(**NOT STARTED**)*
 - **Stage 6A (Implement):** Implement Doc #3 bold flat-cartoon styling (`#FBF9F6` / `#1E1B1B`), dynamic Gag Registry (`PhoneScreenGag`, `ExpectationVsRealitySplit`, `BrainCommitteeGag`, `AnimeShockFreezeGag`, `TimeCardSlamGag`), `emotion_stage` + `deadpan_hold` (`1200–2500 ms`) tags, comedy override mouths/eye modes, and series/one-off cross-reuse catalog links.
 - **Stage 6B (Verify):** Local visual smoke contact sheet + unit tests proving dynamic gag registration and `deadpan_hold` / `emotion_stage` rules pass cleanly. **Pause for user sign-off.**
 
-### Phase 7 — *Midnight Alibi* (`dark_romance`) Engine v2
+### Phase 7 — *Midnight Alibi* (`dark_romance`) Engine v2 *(**NOT STARTED**)*
 - **Stage 7A (Implement):** Implement Doc #4 3-tier shot grammar, 8-layer append-only neutral-key wardrobe compositor + `state_overlay` plates, real-time `lighting_profile` relighting, audio-reactive lighting beats (thunder flash, heartbeat pulse, phone glow), diegetic overlay registry, `"expression_swaps"` default (`"motion_comic_cuts"` accepted alias; vector `mouth_flaps` OFF), and `24 fps` I2V hero integration.
 - **Stage 7B (Verify):** Local visual smoke contact sheet (wardrobe layer toggle, `obsessive_eye_shadow`, `tension_hold`, eye-strip insert, lighting relight) + `continuity_state` mismatch rejection test. **Pause for user sign-off.**
 

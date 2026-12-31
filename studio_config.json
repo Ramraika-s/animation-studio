@@ -106,11 +106,39 @@
       }
     },
     "forge": {
+      "flux2_klein_base_4b": {
+        "repo_id": "black-forest-labs/FLUX.2-klein-base-4B",
+        "repo_url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B",
+        "license": "Apache-2.0",
+        "gated": false,
+        "role": "primary",
+        "primary_for_categories": [
+          "history"
+        ],
+        "default_lora_checkpoint": "btimeline2d_flux2_klein_4b_v1-000008.safetensors",
+        "scene_beat_base_multiplier": 0.9,
+        "scene_beat_ci_multiplier": 0.8,
+        "character_lora_multiplier": 0.95,
+        "env_prop_multiplier": 0.75,
+        "env_lora_multiplier": 0.75,
+        "prop_lora_multiplier": 0.75,
+        "default_steps": 28,
+        "default_guidance": 4,
+        "precision": "bf16",
+        "preferred_cloud_runtime": "colab_pro_a100",
+        "fallback_cloud_runtime": "colab_pro_l4",
+        "blocked_cloud_gpus": [
+          "T4"
+        ],
+        "note": "Primary Buried Timeline (history) engine on Colab Pro pure native bf16 (L4 + High-RAM OFF for small batches; A100 + High-RAM OFF for full episodes; T4 blocked). Option A whole-scene flat-stage bases @ 0.85-0.90 + room-locked --ci beats @ 0.80 (~75% of episode); reusable cutouts/busts @ 0.95 & flat-stage backdrops/props/solid bottom barriers @ 0.75 (~25%)."
+      },
       "flux2_klein_4b": {
         "repo_id": "black-forest-labs/FLUX.2-klein-4B",
         "repo_url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B",
         "license": "Apache-2.0",
-        "gated": false
+        "gated": false,
+        "role": "general_master",
+        "note": "Distilled 4-step FLUX.2-klein-4B. Never use for expressive Buried Timeline chibi re-posing (use flux2_klein_base_4b + Ep 08 LoRA)."
       },
       "qwen_image_edit": {
         "repo_id": "unsloth/Qwen-Image-Edit-2511-GGUF",
@@ -122,7 +150,9 @@
         "lightning_4step_filename": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
         "lightning_8step_filename": "Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors",
         "license": "Apache-2.0",
-        "gated": false
+        "gated": false,
+        "role": "optional_fallback",
+        "note": "Optional fallback strictly for rare high-precision in-place costume edits (134.3 s/img, 21.55 GiB VRAM w/ fp8 layerwise casting + CPU offload vs FLUX's 31.8 s/img, 10.22 GiB VRAM)."
       },
       "rembg": {
         "repo_url": "https://github.com/danielgatis/rembg",

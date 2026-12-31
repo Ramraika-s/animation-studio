@@ -6,7 +6,14 @@ import {
 } from "./compositions/EpisodeComposition.js";
 import { CANVAS_16X9, CANVAS_9X16 } from "./engine/layout.js";
 import {
+  HistoryEngineV2Preview,
+  PHASE5_HISTORY_PREVIEW_SCENE,
+  type HistoryEngineV2PreviewProps,
+} from "./history/HistoryEngineV2Preview.js";
+import {
   DEFAULT_VINTAGE_ATLAS_SPEC,
+  LIVING_VINTAGE_ATLAS_SPEC,
+  LivingVintageAtlasPreview,
   Stage4bShortsAtlasPreview,
   VintageAtlasPreview,
   type VintageAtlasPreviewProps,
@@ -208,6 +215,64 @@ export function RemotionRoot(): ReactNode {
               to_view: { center: [82, 10], zoom: 1.45 },
             },
           } as unknown as Record<string, unknown> & VintageAtlasPreviewProps
+        }
+      />
+
+      <Composition
+        id="HistoryEngineV2Preview16x9"
+        component={HistoryEngineV2Preview as unknown as React.ComponentType<Record<string, unknown>>}
+        durationInFrames={144}
+        fps={24}
+        width={CANVAS_16X9.width}
+        height={CANVAS_16X9.height}
+        defaultProps={
+          { aspect: "16:9", scene: PHASE5_HISTORY_PREVIEW_SCENE } as unknown as Record<
+            string,
+            unknown
+          > &
+            HistoryEngineV2PreviewProps
+        }
+      />
+
+      <Composition
+        id="HistoryEngineV2Preview9x16"
+        component={HistoryEngineV2Preview as unknown as React.ComponentType<Record<string, unknown>>}
+        durationInFrames={144}
+        fps={24}
+        width={CANVAS_9X16.width}
+        height={CANVAS_9X16.height}
+        defaultProps={
+          { aspect: "9:16", scene: PHASE5_HISTORY_PREVIEW_SCENE } as unknown as Record<
+            string,
+            unknown
+          > &
+            HistoryEngineV2PreviewProps
+        }
+      />
+
+      <Composition
+        id="LivingVintageAtlasPreview16x9"
+        component={LivingVintageAtlasPreview as unknown as React.ComponentType<Record<string, unknown>>}
+        durationInFrames={120}
+        fps={24}
+        width={CANVAS_16X9.width}
+        height={CANVAS_16X9.height}
+        defaultProps={
+          { spec: LIVING_VINTAGE_ATLAS_SPEC } as unknown as Record<string, unknown> &
+            VintageAtlasPreviewProps
+        }
+      />
+
+      <Composition
+        id="LivingVintageAtlasPreview9x16"
+        component={LivingVintageAtlasPreview as unknown as React.ComponentType<Record<string, unknown>>}
+        durationInFrames={120}
+        fps={24}
+        width={CANVAS_9X16.width}
+        height={CANVAS_9X16.height}
+        defaultProps={
+          { spec: LIVING_VINTAGE_ATLAS_SPEC } as unknown as Record<string, unknown> &
+            VintageAtlasPreviewProps
         }
       />
     </>

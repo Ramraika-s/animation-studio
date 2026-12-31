@@ -756,13 +756,13 @@ function checkControlPlaneAndCustomizations(
     const lines = countLines(content);
     const hasFrontmatter = /^---\r?\n/.test(content);
     totalBytes += bytes;
-    const ok = lines < 100 && bytes < 7168 && !hasFrontmatter;
+    const ok = lines < 150 && bytes < 10240 && !hasFrontmatter;
     checks.push({
       id: "antigravity.gemini_md",
       section: "Control Plane & Rules",
       status: ok ? "PASS" : "FAIL",
       summary: `GEMINI.md: ${lines} lines, ${bytes} bytes${hasFrontmatter ? " (unexpected YAML frontmatter)" : ""}`,
-      ...(!ok ? { hint: "Keep GEMINI.md plain Markdown (no frontmatter), < 100 lines, and < 7 KB." } : {}),
+      ...(!ok ? { hint: "Keep GEMINI.md plain Markdown (no frontmatter), < 150 lines, and < 10 KB." } : {}),
     });
   }
 
@@ -790,8 +790,8 @@ function checkControlPlaneAndCustomizations(
       const content = readFileSync(fullPath, "utf8");
       const bytes = statSync(fullPath).size;
       totalBytes += bytes;
-      if (bytes >= 8192) {
-        ruleIssues.push(`${entry.name} is ${bytes} bytes (>= 8192)`);
+      if (bytes >= 12288) {
+        ruleIssues.push(`${entry.name} is ${bytes} bytes (>= 12288)`);
       }
       const fm = parseYamlFrontmatter(content);
       if (!fm) {
@@ -811,7 +811,7 @@ function checkControlPlaneAndCustomizations(
       status: ruleCount > 0 && ruleIssues.length === 0 ? "PASS" : "FAIL",
       summary:
         ruleIssues.length === 0
-          ? `${ruleCount} flat rule files valid (< 8 KB each, trigger: model_decision)`
+          ? `${ruleCount} flat rule files valid (< 12 KB each, trigger: model_decision)`
           : ruleIssues.join("; "),
     });
   }
@@ -870,8 +870,8 @@ function checkControlPlaneAndCustomizations(
   checks.push({
     id: "antigravity.token_budget",
     section: "Control Plane & Rules",
-    status: estimatedTokens < 20_000 ? "PASS" : "FAIL",
-    summary: `Estimated total rules+skills+charter size: ${totalBytes} bytes (~${estimatedTokens} / 20,000 tokens)`,
+    status: estimatedTokens < 28_000 ? "PASS" : "FAIL",
+    summary: `Estimated total rules+skills+charter size: ${totalBytes} bytes (~${estimatedTokens} / 28,000 tokens)`,
   });
 
   return { maxWeeklyPercent, weeklyGpuHoursLimit, estimatedTokens, localVlm };

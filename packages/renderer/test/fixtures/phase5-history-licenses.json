@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0.0",
+  "episode_id": "phase5_history_v2_smoke",
+  "category": "history",
+  "commercial_safe": true,
+  "generated_at": "2026-12-29T00:00:00.000Z",
+  "entries": [
+    {
+      "asset_id": "original_doodle_chibi_rigs",
+      "kind": "artwork",
+      "name": "Buried Timeline Procedural Doodle-Chibi Rigs",
+      "provider_or_author": "Animation Studio",
+      "license": "Original-Work",
+      "usage_stage": "final",
+      "attribution_required": false,
+      "verified_at": "2026-12-29T00:00:00.000Z",
+      "notes": "Hand-coded #F6EFE2 / #1C1815 procedural vector rigs and 3-plane inked backdrops."
+    },
+    {
+      "asset_id": "font_cinzel",
+      "kind": "font",
+      "name": "Cinzel",
+      "provider_or_author": "Fontsource (@fontsource/cinzel)",
+      "license": "SIL-OFL-1.1",
+      "usage_stage": "final",
+      "attribution_required": false,
+      "verified_at": "2026-12-29T00:00:00.000Z",
+      "notes": "Offline local .woff2 typography."
+    },
+    {
+      "asset_id": "font_oswald",
+      "kind": "font",
+      "name": "Oswald",
+      "provider_or_author": "Fontsource (@fontsource/oswald)",
+      "license": "SIL-OFL-1.1",
+      "usage_stage": "final",
+      "attribution_required": false,
+      "verified_at": "2026-12-29T00:00:00.000Z",
+      "notes": "Offline local .woff2 typography."
+    },
+    {
+      "asset_id": "world_atlas_topojson",
+      "kind": "other",
+      "name": "Natural Earth 110m (world-atlas)",
+      "provider_or_author": "Natural Earth / Mike Bostock",
+      "license": "Public-Domain",
+      "usage_stage": "final",
+      "attribution_required": false,
+      "verified_at": "2026-12-29T00:00:00.000Z",
+      "notes": "Bundled offline TopoJSON for d3-geo VintageAtlasMap."
+    }
+  ]
+}

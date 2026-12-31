@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +14,8 @@ import {
   rebuildCategoryCatalogRouter,
   registerLibraryAsset,
   scaffoldAllLaunchLibraries,
+  searchLibraryAssets,
+  ingestForgeBundle,
   syncAssetsIndex,
   type AssetManifest,
 } from "../src/index.js";
@@ -271,6 +274,385 @@ describe("Sharded, category-isolated asset library (assets/library/)", () => {
       assert.equal(drSummary.approved_assets, 1);
       assert.equal(drSummary.shard_count, 1);
       assert.equal(readFileSync(audioLibPath, "utf8"), audioContent);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("sorts shards deterministically by asset_id, supports era/world_tag/tags search, and separates ingest bundles cleanly", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "studio-lib-ingest-"));
+    try {
+      // Register out of alphabetical order
+      for (const [id, era, tags, cameo] of [
+        ["roman_senator", "44 BCE Roman Republic", ["roman", "politics"], true],
+        ["admiral_nelson", "1805 Napoleonic naval war", ["naval", "british"], true],
+        ["brass_sextant", "1805", ["naval", "prop"], false],
+      ] as const) {
+        registerLibraryAsset({
+          workspaceRoot: tmp,
+          manifest: makeManifest({
+            asset_id: id,
+            category: "history",
+            asset_type: id === "brass_sextant" ? "props" : "characters",
+            world_tag: id === "roman_senator" ? "ancient_rome" : "age_of_sail_1805",
+            reusable_as_cameo: cameo,
+            approval_status: id === "roman_senator" ? "approved" : "pending",
+            visual_descriptors: {
+              dominant_colors: ["#1C1815", "#F6EFE2"],
+              silhouette_shape: "compact_doodle_chibi",
+              era,
+              tags: [...tags],
+            },
+          }),
+        });
+      }
+
+      // Verify shard sorting by asset_id
+      const charShard = loadLibraryShard(tmp, "assets/library/history/shards/characters_001.json");
+      assert.deepEqual(
+        charShard.items.map((i) => i.asset_id),
+        ["admiral_nelson", "roman_senator"],
+      );
+
+      // Search-before-forge filters
+      assert.deepEqual(
+        searchLibraryAssets({ workspaceRoot: tmp, category: "history", era: "1805" }).map(
+          (i) => i.asset_id,
+        ),
+        ["admiral_nelson", "brass_sextant"],
+      );
+      assert.deepEqual(
+        searchLibraryAssets({
+          workspaceRoot: tmp,
+          category: "history",
+          tags: ["naval", "british"],
+          reusableAsCameo: true,
+        }).map((i) => i.asset_id),
+        ["admiral_nelson"],
+      );
+      assert.deepEqual(
+        searchLibraryAssets({
+          workspaceRoot: tmp,
+          category: "history",
+          worldTag: "ancient_rome",
+          approvalStatus: "approved",
+        }).map((i) => i.asset_id),
+        ["roman_senator"],
+      );
+
+      // Build synthetic Colab Forge bundle with candidates/, transient GIF, and episode-only panels/
+      const bundle = join(tmp, "colab_bundle");
+      const newCharDir = join(bundle, "library", "history", "characters", "sailor_deck");
+      const dupCharDir = join(bundle, "library", "history", "characters", "admiral_nelson");
+      const panelsDir = join(bundle, "panels");
+      mkdirSync(join(newCharDir, "candidates"), { recursive: true });
+      mkdirSync(join(newCharDir, "poses"), { recursive: true });
+      mkdirSync(dupCharDir, { recursive: true });
+      mkdirSync(panelsDir, { recursive: true });
+
+      // Minimal valid 1x1 flat RGB PNG bytes (pre-rembg Colab Forge output)
+      const tinyPngPath = join(tmp, "tiny_rgb.png");
+      execFileSync("python3", [
+        "-c",
+        "import sys; from PIL import Image; Image.new('RGB', (1, 1), (242, 237, 228)).save(sys.argv[1], 'PNG')",
+        tinyPngPath,
+      ]);
+      const tinyPng = readFileSync(tinyPngPath);
+      writeFileSync(join(newCharDir, "master_reference.png"), tinyPng);
+      writeFileSync(join(newCharDir, "candidates", "master_seed_101.png"), tinyPng);
+      writeFileSync(join(newCharDir, "candidates", "master_seed_202.png"), tinyPng);
+      writeFileSync(join(newCharDir, "poses", "salute.png"), tinyPng);
+      writeFileSync(join(newCharDir, "wave_preview_250ms.gif"), Buffer.from("GIF89a"));
+      writeFileSync(
+        join(newCharDir, "manifest.json"),
+        JSON.stringify(
+          makeManifest({
+            asset_id: "sailor_deck",
+            category: "history",
+            asset_type: "characters",
+            world_tag: "age_of_sail_1805",
+            master_reference: "assets/library/history/characters/sailor_deck/master_reference.png",
+          }),
+        ),
+      );
+      writeFileSync(
+        join(dupCharDir, "manifest.json"),
+        JSON.stringify(
+          makeManifest({
+            asset_id: "admiral_nelson",
+            category: "history",
+            asset_type: "characters",
+            world_tag: "age_of_sail_1805",
+          }),
+        ),
+      );
+      writeFileSync(join(panelsDir, "ep01_panel_orders.png"), tinyPng);
+      // Add episode-only Option A whole-scene flat-stage beats (with candidates/ & preview GIF to strip)
+      const sceneDir = join(bundle, "scenes", "sc01_admiralty");
+      mkdirSync(join(sceneDir, "candidates"), { recursive: true });
+      mkdirSync(join(sceneDir, "beats"), { recursive: true });
+      writeFileSync(join(sceneDir, "candidates", "base_seed_701.png"), tinyPng);
+      writeFileSync(join(sceneDir, "candidates", "base_seed_702.png"), tinyPng);
+      writeFileSync(join(sceneDir, "base_reference.png"), tinyPng);
+      writeFileSync(join(sceneDir, "beats", "beat_shock.png"), tinyPng);
+      writeFileSync(join(sceneDir, "preview_sc01_admiralty_beats.gif"), Buffer.from("GIF89a"));
+
+      const inspected: string[] = [];
+      const ingest = await ingestForgeBundle({
+        workspaceRoot: tmp,
+        bundleDir: bundle,
+        category: "history",
+        episodeId: "ep01_trafalgar",
+        onDuplicate: "skip",
+        onInspectIsolatedPng: (p) => {
+          inspected.push(p);
+        },
+      });
+
+      assert.equal(ingest.promotedAssets.length, 1);
+      assert.equal(ingest.promotedAssets[0]?.asset_id, "sailor_deck");
+      assert.equal(ingest.skippedDuplicates.length, 1);
+      assert.equal(ingest.skippedDuplicates[0]?.asset_id, "admiral_nelson");
+      assert.equal(ingest.strippedCandidatesCount, 4);
+      assert.equal(ingest.panelsFiled.length, 1);
+      assert.equal(
+        ingest.panelsFiled[0],
+        "shows/history/ep01_trafalgar/panels/ep01_panel_orders.png",
+      );
+      assert.deepEqual(ingest.scenesFiled, [
+        "shows/history/ep01_trafalgar/scenes/sc01_admiralty/base_reference.png",
+        "shows/history/ep01_trafalgar/scenes/sc01_admiralty/beats/beat_shock.png",
+      ]);
+      assert.equal(
+        existsSync(join(tmp, "shows/history/ep01_trafalgar/scenes/sc01_admiralty/candidates")),
+        false,
+      );
+      assert.equal(
+        existsSync(
+          join(tmp, "shows/history/ep01_trafalgar/scenes/sc01_admiralty/preview_sc01_admiralty_beats.gif"),
+        ),
+        false,
+      );
+      assert.equal(existsSync(join(tmp, "assets/library/history/scenes")), false);
+      assert.equal(existsSync(join(tmp, "shows/history/ep01_trafalgar/panels/ep01_panel_orders.png")), true);
+      assert.equal(existsSync(join(tmp, "assets/library/history/panels")), false);
+      assert.equal(
+        existsSync(join(tmp, "assets/library/history/characters/sailor_deck/candidates")),
+        false,
+      );
+      assert.equal(
+        existsSync(join(tmp, "assets/library/history/characters/sailor_deck/wave_preview_250ms.gif")),
+        false,
+      );
+      assert.equal(inspected.length, 2); // master_reference.png + poses/salute.png
+      assert.equal(ingest.scrubbedPngCount, 5); // 2 char PNGs + 1 episode panel PNG + 2 episode scene PNGs
+      assert.equal(ingest.edgeClipChecks.length, 2);
+      assert.equal(ingest.pendingRembgWarnings.length, 2); // tinyPng is flat RGB
+
+      // Shard remains sorted deterministically after rebuild
+      const updatedShard = loadLibraryShard(tmp, "assets/library/history/shards/characters_001.json");
+      assert.deepEqual(
+        updatedShard.items.map((i) => i.asset_id),
+        ["admiral_nelson", "roman_senator", "sailor_deck"],
+      );
+
+      // Duplicate error mode rejects clobbering existing asset_id
+      await assert.rejects(
+        () =>
+          ingestForgeBundle({
+            workspaceRoot: tmp,
+            bundleDir: bundle,
+            category: "history",
+            episodeId: "ep01_trafalgar",
+            onDuplicate: "error",
+          }),
+        /Duplicate asset_id "admiral_nelson"/,
+      );
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("enforces >= 15% Alpha Edge-Clip by default during ingestForgeBundle (blocks clipped RGBA, warns on flat RGB, hard-fails --require-alpha)", async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "studio-lib-edgeclip-"));
+    try {
+      const makeCutoutPng = (outPath: string, mode: "RGB" | "RGBA", marginRatio: number) => {
+        execFileSync("python3", [
+          "-c",
+          [
+            "import sys",
+            "from PIL import Image, ImageDraw",
+            "out, mode, mr = sys.argv[1], sys.argv[2], float(sys.argv[3])",
+            "w, h = 100, 100",
+            "if mode == 'RGB':",
+            "    im = Image.new('RGB', (w, h), (242, 237, 228))",
+            "    ImageDraw.Draw(im).rectangle([25, 25, 74, 74], fill=(40, 50, 70))",
+            "else:",
+            "    im = Image.new('RGBA', (w, h), (0, 0, 0, 0))",
+            "    pad = int(round(w * mr))",
+            "    ImageDraw.Draw(im).rectangle([pad, pad, w - 1 - pad, h - 1 - pad], fill=(40, 50, 70, 255))",
+            "im.save(out, 'PNG')",
+          ].join("\n"),
+          outPath,
+          mode,
+          String(marginRatio),
+        ]);
+      };
+
+      // 1. Clipped RGBA cutout (margin=0 -> touches all borders) MUST be blocked by default
+      const clippedBundle = join(tmp, "bundle_clipped");
+      const clippedDir = join(clippedBundle, "library", "history", "characters", "clipped_guy");
+      mkdirSync(clippedDir, { recursive: true });
+      makeCutoutPng(join(clippedDir, "master_reference.png"), "RGBA", 0.0);
+      writeFileSync(
+        join(clippedDir, "manifest.json"),
+        JSON.stringify(
+          makeManifest({
+            asset_id: "clipped_guy",
+            category: "history",
+            asset_type: "characters",
+            world_tag: "age_of_sail_1805",
+            master_reference: "assets/library/history/characters/clipped_guy/master_reference.png",
+          }),
+        ),
+      );
+      await assert.rejects(
+        () =>
+          ingestForgeBundle({
+            workspaceRoot: tmp,
+            bundleDir: clippedBundle,
+            category: "history",
+            episodeId: "ep_clip",
+          }),
+        /Alpha Edge-Clip gate blocked.*border clipped/i,
+      );
+      assert.equal(existsSync(join(tmp, "assets/library/history/characters/clipped_guy")), false);
+
+      // 2. Healthy FLUX framing (margin=7% -> 0 border clip, >= 3% hard min, < 10% advisory) MUST PASS with soft warning
+      const fluxBundle = join(tmp, "bundle_flux_7pct");
+      const fluxDir = join(fluxBundle, "library", "history", "characters", "flux_guy");
+      mkdirSync(fluxDir, { recursive: true });
+      makeCutoutPng(join(fluxDir, "master_reference.png"), "RGBA", 0.07);
+      writeFileSync(
+        join(fluxDir, "manifest.json"),
+        JSON.stringify(
+          makeManifest({
+            asset_id: "flux_guy",
+            category: "history",
+            asset_type: "characters",
+            world_tag: "age_of_sail_1805",
+            master_reference: "assets/library/history/characters/flux_guy/master_reference.png",
+          }),
+        ),
+      );
+      const fluxRes = await ingestForgeBundle({
+        workspaceRoot: tmp,
+        bundleDir: fluxBundle,
+        category: "history",
+        episodeId: "ep_flux",
+      });
+      assert.equal(fluxRes.promotedAssets.length, 1);
+      assert.equal(fluxRes.edgeClipChecks[0]?.ok, true);
+      assert.ok((fluxRes.edgeClipChecks[0]?.warnings.length ?? 0) > 0, "Expected soft advisory warning below 10%");
+
+      // 2b. Ultra-tight kiss-margin (margin=1% < 3% hard gate) MUST be hard-blocked
+      const kissBundle = join(tmp, "bundle_kiss");
+      const kissDir = join(kissBundle, "library", "history", "characters", "kiss_guy");
+      mkdirSync(kissDir, { recursive: true });
+      makeCutoutPng(join(kissDir, "master_reference.png"), "RGBA", 0.01);
+      writeFileSync(
+        join(kissDir, "manifest.json"),
+        JSON.stringify(
+          makeManifest({
+            asset_id: "kiss_guy",
+            category: "history",
+            asset_type: "characters",
+            world_tag: "age_of_sail_1805",
+            master_reference: "assets/library/history/characters/kiss_guy/master_reference.png",
+          }),
+        ),
+      );
+      await assert.rejects(
+        () =>
+          ingestForgeBundle({
+            workspaceRoot: tmp,
+            bundleDir: kissBundle,
+            category: "history",
+            episodeId: "ep_kiss",
+          }),
+        /Alpha Edge-Clip gate blocked.*margin/i,
+      );
+
+      // 2c. Clean RGBA cutout (>= 20% margins) promotes cleanly with zero warnings
+      const cleanBundle = join(tmp, "bundle_clean");
+      const cleanDir = join(cleanBundle, "library", "history", "characters", "clean_guy");
+      mkdirSync(cleanDir, { recursive: true });
+      makeCutoutPng(join(cleanDir, "master_reference.png"), "RGBA", 0.22);
+      writeFileSync(
+        join(cleanDir, "manifest.json"),
+        JSON.stringify(
+          makeManifest({
+            asset_id: "clean_guy",
+            category: "history",
+            asset_type: "characters",
+            world_tag: "age_of_sail_1805",
+            master_reference: "assets/library/history/characters/clean_guy/master_reference.png",
+          }),
+        ),
+      );
+      const cleanRes = await ingestForgeBundle({
+        workspaceRoot: tmp,
+        bundleDir: cleanBundle,
+        category: "history",
+        episodeId: "ep_clean",
+      });
+      assert.equal(cleanRes.promotedAssets.length, 1);
+      assert.equal(cleanRes.pendingRembgWarnings.length, 0);
+      assert.equal(cleanRes.edgeClipChecks[0]?.ok, true);
+      assert.equal(cleanRes.edgeClipChecks[0]?.has_alpha, true);
+      assert.equal(cleanRes.edgeClipChecks[0]?.warnings.length, 0);
+
+      // 3. Flat RGB cutout warns + forces pending by default, hard-fails with requireAlpha: true
+      const rgbBundle = join(tmp, "bundle_rgb");
+      const rgbDir = join(rgbBundle, "library", "history", "props", "flat_sextant");
+      mkdirSync(rgbDir, { recursive: true });
+      makeCutoutPng(join(rgbDir, "master_reference.png"), "RGB", 0.25);
+      writeFileSync(
+        join(rgbDir, "manifest.json"),
+        JSON.stringify(
+          makeManifest({
+            asset_id: "flat_sextant",
+            category: "history",
+            asset_type: "props",
+            world_tag: "age_of_sail_1805",
+            approval_status: "approved",
+            master_reference: "assets/library/history/props/flat_sextant/master_reference.png",
+          }),
+        ),
+      );
+      await assert.rejects(
+        () =>
+          ingestForgeBundle({
+            workspaceRoot: tmp,
+            bundleDir: rgbBundle,
+            category: "history",
+            episodeId: "ep_rgb",
+            requireAlpha: true,
+          }),
+        /--require-alpha rejected flat RGB isolated cutout/i,
+      );
+      const rgbRes = await ingestForgeBundle({
+        workspaceRoot: tmp,
+        bundleDir: rgbBundle,
+        category: "history",
+        episodeId: "ep_rgb",
+      });
+      assert.equal(rgbRes.promotedAssets.length, 1);
+      assert.equal(rgbRes.pendingRembgWarnings.length, 1);
+      const persisted = JSON.parse(
+        readFileSync(join(tmp, rgbRes.promotedAssets[0]!.manifest_path), "utf8"),
+      ) as { approval_status: string };
+      assert.equal(persisted.approval_status, "pending");
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

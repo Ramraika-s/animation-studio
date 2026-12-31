@@ -1,38 +1,37 @@
 # 02 — Voice, Spoken-Comedy Writing & Pacing Engine v2
 
-**Status:** Locked Blueprint (Ready for Engineering Implementation)
+**Status:** Locked Blueprint — **Synced to `studio_config.json` & Phase 4 Stage B**
 
 **Scope:** Shared studio-wide audio, voice, writing, and subtitle architecture (`history`, `comedy`, `dark_romance`) with strict per-genre cadence and casting contracts.
 
-**Cross-Doc Sync Notice:** **Section 7 of this document (`Zero Burned-In Dialogue Captions Everywhere`) explicitly supersedes the legacy burned-in captions section of `buried_timeline_visual_rig_engine_v2.md`.**
+**Cross-Doc Sync Notice:** **Doc #0 Section 2 Rule 4 (Final Locked Voice Architecture) supersedes the earlier staged audition defaults below (`VoxCPM2` for History/Dark Romance EN, `Maya 2 Native` for Comedy HI/Hinglish w/ 1-line `CC-BY-4.0` Mimi credit, `qwen3_tts` removed from default routing, `Chatterbox` hard-banned).** **Section 7 (`Zero Burned-In Dialogue Captions Everywhere`) supersedes the legacy burned-in captions section of `buried_timeline_visual_rig_engine_v2.md`.**
 
-**Core Philosophy:** **Quality over speed** (maximize Kaggle GPU & local CPU cores when running, never compromise vocal authenticity or comedic timing). Every rule below defines **Target Outcomes + Hard Never-Dos** while leaving implementation freedom open to the best engineering solution.
+**Core Philosophy:** **Quality over speed** (run Voice/TTS on free **Kaggle `GPU T4 x2`** with mandatory GUI-vs-API user approval before any push; never compromise vocal authenticity or comedic timing). Every rule below defines **Target Outcomes + Hard Never-Dos** while leaving implementation freedom open to the best engineering solution.
 
 ---
 
-## 1. Commercial-Safe Kaggle TTS Stack (100% Free, Zero Attribution Clutter)
+## 1. Final Locked Commercial-Safe Kaggle TTS Stack (100% Free)
 
-All primary voice engines run on free Kaggle GPUs under commercial-safe `Apache-2.0` licenses so every channel remains 100% monetizable without YouTube description attribution clutter.
+All primary voice engines run on free **Kaggle `GPU T4 x2`** GPUs (`1×` weekly quota clock; shard single-model batches on `cuda:0`+`cuda:1`; `5400s` cutoff; GUI-vs-API user approval checkpoint before any run) under commercial-safe licenses.
 
 | Model | License | Primary Studio Role | Key Capabilities |
 | :--- | :--- | :--- | :--- |
-| **`VoxCPM2` (`openbmb/VoxCPM2`, 2B)** | `Apache-2.0` | **Primary All-Rounder (English + Hindi / Hinglish)** | Native **`48 kHz`** studio audio output, 30 languages (including English & Hindi), natural-language Voice Design, and controllable voice cloning (`(slightly faster, sarcastic tone)` prefix). |
-| **`Qwen3-TTS` (`1.7B-VoiceDesign` / `Base` / `CustomVoice`)** | `Apache-2.0` | **Primary English Narrator & Character Acting** | Free-form natural-language voice creation, 3-second voice cloning (`create_voice_clone_prompt`) for rock-solid voice identity across episodes, and granular per-line emotion/pace instructions. |
+| **`VoxCPM2` (`openbmb/VoxCPM2`, 2B)** | `Apache-2.0` | **Primary History & Dark Romance (EN)** | Native **`48 kHz`** output; default **Controllable Voice Cloning** (`reference_wav_path`, per-line parenthesized emotion/pace direction, `denoise=False`, `cfg_value` `1.5–1.8`, `inference_timesteps=15`, `retry_badcase=True`) + opt-in **Hi-Fi Continuation Mode**. |
+| **`Maya 2 Native` (`maya-research/maya2-native`)** | `Apache-2.0` weights + `CC-BY-4.0` Mimi codec | **Primary Comedy (Hindi / Hinglish / Indian EN)** | `24 kHz` -> resampled to `48 kHz`; 20 built-in voices + zero-shot cloning + optional LoRA hook, mandatory spoken-word text normalization (numbers, dates, symbols, currencies like `₹500`, URLs), and automatic 1-line `CC-BY-4.0` Kyutai Mimi codec credit in YouTube descriptions when used. |
 | **`Dia 1.6B` (`nari-labs/dia`)** | `Apache-2.0` | **2-Character Banter & Cold-Open Skits** | Generates an entire `[S1]`/`[S2]` back-and-forth conversation in a single pass with realistic interruptions and inline non-verbals (`(laughs)`, `(sighs)`, `(coughs)`). |
-| **`Orpheus 3B` (`unsloth/orpheus-3b-0.1-ft`)** | `Apache-2.0` | **Proven English Backup** | Already hardened in `kaggle_tts_worker.py` (`5400s` cutoff, CUDA-13 guard, on-disk auto-resume); strong expressive English when chunked and directed. |
-| **`Indic Parler-TTS` (`ai4bharat`)** | `Apache-2.0` | **Secondary Hindi / Hinglish Cast Variety** | 69 named voices across 20+ Indian languages with descriptive style control; zero attribution requirements. |
+| **`Orpheus 3B` (`unsloth/orpheus-3b-0.1-ft`)** | `Apache-2.0` | **Local / English Backup Only** | Already hardened in `kaggle_tts_worker.py` (`5400s` cutoff, CUDA-13 guard, on-disk auto-resume) + local `llama.cpp` `Q8_0`. |
+| **`Indic Parler-TTS` (`ai4bharat`)** | `Apache-2.0` | **Comedy Hindi / Hinglish Backup** | 69 named voices across 20+ Indian languages; MUST use `attn_implementation="eager"` (never `"sdpa"` on `T5EncoderModel`). |
 
-### 1.1 Explicitly Banned / Skipped Models & Staged TTS Cutover (Hard Never-Do)
-* **NEVER (Banned Immediately in Phase 1):** `Fish Audio S2-Pro`, `VibeVoice`, `Higgs TTS 3`, `XTTS-v2`, `Voxtral` (`CC BY-NC`), `Dia2` (research/educational card restriction), `MMS-TTS`, `edge-tts`, and `Kokoro-82M` in any commercial production.
-* **Staged Cutover — `Chatterbox` (`MIT`):** Retired from active maintenance (Aug 2026) and embeds an irreversible PerTh audio watermark. **Banned-for-new-work in Phase 1** and **hard-banned in the Phase 3 TTS cutover** once `VoxCPM2` / `Qwen3-TTS` / `Dia 1.6B` / `Indic Parler-TTS` replace default `voice_routing`.
-* **Skipped-by-Default — `Maya 2 Native`:** Its Mimi audio codec carries a `CC-BY-4.0` attribution requirement; skip by default and rely on `VoxCPM2` + `Indic Parler-TTS` to keep YouTube descriptions clean.
+### 1.1 Explicitly Banned & Removed-From-Default Models (Hard Never-Do)
+* **HARD BANNED (`11` models + `Kokoro-82M`):** `Fish Audio S2-Pro`, `VibeVoice`, `Higgs TTS 3`, `XTTS-v2`, `Voxtral` (`CC BY-NC`), `Dia2` (research/educational card restriction), `MMS-TTS`, `edge-tts`, `Kokoro-82M`, `FLUX.2 Klein 9B`, `bria-rmbg`, and **`Chatterbox`** (`MIT`, retired Aug 2026, irreversible PerTh audio watermark).
+* **Removed from Default Routing:** **`Qwen3-TTS` (`Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign`, `Apache-2.0`)** — auditioned in Phase 2 and removed from default routing (rejected by ear; NOT license-banned).
 
 ---
 
 ## 2. 5-Minute Kaggle Voice Audition & Sharded Voice Casting Library
 
-### 2.1 Kaggle Voice Audition & Benchmark Harness
-Before locking default models per channel, run a lightweight 5-minute Kaggle audition script that renders the exact same 30-second test reels across **`Qwen3-TTS 1.7B`**, **`VoxCPM2 2B`**, **`Dia 1.6B`**, and **tuned `Orpheus 3B`**:
+### 2.1 Kaggle `GPU T4 x2` Voice Audition & Benchmark Harness *(Completed Phase 2)*
+Before locking default models per channel, the lightweight Kaggle audition harness (`packages/cloud/python/kaggle_voice_audition.py`) rendered the exact same 30-second test reels across candidates (`VoxCPM2 2B`, `Maya 2 Native`, `Qwen3-TTS 1.7B`, `Dia 1.6B`, tuned `Orpheus 3B`, `Indic Parler-TTS`). Human ears locked **`VoxCPM2`** for EN (`history`/`dark_romance`) and **`Maya 2 Native`** for HI/Hinglish (`comedy`), removing `qwen3_tts` from default routing:
 1. **History Reel:** Energetic narration + rapid list + deadpan comedic twist.
 2. **Comedy Reel:** Fast Indian-English / Hinglish banter + awkward pause + global English foreign character line.
 3. **Dark Romance Reel:** Deep baritone confrontation + velvety female internal monologue whisper.
@@ -48,7 +47,7 @@ Organize locked voice profiles inside each genre's sharded asset library (`asset
   * **Reusable Historical Archetype Voices:** Pompous royal, frantic officer, gruff general, sly diplomat, deadpan sailor, plus named recurring historical figures.
 * **Zero Survival Skills (`comedy`):**
   * **Lead & Core Cast:** Expressive **Indian-English / Hinglish young-adult** energy.
-  * **Foreign / Global Characters:** Dedicated authentic **global English accents/tones** cast via `Qwen3-TTS` / `VoxCPM2` whenever foreign characters appear (never fake/caricature accents).
+  * **Foreign / Global Characters:** Dedicated authentic **global English accents/tones** cast via `VoxCPM2` whenever foreign characters appear (never fake/caricature accents).
 * **Midnight Alibi (`dark_romance`):**
   * **ZERO Third-Person Narrator:** Never use an outside narrator explaining emotions or actions.
   * **Per-Series Locked Cast (`shows/dark_romance/series/<series_id>/cast/<char_id>/voice_profile.json`):** Every series casts a dedicated **deep, controlled baritone Male Lead** and a **sharp, velvety/expressive Female Lead** (accent and tone tailored to the series' world and chemistry), plus minor background archetypes (bartender, driver, security).

@@ -1,7 +1,7 @@
 # 01 — Buried Timeline Visual & Rig Engine (v2 Architecture Blueprint)
 
 > **Scope:** `history` (`Buried Timeline` / `@buriedtimeline_zero`) ONLY.
-> **Philosophy:** **Quality over speed.** Maximize Kaggle GPU & local CPU parallelism to accelerate throughput, never compromise visual craft, character acting, or geographic/historical accuracy.
+> **Philosophy:** **Quality over speed.** Use **Colab Pro (`A100` default / `L4` fallback, pure native `bf16`)** for `BTIMELINE2D.` Asset Forge (`FLUX.2-klein-base-4B` + `Ep 08` LoRA) and Layer 4 video clips, **Kaggle `GPU T4 x2`** for TTS/voice synthesis only (with GUI-vs-API checkpoint), and **Local Fedora** for `rembg` cutouts, scrubbing, Edge-Clip detection, QA, and Remotion rendering. Never compromise visual craft, character acting, or geographic/historical accuracy.
 > **Style Lineage:** Inspired by *OverSimplified* + `@HeyHistorically`'s punchy 2D comedy energy, forged into an unmistakable original **Buried Timeline** visual identity.
 
 ---
@@ -53,18 +53,28 @@ assets/library/history/
 
 ### Per-Asset Subfolder & Local `manifest.json`
 Every character, prop, vehicle, or location lives in its own folder with:
-- `master_reference.png` (canonical identity anchor for future pose additions via `Qwen-Image-Edit-2511`).
-- Pose PNGs, 4-frame action cycle sheets, or modular sub-part PNGs (`hull.png`, `turret.png`, `propeller.png`, `smoke_puff.png`).
-- **`manifest.json`** containing rich visual & placement metadata so future episodes never guess:
+- `master_reference.png` (canonical identity anchor for all future `--ci` poses via `FLUX.2-klein-base-4B` + `Ep 08` LoRA on Colab Pro `A100`/`L4` pure `bf16`; `Qwen/Qwen-Image-Edit-2511` kept only as an **optional fallback** for rare high-precision in-place costume edits).
+- Pose PNGs, 2-frame stationary action pairs (with 2-seed pick per frame), 1 clean side-stride walk cutout, or modular sub-part PNGs (`hull.png`, `turret.png`, `propeller.png`, `smoke_puff.png`).
+- **`manifest.json`** (`AssetManifestSchema v2.0.0`) containing rich visual & placement metadata so future episodes never guess:
   - `id`, `display_name`, `category` (`named` | `archetype` | `prop` | `vehicle` | `location`), `era`, `tags[]`.
   - `visual_descriptors`: `dominant_colors[]`, `silhouette_shape`, `hat_or_headgear`, `notable_features`, `usage_notes`.
   - `layout_metrics`: `scale_ratio`, `facing_default` (`left` | `right`), `ground_anchor_y`, `waist_occlusion_y`, `mouth_anchor` (normalized `0..1`), `hand_prop_anchor` (normalized `0..1`).
   - `associated_sfx[]`: Entity-linked ambient/foley audio cues (see Section 5).
   - `poses[]`, `action_cycles[]`, `parts[]`, `approval_status` (`pending` | `approved`), and commercial license/provenance sidecar link.
 
-### Expandable Character Pack Sizing (Append-Only)
+### Expandable Character Pack Sizing & Verified Option A Asset Forge Standards (Append-Only)
+- **Primary Forge Engine (Colab Pro Pure Native `bf16`):** **`FLUX.2-klein-base-4B`** (`Apache-2.0`) + **`btimeline2d_flux2_klein_4b_v1-000008.safetensors` (`Ep 08`)**, **`28` steps**, **`CFG 4.0`**, pure `bf16` (`MEM_FLAGS = []`). Recommended runtimes: **`L4` + High-RAM OFF** for small batches (cost-efficient), **`A100` + High-RAM OFF** for full episodes (**NEVER** run `musubi-tuner` `FLUX.2-klein` `bf16` on non-`bf16` Tesla T4 GPUs — proven `~14.6 min/img` fallback vs `31.8 s/img` at `10.22 GiB` VRAM on A100).
+- **Primary ~75% Episode Workflow (Option A — Whole-Scene Flat-Stage + `--ci` Beats):**
+  - Forge unified `1344×768` bright eye-level flat-stage **`"Medium shot"`** base frames (`scene_beats` → `scenes/<scene_id>/`, **`0.85–0.90`**, default **`0.90`**, multi-seed Stage 1 pick saved as `base_reference.png`) with characters filling ~75–80% of frame height.
+  - Forge Stage 2 **`reaction_frames`** via whole-scene `--ci` at **`0.80`**, anchored **directly to `base_reference.png`** (never beat-to-beat chaining), keeping room/props locked while changing only poses, expressions, or small held props. Previewed automatically via `600 ms` `672×384` `preview_<scene_id>_beats.gif`. Keep `scenes/` episode-only outside `assets/library/history/`.
+- **Reusable Cutout LoRA Strengths (~25% Overlays, Busts, Maps & Props):**
+  - **`0.95`:** Isolated characters, `master_reference.png` candidates, reaction busts, `--ci` pose packs, and 2-frame action pairs.
+  - **`0.75`:** Reusable flat-stage empty backdrops, standalone props/vehicles, and solid bottom-edge foreground barriers (never freestanding 4-legged open tables as `fg_occlusion`).
+- **Optional Edit Fallback:** `Qwen/Qwen-Image-Edit-2511` (`Apache-2.0`) strictly for rare high-precision in-place costume edits (`134.3 s/img`, `21.55 GiB` VRAM w/ fp8 layerwise casting + CPU offload vs FLUX's `31.8 s/img`, `10.22 GiB` VRAM).
 - **Named Main Historical Figures:** Forge **6–8 reusable action poses** initially (`pointing_command`, `hands_up_panic`, `arms_crossed_smug`, `holding_prop`, `leaning_desk`, `facepalm_done`, `scheming_lean`, `action_dash`).
-- **Minor / Archetype Characters:** Forge **3–4 core poses** initially to focus Kaggle GPU time on hero action panels.
+- **Minor / Archetype Characters:** Forge **3–4 core poses** initially to focus GPU time on hero action panels.
+- **Stage 1 Multi-Seed Master & Direct `--ci` Identity Rules:** Always run Stage 1 multi-seed master selection first so the user picks the chunkiest chibi master (never auto-lock a stretched seed). Inject each character's verbatim **`identity_anchor`** (4–5 iconic traits) into every `--ci` pose and action-frame prompt. Always anchor every `--ci` pose directly to `master_reference.png` (**never** pose-to-pose chaining).
+- **Backdrop & Prompt Hygiene (Strict Flat RGB in Colab):** Isolated full-body characters, props, and solid bottom-edge barriers strictly on **`#F2EDE4` warm cream**; reaction busts strictly on **`#DDE2E5` cool grey**. **NEVER** use **`#8FA89B` sage-grey** (leaks dark floor shadows under boots), literal **`"dark oval shadow(s)"`** (causes stray black coaster discs — write `"standing firmly on the floor"`), dark 3D architectural stone halls under pasted cutouts, or freestanding 4-legged open tables as `fg_occlusion`. Keep `rembg` cutouts and `scrubPngFile()` strictly local.
 - **Append-Only Growth:** Whenever a future episode needs a new pose for an existing character, forge *only* the new pose anchored to `master_reference.png`, pass Checkpoint 2 approval, and append it to that character's `manifest.json` without regenerating existing sprites.
 
 ### Modular Multi-Part Rigging Scope
@@ -84,8 +94,11 @@ Every pose swap runs a crisp 6-to-8 frame spring transition in Remotion:
 3. **Overshoot (`2 frames`):** New pose pops slightly past rest (`scaleY: 1.07, scaleX: 0.94`, tilt `+5°`) synced to a subtle cloth/whoosh SFX.
 4. **Settle (`2–3 frames`):** Springs cleanly to `1.0`.
 
-### Layer 2: 2–4 Frame Forged Action Mini-Cycles & Breakdowns
-For recurring physical actions (`marching/walking`, `slamming_desk`, `waving_flag`, `shrugging`, `laughing`, `panic_shaking`, `throwing_prop`), forge a **2×2 (4-frame) action sprite sheet** (`Start → Breakdown → Peak/Impact → Recovery`) or a **2-frame loop** (`walk_1 ↔ walk_2`) on Kaggle and play it on `twos` (`12 fps`).
+### Layer 2: Motion Assets — Walk Cutouts & Planted 2-Frame Micro-Beats
+Benchmarked asset strategy for crisp, drift-free `12 fps` motion:
+- **Walks / Marches:** Use **1 clean side-stride cutout** paired with Remotion procedural `12 fps` hop/slide motion (**NEVER** use independent diffusion seeds or `2×2` sprite sheets for 4-frame full-body walk cycles).
+- **Stationary Physical Actions (`slam_up`/`slam_down`, `wave_l`/`wave_r`, `shrug`, `panic_shake`):** Forge **planted 2-frame front/three-quarter micro-beats** anchored directly to `master_reference.png` with **`num_seeds: 2` pick per frame** so the user chooses the tightest stance match (reviewed via a `250 ms` / `4 fps` preview GIF).
+- **Expressive Re-Posing Never-Do:** **NEVER** use 4-step Distilled (`FLUX.2-klein-4B`) for expressive chibi re-posing; always use `FLUX.2-klein-base-4B` (`28` steps, `CFG 4.0`, `Ep 08 @ 0.95`).
 
 ### Layer 3: Continuous Secondary Life & Hand-Inked Mouth Swaps
 Characters are never completely frozen even during a 2-second hold:
@@ -94,18 +107,15 @@ Characters are never completely frozen even during a 2-second hold:
 
 ### Layer 4: Selective `12 fps`-Quantized First-Frame-to-Last-Frame AI Motion (~15% Hero Shots)
 For complex continuous physical interactions (scuffles, grabbing someone by the collar, throwing binoculars into the sea, dramatic turns across a room):
-- Use an open-source commercial-safe **First-Frame → Last-Frame Video (FLF2V)** model on Kaggle (`Wan 2.1/2.2 FLF2V` or `LTX-Video`, `Apache-2.0`), feeding approved `Pose A` as the start frame and `Pose B` as the end frame.
+- Use an open-source commercial-safe **First-Frame → Last-Frame Video (FLF2V)** model on **Colab Pro (`A100`/`L4`, pure `bf16`)** (`Wan 2.1/2.2 FLF2V` or `LTX-Video`, `Apache-2.0`), feeding approved `Pose A` as the start frame and `Pose B` as the end frame.
 - **Mandatory `12 fps` Quantization (`on twos`):** Downsample generated clips to `12 fps` and color/ink-match them to the scene so they blend seamlessly beside hand-drawn sprite cuts without floaty AI morphing.
 
 ---
 
 ## 4. 3-Plane 2D Environments & Physical Interaction Staging
 
-- **3-Plane Matching Environments:** Every 2D inked location (`war_room`, `battleship_bridge`, `parliament_hall`, `tavern`, `drive_thru`) includes:
-  1. **Background Plane** (walls, sea horizon, sky, distant silhouettes),
-  2. **Character Staging Plane** (characters grounded to `ground_anchor_y` with subtle contact shadows),
-  3. **Foreground Occlusion Plate** (map table, ship railing, podium, counter) aligned to `waist_occlusion_y` so characters stand *behind* surfaces and belong inside the room.
-- **Unified Full-Scene Hero Comic Panels (~25–30% of Shots):** Whenever two characters physically touch, hand over a prop, or execute a high-impact visual punchline, forge a single unified cel-shaded 2D comic panel containing both characters interacting directly, then animate with punch-zooms, camera shake, and comic FX.
+- **Unified Whole-Scene Flat-Stage Beats (~75% — Primary Option A Workflow):** For dialogue, confrontation, prop handoffs, and punchlines, forge unified bright eye-level `"Medium shot"` `1344×768` flat-stage bases (`Ep 08 @ 0.85–0.90`) + room-locked `--ci` reaction beats (`0.80`, anchored to `base_reference.png`), rendered natively via `beat_frames` / `whole_scene_plate` with `12 fps` cuts, punch-zooms, shock micro-shake, and `9:16` `scene_focal_x` crop safety (zero dark vignette dimming).
+- **3-Plane Overlays & Reusable Cutouts (~25%):** When using `d3-geo` Vintage Atlas maps, gag cutaways, busts, props, or solid bottom-edge foreground barriers (`counter`, `podium`, battlement), align to `waist_occlusion_y` / `occlusion_surface_y` with bottom `clipPath` masking so no boots ever leak underneath. Never paste cutouts onto dark 3D architectural stone halls or freestanding 4-legged open tables.
 
 ---
 

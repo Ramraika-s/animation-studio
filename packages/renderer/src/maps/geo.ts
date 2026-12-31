@@ -7,13 +7,14 @@ import {
   type GeoPermissibleObjects,
   type GeoProjection,
 } from "d3-geo";
-import type { Feature, FeatureCollection, Geometry } from "geojson";
-import { feature } from "topojson-client";
-import type { GeometryCollection, Topology } from "topojson-specification";
+import type { Feature, FeatureCollection, Geometry, MultiPolygon } from "geojson";
+import { feature, merge } from "topojson-client";
+import type { GeometryCollection, GeometryObject, Topology } from "topojson-specification";
 import worldCountries110m from "world-atlas/countries-110m.json" with { type: "json" };
 import type {
   AtlasProjectionType,
   AtlasRoute,
+  AtlasTacticalArrow,
   AtlasView,
   LonLat,
 } from "./schema.js";
@@ -475,4 +476,191 @@ export function resolveAtlasLabels(
   }
 
   return { placed, unresolvedOverlaps };
+}
+
+/**
+ * Merges matching TopoJSON country geometries into a single seamless GeoJSON MultiPolygon
+ * so alliance/empire borders draw cleanly with zero internal shared-border strokes.
+ */
+export function getMergedAllianceGeometry(
+  memberKeys: ReadonlyArray<string>,
+): MultiPolygon | null {
+  const needles = memberKeys.map((k) => k.trim().toLowerCase()).filter(Boolean);
+  if (needles.length === 0) return null;
+  const geomList = WORLD_TOPO.objects.countries.geometries as Array<
+    GeometryObject<CountryProperties> & { id?: string | number }
+  >;
+  const matched = geomList.filter((g) => {
+    const idStr = String(g.id ?? "").trim().toLowerCase();
+    const props = g.properties as CountryProperties | undefined;
+    const nameStr = String(props?.name ?? "").trim().toLowerCase();
+    return needles.includes(idStr) || (nameStr !== "" && needles.includes(nameStr));
+  });
+  if (matched.length === 0) return null;
+  return merge(WORLD_TOPO, matched as never) as unknown as MultiPolygon;
+}
+
+/**
+ * Validates curved/tapered tactical arrows against Natural Earth landmass physics
+ * using the same `d3.geoContains` engine as dashed routes.
+ */
+export function validateTacticalArrowPhysics(
+  arrow: AtlasTacticalArrow,
+  samplesPerSegment = 16,
+): RoutePhysicsResult {
+  return validateAtlasRoutePhysics(
+    {
+      id: arrow.id,
+      ...(arrow.label ? { label: arrow.label } : {}),
+      mode: arrow.mode,
+      tags: arrow.tags,
+      waypoints: arrow.waypoints,
+      color: arrow.color,
+      stroke_width: arrow.base_width,
+      dash_pattern: "12 8",
+      start_progress: arrow.start_progress,
+      end_progress: arrow.end_progress,
+    },
+    samplesPerSegment,
+  );
+}
+
+/**
+ * Applies a deterministic perpendicular sine bow to a projected polyline spine
+ * so invasion/fleet arrows sweep gracefully across the map.
+ */
+export function buildCurvedSpinePoints(
+  points: ReadonlyArray<ProjectedPoint>,
+  curveBow: number = 0.16,
+): ProjectedPoint[] {
+  if (points.length < 2 || Math.abs(curveBow) < 0.001) {
+    return [...points];
+  }
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+  const dx = last.x - first.x;
+  const dy = last.y - first.y;
+  const chordLen = Math.hypot(dx, dy);
+  if (chordLen < 1) return [...points];
+  const nx = -dy / chordLen;
+  const ny = dx / chordLen;
+  const maxOffset = chordLen * curveBow;
+  const totalLen = Math.max(1, computePolylineLength(points));
+
+  const out: ProjectedPoint[] = [];
+  let acc = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    const p = points[i]!;
+    if (i > 0) {
+      const prev = points[i - 1]!;
+      acc += Math.hypot(p.x - prev.x, p.y - prev.y);
+    }
+    const u = Math.min(1, Math.max(0, acc / totalLen));
+    const bow = Math.sin(u * Math.PI) * maxOffset;
+    out.push({ x: p.x + nx * bow, y: p.y + ny * bow });
+  }
+  return out;
+}
+
+export interface TaperedArrowGeometry {
+  bodyPath: string;
+  headPoints: string;
+  tip: { x: number; y: number; angleDeg: number } | null;
+}
+
+/**
+ * Builds a bold OverSimplified-style curved tapered arrow polygon (SVG path body +
+ * oversized triangular arrowhead) trimmed cleanly to `fraction` in `[0, 1]`.
+ */
+export function buildTaperedArrowPolygon(
+  points: ReadonlyArray<ProjectedPoint>,
+  fraction: number,
+  baseWidth: number = 20,
+  tipWidth: number = 7,
+  curveBow: number = 0.16,
+): TaperedArrowGeometry {
+  if (points.length < 2 || fraction <= 0.01) {
+    return { bodyPath: "", headPoints: "", tip: null };
+  }
+  const curved = buildCurvedSpinePoints(points, curveBow);
+  const sliced = slicePolylineToFraction(curved, Math.min(1, Math.max(0, fraction)));
+  if (sliced.length < 2) {
+    return { bodyPath: "", headPoints: "", tip: null };
+  }
+  const totalLen = Math.max(1, computePolylineLength(sliced));
+  const leftEdge: ProjectedPoint[] = [];
+  const rightEdge: ProjectedPoint[] = [];
+  let acc = 0;
+
+  for (let i = 0; i < sliced.length; i += 1) {
+    const curr = sliced[i]!;
+    const prev = sliced[Math.max(0, i - 1)]!;
+    const next = sliced[Math.min(sliced.length - 1, i + 1)]!;
+    if (i > 0) {
+      acc += Math.hypot(curr.x - prev.x, curr.y - prev.y);
+    }
+    const t = Math.min(1, Math.max(0, acc / totalLen));
+    const halfW = (baseWidth + (tipWidth - baseWidth) * t) / 2;
+    const tx = next.x - prev.x;
+    const ty = next.y - prev.y;
+    const len = Math.max(0.001, Math.hypot(tx, ty));
+    const nx = -ty / len;
+    const ny = tx / len;
+    leftEdge.push({ x: curr.x + nx * halfW, y: curr.y + ny * halfW });
+    rightEdge.push({ x: curr.x - nx * halfW, y: curr.y - ny * halfW });
+  }
+
+  const poly = [...leftEdge, ...rightEdge.reverse()];
+  const bodyPath =
+    poly.map((p, idx) => `${idx === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ") +
+    " Z";
+
+  const endPt = sliced[sliced.length - 1]!;
+  const prevPt = sliced[sliced.length - 2]!;
+  const dx = endPt.x - prevPt.x;
+  const dy = endPt.y - prevPt.y;
+  const len = Math.max(0.001, Math.hypot(dx, dy));
+  const ux = dx / len;
+  const uy = dy / len;
+  const px = -uy;
+  const py = ux;
+  const headLen = Math.max(18, baseWidth * 1.15);
+  const headHalf = Math.max(12, baseWidth * 0.78);
+  const tipX = endPt.x + ux * (headLen * 0.55);
+  const tipY = endPt.y + uy * (headLen * 0.55);
+  const wingBaseX = endPt.x - ux * (headLen * 0.45);
+  const wingBaseY = endPt.y - uy * (headLen * 0.45);
+  const headPoints = [
+    `${tipX.toFixed(1)},${tipY.toFixed(1)}`,
+    `${(wingBaseX + px * headHalf).toFixed(1)},${(wingBaseY + py * headHalf).toFixed(1)}`,
+    `${(wingBaseX - px * headHalf).toFixed(1)},${(wingBaseY - py * headHalf).toFixed(1)}`,
+  ].join(" ");
+
+  return {
+    bodyPath,
+    headPoints,
+    tip: { x: endPt.x, y: endPt.y, angleDeg: (Math.atan2(dy, dx) * 180) / Math.PI },
+  };
+}
+
+/**
+ * Deterministic `12 fps` quantized spring pop-in scale for map unit tokens & flags:
+ * hidden -> anticipation (0.72) -> overshoot (1.22) -> settle (0.96) -> rest (1.0).
+ */
+export function computeUnitPopScale(
+  frame: number,
+  appearFrame: number,
+  fps: number = 24,
+  animFps: number = 12,
+): number {
+  const safeFps = Math.max(1, fps);
+  const safeAnim = Math.max(1, Math.min(safeFps, animFps));
+  const step = Math.max(1, Math.round(safeFps / safeAnim));
+  const rel = frame - appearFrame;
+  if (rel < 0) return 0;
+  const q = Math.floor(rel / step) * step;
+  if (q < 2) return 0.72;
+  if (q < 4) return 1.22;
+  if (q < 6) return 0.96;
+  return 1.0;
 }

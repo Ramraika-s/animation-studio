@@ -1,4 +1,5 @@
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -7,8 +8,13 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, extname, join, relative, resolve } from "node:path";
 import { findWorkspaceRoot } from "../config/loader.js";
+import { scrubPngFile } from "../hygiene/scrub.js";
+import {
+  inspectCutoutAlphaEdgeClip,
+  type LibraryEdgeClipResult,
+} from "./edge-clip.js";
 import {
   AssetManifestSchema,
   CatalogRouterSchema,
@@ -263,6 +269,7 @@ export function registerLibraryAsset(
     } else {
       targetShard.items.push(shardEntry);
     }
+    targetShard.items.sort((a, b) => a.asset_id.localeCompare(b.asset_id));
     targetShard.updated_at = nowIso;
     writeJsonAtomic(resolve(root, targetRef.path), LibraryShardFileSchema.parse(targetShard));
   } else {
@@ -273,6 +280,7 @@ export function registerLibraryAsset(
     if (targetRef) {
       targetShard = loadLibraryShard(root, targetRef.path);
       targetShard.items.push(shardEntry);
+      targetShard.items.sort((a, b) => a.asset_id.localeCompare(b.asset_id));
       targetShard.updated_at = nowIso;
       writeJsonAtomic(resolve(root, targetRef.path), LibraryShardFileSchema.parse(targetShard));
     } else {
@@ -456,8 +464,11 @@ export function lookupLibraryAsset(
 export interface QueryLibraryFilter {
   assetType?: LibraryAssetType;
   worldTag?: string;
+  era?: string;
+  tags?: string[];
   approvalStatus?: LibraryApprovalStatus;
   reusableAsCameo?: boolean;
+  query?: string;
 }
 
 export function queryLibraryRouter(
@@ -470,11 +481,19 @@ export function queryLibraryRouter(
   const matchingRefs = router.shards.filter(
     (s) => !filter.assetType || s.asset_type === filter.assetType,
   );
+  const eraNeedle = filter.era?.trim().toLowerCase();
+  const tagNeedles = (filter.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean);
+  const qNeedle = filter.query?.trim().toLowerCase();
   const results: LibraryShardEntry[] = [];
   for (const ref of matchingRefs) {
     const shard = loadLibraryShard(root, ref.path);
     for (const item of shard.items) {
       if (filter.worldTag !== undefined && item.world_tag !== filter.worldTag) continue;
+      if (eraNeedle && !(item.era ?? "").toLowerCase().includes(eraNeedle)) continue;
+      if (tagNeedles.length > 0) {
+        const lowerTags = new Set(item.tags.map((t) => t.toLowerCase()));
+        if (!tagNeedles.every((t) => lowerTags.has(t))) continue;
+      }
       if (filter.approvalStatus !== undefined && item.approval_status !== filter.approvalStatus) {
         continue;
       }
@@ -484,10 +503,396 @@ export function queryLibraryRouter(
       ) {
         continue;
       }
+      if (qNeedle) {
+        const haystack = [
+          item.asset_id,
+          item.name,
+          item.world_tag,
+          item.era ?? "",
+          item.silhouette_shape,
+          ...item.tags,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(qNeedle)) continue;
+      }
       results.push(item);
     }
   }
+  results.sort(
+    (a, b) =>
+      a.asset_type.localeCompare(b.asset_type) || a.asset_id.localeCompare(b.asset_id),
+  );
   return results;
+}
+
+export interface SearchLibraryAssetsOptions extends QueryLibraryFilter {
+  workspaceRoot?: string;
+  category: string;
+}
+
+/**
+ * Search-before-forge lookup over `catalog_router.json` and compact `<= 25`-item shards
+ * without scanning PNG files on disk. Results are deterministically sorted by `(asset_type, asset_id)`.
+ */
+export function searchLibraryAssets(options: SearchLibraryAssetsOptions): LibraryShardEntry[] {
+  const root = resolve(options.workspaceRoot ?? findWorkspaceRoot());
+  return queryLibraryRouter(root, options.category, options);
+}
+
+export interface IngestForgeBundleOptions {
+  workspaceRoot?: string;
+  bundleDir: string;
+  category: string;
+  episodeId: string;
+  scrubPngs?: boolean;
+  onDuplicate?: "skip" | "error" | "update";
+  /**
+   * Default `true`: runs `>= 15%` Alpha Edge-Clip check on isolated cutout PNGs
+   * (`characters`, `archetypes`, `props`, `vehicles`, and location `fg_occlusion.png`).
+   */
+  enforceEdgeClipCheck?: boolean;
+  /**
+   * Default `false`: when `true`, hard-fails flat RGB isolated cutouts lacking an alpha channel.
+   * When `false`, flat RGB cutouts ingest as `approval_status: "pending"` with a structured warning.
+   */
+  requireAlpha?: boolean;
+  minMarginRatio?: number;
+  /**
+   * Optional extra callback invoked on promoted isolated PNG cutouts.
+   */
+  onInspectIsolatedPng?: (
+    pngPath: string,
+    manifest: AssetManifest,
+    edgeClip: LibraryEdgeClipResult | null,
+  ) => Promise<void> | void;
+  now?: Date;
+}
+
+export interface PendingRembgWarning {
+  asset_type: LibraryAssetType;
+  asset_id: string;
+  path: string;
+  message: string;
+}
+
+export interface IngestForgeBundleResult {
+  promotedAssets: Array<{ asset_type: LibraryAssetType; asset_id: string; manifest_path: string }>;
+  skippedDuplicates: Array<{ asset_type: LibraryAssetType; asset_id: string; reason: string }>;
+  pendingRembgWarnings: PendingRembgWarning[];
+  edgeClipChecks: Array<{
+    path: string;
+    ok: boolean;
+    has_alpha: boolean;
+    framing_mode: string;
+    warnings: string[];
+  }>;
+  strippedCandidatesCount: number;
+  panelsFiled: string[];
+  scenesFiled: string[];
+  scrubbedPngCount: number;
+  router: CatalogRouter;
+}
+
+const SKIP_PROMOTE_DIR_NAMES = new Set(["candidates", "__pycache__"]);
+
+function copyAssetTreeClean(
+  srcDir: string,
+  dstDir: string,
+  collectedPngs: string[],
+  stats: { strippedCandidates: number },
+): void {
+  mkdirSync(dstDir, { recursive: true });
+  for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
+    if (entry.isDirectory() && SKIP_PROMOTE_DIR_NAMES.has(entry.name)) {
+      if (entry.name === "candidates") {
+        const candDir = join(srcDir, entry.name);
+        stats.strippedCandidates += readdirSync(candDir).length;
+      }
+      continue;
+    }
+    const srcPath = join(srcDir, entry.name);
+    const dstPath = join(dstDir, entry.name);
+    if (entry.isDirectory()) {
+      copyAssetTreeClean(srcPath, dstPath, collectedPngs, stats);
+    } else if (entry.isFile()) {
+      // Skip transient preview GIFs and temp files when promoting reusable library assets
+      if (entry.name.endsWith(".tmp") || entry.name.endsWith("_preview_250ms.gif")) {
+        continue;
+      }
+      copyFileSync(srcPath, dstPath);
+      if (extname(entry.name).toLowerCase() === ".png") {
+        collectedPngs.push(dstPath);
+      }
+    }
+  }
+}
+
+/**
+ * Ingests a downloaded Colab Forge episode output folder cleanly into:
+ * - `assets/library/<category>/<asset_type>/<asset_id>/` (reusable assets, `candidates/` stripped)
+ * - `shows/<category>/<episodeId>/panels/` (episode-only comic panels)
+ * Validates every `manifest.json` against `AssetManifestSchema v2.0.0`, runs `scrubPngFile()`
+ * (Layer B) across promoted PNGs, prevents silent duplicate-ID overwrites, and rebuilds
+ * `catalog_router.json` + deterministically sorted `<= 25`-item shards atomically.
+ */
+export async function ingestForgeBundle(
+  options: IngestForgeBundleOptions,
+): Promise<IngestForgeBundleResult> {
+  const root = resolve(options.workspaceRoot ?? findWorkspaceRoot());
+  const bundleDir = resolve(options.bundleDir);
+  if (!existsSync(bundleDir)) {
+    throw new Error(`Forge bundle directory not found: ${bundleDir}`);
+  }
+  const category = options.category;
+  const episodeId = options.episodeId.trim();
+  if (!/^[a-z0-9][a-z0-9_-]*$/i.test(episodeId)) {
+    throw new Error(`Invalid episodeId for forge ingest: "${options.episodeId}"`);
+  }
+  const scrubPngs = options.scrubPngs !== false;
+  const onDuplicate = options.onDuplicate ?? "skip";
+  const enforceEdgeClipCheck = options.enforceEdgeClipCheck !== false;
+  const requireAlpha = options.requireAlpha === true;
+  const minMarginRatio = options.minMarginRatio ?? 0.03;
+
+  scaffoldLibraryCategory(root, category, options.now);
+
+  const promotedAssets: IngestForgeBundleResult["promotedAssets"] = [];
+  const skippedDuplicates: IngestForgeBundleResult["skippedDuplicates"] = [];
+  const pendingRembgWarnings: PendingRembgWarning[] = [];
+  const edgeClipChecks: IngestForgeBundleResult["edgeClipChecks"] = [];
+  const panelsFiled: string[] = [];
+  const scenesFiled: string[] = [];
+  const stats = { strippedCandidates: 0 };
+  let scrubbedPngCount = 0;
+
+  const srcLibRoot = join(bundleDir, "library", category);
+  if (existsSync(srcLibRoot)) {
+    for (const assetType of LIBRARY_ASSET_TYPES) {
+      const srcTypeDir = join(srcLibRoot, assetType);
+      if (!existsSync(srcTypeDir)) continue;
+      const assetDirs = readdirSync(srcTypeDir, { withFileTypes: true })
+        .filter((d) => d.isDirectory())
+        .map((d) => d.name)
+        .sort((a, b) => a.localeCompare(b));
+
+      for (const dirName of assetDirs) {
+        const srcAssetDir = join(srcTypeDir, dirName);
+        const srcManifestPath = join(srcAssetDir, "manifest.json");
+        if (!existsSync(srcManifestPath)) continue;
+
+        const manifest = AssetManifestSchema.parse(
+          JSON.parse(readFileSync(srcManifestPath, "utf8")) as unknown,
+        );
+        if (manifest.category !== category) {
+          throw new Error(
+            `Manifest category mismatch in ${srcManifestPath}: expected "${category}", got "${manifest.category}"`,
+          );
+        }
+        if (manifest.asset_type !== assetType) {
+          throw new Error(
+            `Manifest asset_type mismatch in ${srcManifestPath}: expected "${assetType}", got "${manifest.asset_type}"`,
+          );
+        }
+        if (manifest.asset_id !== dirName) {
+          throw new Error(
+            `Manifest asset_id mismatch in ${srcManifestPath}: folder="${dirName}", manifest="${manifest.asset_id}"`,
+          );
+        }
+
+        const dstAssetDir = getAssetDir(root, category, assetType, manifest.asset_id);
+        const dstManifestPath = join(dstAssetDir, "manifest.json");
+        if (existsSync(dstManifestPath)) {
+          if (onDuplicate === "error") {
+            throw new Error(
+              `Duplicate asset_id "${manifest.asset_id}" already exists in ${dstManifestPath}`,
+            );
+          }
+          if (onDuplicate === "skip") {
+            skippedDuplicates.push({
+              asset_type: assetType,
+              asset_id: manifest.asset_id,
+              reason: "already_exists_in_library",
+            });
+            continue;
+          }
+        }
+
+        // Pre-flight isolated cutouts BEFORE promoting into the shared library
+        const srcPngsToInspect: Array<{ srcPath: string; relInAsset: string; framingMode: AssetManifest["layout_metrics"]["framing_mode"] }> = [];
+        const walkSrcPngs = (curDir: string): void => {
+          for (const entry of readdirSync(curDir, { withFileTypes: true })) {
+            if (entry.isDirectory()) {
+              if (SKIP_PROMOTE_DIR_NAMES.has(entry.name)) continue;
+              walkSrcPngs(join(curDir, entry.name));
+            } else if (entry.isFile() && extname(entry.name).toLowerCase() === ".png") {
+              const relInAsset = relative(srcAssetDir, join(curDir, entry.name)).replace(/\\/g, "/");
+              const isIsolated =
+                assetType !== "locations" ||
+                entry.name.toLowerCase() === "fg_occlusion.png";
+              if (!isIsolated) continue;
+              const poseMatch = manifest.poses.find((p) =>
+                p.path.endsWith(`/${relInAsset}`) || p.path === relInAsset,
+              );
+              const framingMode =
+                poseMatch?.framing_mode ??
+                (assetType === "locations" ? "full_body" : manifest.layout_metrics.framing_mode);
+              srcPngsToInspect.push({ srcPath: join(curDir, entry.name), relInAsset, framingMode });
+            }
+          }
+        };
+        walkSrcPngs(srcAssetDir);
+
+        let forcePendingDueToFlatRgb = false;
+        const preflightResults = new Map<string, LibraryEdgeClipResult>();
+        if (enforceEdgeClipCheck) {
+          for (const item of srcPngsToInspect) {
+            if (item.framingMode === "full_bleed_cg") continue;
+            const clip = await inspectCutoutAlphaEdgeClip(item.srcPath, {
+              framingMode: item.framingMode,
+              minMarginRatio,
+            });
+            preflightResults.set(item.relInAsset, clip);
+            edgeClipChecks.push({
+              path: `${assetType}/${manifest.asset_id}/${item.relInAsset}`,
+              ok: clip.ok,
+              has_alpha: clip.has_alpha,
+              framing_mode: clip.framing_mode,
+              warnings: clip.warnings.map((w) => w.message),
+            });
+            if (!clip.has_alpha) {
+              if (requireAlpha) {
+                throw new Error(
+                  `--require-alpha rejected flat RGB isolated cutout "${assetType}/${manifest.asset_id}/${item.relInAsset}" (mode=${clip.mode}). Run local rembg + >= ${Math.round(minMarginRatio * 100)}% Alpha Edge-Clip QA first.`,
+                );
+              }
+              forcePendingDueToFlatRgb = true;
+              pendingRembgWarnings.push({
+                asset_type: assetType,
+                asset_id: manifest.asset_id,
+                path: `${assetType}/${manifest.asset_id}/${item.relInAsset}`,
+                message: `Flat RGB cutout (mode=${clip.mode}) ingested as pending; local rembg + >= ${Math.round(minMarginRatio * 100)}% Alpha Edge-Clip QA required before approval.`,
+              });
+            } else if (!clip.ok) {
+              const detail = clip.violations.map((v) => v.message).join("; ");
+              throw new Error(
+                `Alpha Edge-Clip gate blocked "${assetType}/${manifest.asset_id}/${item.relInAsset}" (${clip.framing_mode}): ${detail}`,
+              );
+            }
+          }
+        }
+
+        const copiedPngs: string[] = [];
+        copyAssetTreeClean(srcAssetDir, dstAssetDir, copiedPngs, stats);
+        const manifestToWrite: AssetManifest = forcePendingDueToFlatRgb
+          ? { ...manifest, approval_status: "pending" }
+          : manifest;
+        writeJsonAtomic(dstManifestPath, manifestToWrite);
+
+        for (const pngPath of copiedPngs) {
+          if (scrubPngs) {
+            await scrubPngFile(pngPath);
+            scrubbedPngCount += 1;
+          }
+          const relInAsset = relative(dstAssetDir, pngPath).replace(/\\/g, "/");
+          const isIsolated =
+            assetType !== "locations" ||
+            relInAsset.toLowerCase().endsWith("fg_occlusion.png");
+          if (options.onInspectIsolatedPng && isIsolated) {
+            await options.onInspectIsolatedPng(
+              pngPath,
+              manifestToWrite,
+              preflightResults.get(relInAsset) ?? null,
+            );
+          }
+        }
+
+        promotedAssets.push({
+          asset_type: assetType,
+          asset_id: manifest.asset_id,
+          manifest_path: toPosixRelative(root, dstManifestPath),
+        });
+      }
+    }
+  }
+
+  // File episode-only full-scene comic panels outside the shared reusable library
+  const srcPanelsDir = join(bundleDir, "panels");
+  if (existsSync(srcPanelsDir)) {
+    const dstPanelsDir = join(root, "shows", category, episodeId, "panels");
+    mkdirSync(dstPanelsDir, { recursive: true });
+    const panelFiles = readdirSync(srcPanelsDir)
+      .filter((f) => extname(f).toLowerCase() === ".png")
+      .sort((a, b) => a.localeCompare(b));
+    for (const file of panelFiles) {
+      const dstPanel = join(dstPanelsDir, file);
+      copyFileSync(join(srcPanelsDir, file), dstPanel);
+      if (scrubPngs) {
+        await scrubPngFile(dstPanel);
+        scrubbedPngCount += 1;
+      }
+      panelsFiled.push(toPosixRelative(root, dstPanel));
+    }
+  }
+
+  // File episode-only Option A whole-scene flat-stage beats outside the shared reusable library
+  const srcScenesDir = join(bundleDir, "scenes");
+  if (existsSync(srcScenesDir)) {
+    const dstScenesRoot = join(root, "shows", category, episodeId, "scenes");
+    const copySceneTree = (curSrc: string, curDst: string): void => {
+      mkdirSync(curDst, { recursive: true });
+      const entries = readdirSync(curSrc, { withFileTypes: true }).sort((a, b) =>
+        a.name.localeCompare(b.name),
+      );
+      for (const entry of entries) {
+        if (entry.isDirectory()) {
+          if (SKIP_PROMOTE_DIR_NAMES.has(entry.name)) {
+            if (entry.name === "candidates") {
+              stats.strippedCandidates += readdirSync(join(curSrc, entry.name)).length;
+            }
+            continue;
+          }
+          copySceneTree(join(curSrc, entry.name), join(curDst, entry.name));
+        } else if (entry.isFile()) {
+          const lower = entry.name.toLowerCase();
+          if (
+            lower.endsWith(".tmp") ||
+            lower.endsWith(".gif") ||
+            /^preview_.*_beats\.gif$/.test(lower)
+          ) {
+            continue;
+          }
+          if (extname(entry.name).toLowerCase() !== ".png") continue;
+          const dstScenePng = join(curDst, entry.name);
+          copyFileSync(join(curSrc, entry.name), dstScenePng);
+          scenesFiled.push(dstScenePng);
+        }
+      }
+    };
+    copySceneTree(srcScenesDir, dstScenesRoot);
+    for (let i = 0; i < scenesFiled.length; i += 1) {
+      const dstPng = scenesFiled[i]!;
+      if (scrubPngs) {
+        await scrubPngFile(dstPng);
+        scrubbedPngCount += 1;
+      }
+      scenesFiled[i] = toPosixRelative(root, dstPng);
+    }
+    scenesFiled.sort((a, b) => a.localeCompare(b));
+  }
+
+  const router = rebuildCategoryCatalogRouter(root, category, options.now);
+  return {
+    promotedAssets,
+    skippedDuplicates,
+    pendingRembgWarnings,
+    edgeClipChecks,
+    strippedCandidatesCount: stats.strippedCandidates,
+    panelsFiled,
+    scenesFiled,
+    scrubbedPngCount,
+    router,
+  };
 }
 
 /**
@@ -532,6 +937,7 @@ export function rebuildCategoryCatalogRouter(
       entries.push(buildShardEntry(root, manifest));
     }
 
+    entries.sort((a, b) => a.asset_id.localeCompare(b.asset_id));
     counts[assetType] = entries.length;
     total += entries.length;
     approved += entries.filter((e) => e.approval_status === "approved").length;

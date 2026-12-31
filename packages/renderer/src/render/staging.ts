@@ -250,6 +250,19 @@ export function stageEpisodePublicAssets(options: {
       }
     }
 
+    // Optional Layer 4 FLF2V hero clip staging
+    if (shot.flf2v_clip) {
+      for (const field of ["video_src", "start_frame_src", "end_frame_src"] as const) {
+        const raw = shot.flf2v_clip[field];
+        if (!raw) continue;
+        const full = resolveLocalImage(raw);
+        if (full) {
+          const ext = extname(full) || (field === "video_src" ? ".mp4" : ".png");
+          shot.flf2v_clip[field] = stageOnce(full, `flf2v/${safeSlug(shot.shot_id)}_${field}${ext}`);
+        }
+      }
+    }
+
     // Character expression / pose / CG plate + source dimensions + mouth_anchor + lip-sync staging
     for (const ch of shot.characters) {
       const charBible = charBibleCache.get(ch.character_id);
@@ -306,6 +319,17 @@ export function stageEpisodePublicAssets(options: {
         }
       }
 
+      if (ch.mini_cycle?.sprite_sheet_src) {
+        const sheetFull = resolveLocalImage(ch.mini_cycle.sprite_sheet_src);
+        if (sheetFull) {
+          const ext = extname(sheetFull) || ".png";
+          ch.mini_cycle.sprite_sheet_src = stageOnce(
+            sheetFull,
+            `cycles/${safeSlug(ch.character_id)}_${safeSlug(ch.mini_cycle.kind)}${ext}`,
+          );
+        }
+      }
+
       if (ch.lipsync_path && !lipsyncByCharacter[ch.character_id]) {
         const lipFull = resolveFromScene(ch.lipsync_path);
         if (existsSync(lipFull)) {
@@ -314,6 +338,19 @@ export function stageEpisodePublicAssets(options: {
             mouthCues?: SimpleMouthCue[];
           };
           lipsyncByCharacter[ch.character_id] = parsed.mouth_cues ?? parsed.mouthCues ?? [];
+        }
+      }
+    }
+
+    // Stage optional archival_frame.image_src overlays
+    if (shot.history_story_overlays) {
+      for (const [oi, overlay] of shot.history_story_overlays.entries()) {
+        if (overlay.kind === "archival_frame" && overlay.image_src) {
+          const fullImg = resolveLocalImage(overlay.image_src);
+          if (fullImg) {
+            const ext = extname(fullImg) || ".png";
+            overlay.image_src = stageOnce(fullImg, `archival/${safeSlug(shot.shot_id)}_${oi}${ext}`);
+          }
         }
       }
     }

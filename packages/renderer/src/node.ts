@@ -5,3 +5,6 @@ export * from "./packaging/index.js";
 export * from "./render/index.js";
 export * from "./maps/schema.js";
 export * from "./maps/geo.js";
+export * from "./history/schema.js";
+export * from "./history/motion.js";
+export * from "./history/theme.js";

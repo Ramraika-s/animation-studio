@@ -2,7 +2,7 @@
 
 **Status:** Locked Blueprint (Ready for Engineering Implementation)  
 **Scope:** `comedy` (`Zero Survival Skills`) ONLY — strict single-genre isolation.  
-**Core Philosophy:** **Quality over speed** (maximize Kaggle GPU & local CPU cores when running, never compromise comedic timing or visual punch). Every rule below defines **Target Outcomes + Hard Never-Dos** while leaving implementation freedom open to the best engineering solution.
+**Core Philosophy:** **Quality over speed** (run Voice/TTS on free Kaggle `GPU T4 x2` w/ GUI-vs-API checkpoint, Image/LoRA/FLF2V on Colab Pro `A100`/`L4` pure `bf16`, local `rembg`/scrubbing/QA/render; never compromise comedic timing or visual punch). Every rule below defines **Target Outcomes + Hard Never-Dos** while leaving implementation freedom open to the best engineering solution.
 
 ---
 
@@ -75,7 +75,7 @@ Forge reusable `2×2` (4-frame) or `2`-frame `12 fps` comedy action loops direct
 - **Secondary Sight Gags:** Plant subtle background jokes (absurd wall posters, unhinged alarm times on a phone, a friend doing something chaotic in the background) to drive rewatches and comments.
 
 ### Layer 4: Selective `12 fps` FLF2V Hero Chaos (~15%) + Dramatic Anime Cut-Ins
-- **FLF2V Hero Physical Comedy:** Use commercial-safe **`Wan 2.1 / 2.2 FLF2V`** or **`LTX-Video`** (`Apache-2.0`) on Kaggle, strictly **quantized to `12 fps`**, for wild physical interactions (tripping over a hostel chair, dramatic dodge, throwing a phone across the room, chaotic group scramble).
+- **FLF2V Hero Physical Comedy:** Use commercial-safe **`Wan 2.1 / 2.2 FLF2V`** or **`LTX-Video`** (`Apache-2.0`) on **Colab Pro (`A100`/`L4`, pure `bf16`)**, strictly **quantized to `12 fps`**, for wild physical interactions (tripping over a hostel chair, dramatic dodge, throwing a phone across the room, chaotic group scramble).
 - **"Dramatic Anime / Hyper-Detailed Shock" Cut-Ins:**
   - Occasionally smash-cut from normal flat-cartoon style into a **`0.8–1.8s` dramatic anime or hyper-detailed shock face** on peak betrayals, fatal embarrassment, or absurd reveals (paired with speed-lines + heavy bass boom or anime sting).
   - **Rationing Rule:** Cap at **`2–4` per long-form episode** and **`0–1` per Short** so the tonal whiplash stays hilarious and never wears thin.

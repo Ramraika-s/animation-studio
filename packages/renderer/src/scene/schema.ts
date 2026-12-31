@@ -1,5 +1,23 @@
 import { z } from "zod";
+import {
+  HistoryActingModeSchema,
+  HistoryBackdropPresetSchema,
+  HistoryCharacterNameplateSchema,
+  HistoryComicFxKindSchema,
+  HistoryFlf2vClipSchema,
+  HistoryGagOverlaySchema,
+  HistoryHeadAngleSchema,
+  HistoryLipSyncSegmentSchema,
+  HistoryMiniCycleSpecSchema,
+  HistoryOcclusionPropSchema,
+  HistoryPoseSwapSchema,
+  HistoryRackFocusSchema,
+  HistoryStoryOverlaySchema,
+  HistoryVehicleRigSchema,
+} from "../history/schema.js";
 import { VintageAtlasMapSpecSchema } from "../maps/schema.js";
+
+export * from "../history/schema.js";
 
 export const AspectRatioSchema = z.enum(["16:9", "9:16"]);
 export type AspectRatio = z.infer<typeof AspectRatioSchema>;
@@ -93,6 +111,16 @@ export const ShotCharacterSchema = z.strictObject({
     .optional(),
   props: z.array(z.string().min(1)).default([]),
   rig_overrides: CharacterRigOverridesSchema.optional(),
+  head_angle: HistoryHeadAngleSchema.optional(),
+  comic_fx: HistoryComicFxKindSchema.optional(),
+  mini_cycle: HistoryMiniCycleSpecSchema.optional(),
+  pose_swap: HistoryPoseSwapSchema.optional(),
+  ground_anchor_y: z.number().min(0).max(1).optional(),
+  waist_occlusion_y: z.number().min(0).max(1).optional(),
+  voice_archetype: z.enum(["narrator_prime", "authority_elder", "character"]).optional(),
+  nameplate: HistoryCharacterNameplateSchema.optional(),
+  acting_mode: HistoryActingModeSchema.optional(),
+  lip_sync_segments: z.array(HistoryLipSyncSegmentSchema).optional(),
 });
 export type ShotCharacter = z.infer<typeof ShotCharacterSchema>;
 
@@ -228,6 +256,19 @@ export const SceneShotSchema = z
     location_image_src: z.string().min(1).optional(),
     location_layers: LocationParallaxLayersSchema.optional(),
     cg_plate_src: z.string().min(1).optional(),
+    whole_scene_plate: z.boolean().optional(),
+    scene_focal_x: z.number().min(0).max(1).optional(),
+    beat_frames: z
+      .array(
+        z.strictObject({
+          at_ms: z.number().int().nonnegative(),
+          image_src: z.string().min(1),
+          focal_x: z.number().min(0).max(1).optional(),
+          zoom_boost: z.number().min(0).max(0.25).optional(),
+          shake_px: z.number().min(0).max(24).optional(),
+        }),
+      )
+      .optional(),
     characters: z.array(ShotCharacterSchema).default([]),
     props: z.array(z.string().min(1)).default([]),
     map_overlay: MapOverlaySchema.optional(),
@@ -245,6 +286,24 @@ export const SceneShotSchema = z
     dialogue_duration_ms: z.number().int().nonnegative().optional(),
     continuity_state: ContinuityStateSchema.optional(),
     ui_overlays: z.array(UiOverlaySchema).optional(),
+    history_backdrop: HistoryBackdropPresetSchema.optional(),
+    wall_map_atlas: VintageAtlasMapSpecSchema.optional(),
+    rack_focus: HistoryRackFocusSchema.optional(),
+    history_occlusion_prop: HistoryOcclusionPropSchema.optional(),
+    waist_occlusion_y: z.number().min(0).max(1).optional(),
+    occlusion_surface_y: z.number().min(0).max(1).optional(),
+    clip_below_occlusion: z.boolean().optional(),
+    ambient_tint: z
+      .strictObject({
+        brightness: z.number().min(0.6).max(1.2).default(0.93),
+        contrast: z.number().min(0.8).max(1.3).default(1.03),
+        warm_overlay_opacity: z.number().min(0).max(0.4).default(0.08),
+      })
+      .optional(),
+    history_vehicles: z.array(HistoryVehicleRigSchema).optional(),
+    flf2v_clip: HistoryFlf2vClipSchema.optional(),
+    history_gag: HistoryGagOverlaySchema.optional(),
+    history_story_overlays: z.array(HistoryStoryOverlaySchema).optional(),
   })
   .superRefine((val, ctx) => {
     if (val.end_ms <= val.start_ms) {
@@ -300,6 +359,7 @@ export const EpisodeSceneSchema = z.strictObject({
   world_tag: z.string().min(1).optional(),
   era_year: z.number().int().optional(),
   shorts_only: z.boolean().optional(),
+  allow_procedural_fallback: z.boolean().optional(),
   title: z.string().min(1),
   language: z.enum(["en", "hi", "hinglish"]),
   style_pack: z.string().regex(/^[a-z0-9]+(?:_[a-z0-9]+)*$/),
