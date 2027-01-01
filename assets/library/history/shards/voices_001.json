@@ -5,7 +5,7 @@
   "shard_id": "voices_001",
   "shard_index": 1,
   "max_items": 25,
-  "updated_at": "2026-12-28T20:10:00.000Z",
+  "updated_at": "2027-01-01T05:37:00.000Z",
   "items": [
     {
       "asset_id": "narrator_prime",
@@ -30,7 +30,7 @@
       "pose_count": 0,
       "cycle_count": 0,
       "wardrobe_count": 0,
-      "updated_at": "2026-12-28T20:10:00.000Z"
+      "updated_at": "2027-01-01T05:37:00.000Z"
     },
     {
       "asset_id": "authority_elder",

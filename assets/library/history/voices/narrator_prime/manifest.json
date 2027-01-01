@@ -8,7 +8,7 @@
   "visual_descriptors": {
     "dominant_colors": [],
     "silhouette_shape": "audio_waveform",
-    "style_notes": "deep_baritone (96.4 Hz median F0) — Permanent Buried Timeline main narrator",
+    "style_notes": "deep_baritone (100.8 Hz median F0) — Permanent Buried Timeline main narrator",
     "tags": [
       "history",
       "narrator",
@@ -38,8 +38,8 @@
     "usage_stage": "final",
     "local_path": "assets/library/history/voices/narrator_prime/reference.wav",
     "attribution_required": false,
-    "verified_at": "2026-12-28T20:10:00.000Z",
-    "notes": "CC0 public-domain speech recording (LibriVox/archive source: Little_John), pre-polished via scripts/polish_voice.sh (history_boy, 48 kHz mono pcm_s16le)."
+    "verified_at": "2027-01-01T05:37:00.000Z",
+    "notes": "CC0 public-domain source recording (replaced from narrator_seed_v1/seed_raw.wav); loudness-normalized only (48 kHz mono pcm_s16le, two-pass loudnorm target -16 LUFS / -2.0 dBTP, no EQ/compression)."
   },
   "poses": [],
   "action_cycles": [],
@@ -50,10 +50,10 @@
     "voice_id": "narrator_prime",
     "model_preference": "voxcpm2",
     "reference_wav": "reference.wav",
-    "reference_transcript": "If all men knew how to make arrows, their skill in shooting would seem greater. Look to your arrows, say I, before you shoot. This song is well enough in its way, but for me, I should much prefer a good dinner. The morning's work has given me a fine appetite and I long for food.",
+    "reference_transcript": "In 1904, the Russian Navy sailed 18,000 miles to fight Japan. They brought defective binoculars, too much coal, zero trained sailors, and a wild rumor about torpedo boats. So naturally, they opened fire on British fishing trawlers. Spoiler: the fish survived.",
     "register": "deep_baritone",
     "usage_notes": "Permanent Buried Timeline main narrator"
   },
   "created_at": "2026-12-28T20:10:00.000Z",
-  "updated_at": "2026-12-28T20:10:00.000Z"
+  "updated_at": "2027-01-01T05:37:00.000Z"
 }
