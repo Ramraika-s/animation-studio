@@ -17,6 +17,9 @@ import {
   isCharacterActivelySpeakingAtMs,
 } from "../history/DoodleChibiRig.js";
 import {
+  CinematicSeriesOutro,
+} from "../history/CinematicSeriesOutro.js";
+import {
   ForegroundSilhouetteFrame,
   computeRackFocusBlurs,
 } from "../history/HistoryCinematography.js";
@@ -1472,7 +1475,7 @@ function renderParchmentDoodleAtlasShot(props: StylePackRendererProps): ReactNod
   const beatShakeX = Number((beatShakeAmp * beatShakeSign).toFixed(2));
   const beatShakeY = Number((beatShakeAmp * 0.45 * -beatShakeSign).toFixed(2));
   const hasMap = Boolean(shot.vintage_atlas || shot.map_overlay);
-  const useProceduralBackdrop = !shot.flf2v_clip && !bgImageSrc && !hasMap;
+  const useProceduralBackdrop = !shot.series_outro && !shot.flf2v_clip && !bgImageSrc && !hasMap;
   const rackBlurs = computeRackFocusBlurs(shot.rack_focus, shotProgress);
   const effectiveWaistOcclusionY =
     shot.waist_occlusion_y ??
@@ -1579,8 +1582,26 @@ function renderParchmentDoodleAtlasShot(props: StylePackRendererProps): ReactNod
       data-style-pack="parchment_doodle_atlas"
       data-ken-burns={shot.motion_preset ?? "auto"}
     >
+      {/* Serialized documentary CinematicSeriesOutro (ZERO YouTube end-card boxes) */}
+      {shot.series_outro ? (
+        <CinematicSeriesOutro
+          spec={shot.series_outro}
+          width={layout.canvasWidth}
+          height={layout.canvasHeight}
+          localMs={localMs}
+          shotDurationMs={shotDurationMs}
+          frame={frame}
+          fps={scene.fps}
+          isVertical={isVertical}
+          displayFont={typo.displayStack}
+          bodyFont={typo.bodyStack}
+          beatFrames={shot.beat_frames}
+          fallbackImageSrc={bgImageSrc}
+        />
+      ) : null}
+
       {/* Plane 1: Selective 12fps FLF2V hero bridge OR raster/parallax backdrop OR procedural parchment room */}
-      {shot.flf2v_clip ? (
+      {!shot.series_outro && shot.flf2v_clip ? (
         <QuantizedFlf2vLayer
           clip={shot.flf2v_clip}
           localFrame={localFrame}
@@ -1589,7 +1610,7 @@ function renderParchmentDoodleAtlasShot(props: StylePackRendererProps): ReactNod
         />
       ) : null}
 
-      {bgImageSrc ? (
+      {!shot.series_outro && bgImageSrc ? (
         <div
           data-layer="ken-burns-bg"
           data-parallax-layer="background"

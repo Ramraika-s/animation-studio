@@ -339,3 +339,19 @@ export const HistoryStoryOverlaySchema = z.discriminatedUnion("kind", [
   RunningGagCounterSchema,
 ]);
 export type HistoryStoryOverlay = z.infer<typeof HistoryStoryOverlaySchema>;
+
+export const SeriesOutroSpecSchema = z.strictObject({
+  eyebrow: z.string().min(1),
+  next_episode_title: z.string().min(1),
+  teaser_line: z.string().min(1),
+  continue_cta: z.string().min(1).optional(),
+  plate_image_src: z.string().min(1).optional(),
+  accent_color: z.string().min(1).optional(),
+  title_color: z.string().min(1).optional(),
+  zoom_from: z.number().min(1.0).max(1.25).default(1.0),
+  zoom_to: z.number().min(1.0).max(1.3).default(1.05),
+  letterbox: z.boolean().default(true),
+  fade_out_ms: z.number().int().nonnegative().default(900),
+});
+export type SeriesOutroSpec = z.infer<typeof SeriesOutroSpecSchema>;
+export type SeriesOutroSpecInput = z.input<typeof SeriesOutroSpecSchema>;

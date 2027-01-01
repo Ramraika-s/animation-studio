@@ -473,11 +473,16 @@ def lint_example_job() -> tuple[int, int, int]:
         anchor = (c.get("identity_anchor") or "").strip().rstrip(".,")
         assert anchor, f"{c['asset_id']} missing identity_anchor"
         mr = c["master_reference"]
+        mr_is_bust = (
+            (mr.get("framing_mode") == "waist_up")
+            or (c.get("layout_metrics", {}).get("framing_mode") == "waist_up")
+            or ("bust shot" in mr["prompt"].lower())
+        )
         lint_local_prompt(
             mr["prompt"],
             f"example.{c['asset_id']}.master",
             isolated=True,
-            is_bust=False,
+            is_bust=mr_is_bust,
             bg_hex=mr.get("bg_hex"),
         )
         count += 1
@@ -651,13 +656,25 @@ for d in (WORK_ROOT, MODELS_DIR, LORAS_DIR, FORGE_TMP, OUT_DIR):
 
 DRIVE_CKPT_DIR = Path(DRIVE_ROOT) / "outputs" / LORA_RUN_NAME / "checkpoints"
 
-# 4. Load production episode job manifest
-jm_path = Path(JOB_MANIFEST_PATH)
-if not jm_path.is_file():
+# 4. Load production episode job manifest (accepts forge_job.json OR {EPISODE_ID}_forge_job.json)
+job_dir = Path(DRIVE_ROOT) / "jobs" / EPISODE_ID
+_manifest_candidates = [
+    Path(JOB_MANIFEST_PATH),
+    job_dir / "forge_job.json",
+    job_dir / f"{EPISODE_ID}_forge_job.json",
+]
+_dedup_candidates: list[Path] = []
+for _c in _manifest_candidates:
+    if _c not in _dedup_candidates:
+        _dedup_candidates.append(_c)
+jm_path = next((p for p in _dedup_candidates if p.is_file()), None)
+if jm_path is None:
+    checked = ", ".join(str(p) for p in _dedup_candidates)
     raise FileNotFoundError(
-        f"Episode job manifest not found: {jm_path}. "
-        "Upload forge_job.json to Google Drive before running."
+        f"Episode job manifest not found. Checked: {checked}. "
+        f"Upload forge_job.json or {EPISODE_ID}_forge_job.json to Google Drive before running."
     )
+print(f"Manifest:   {jm_path}")
 EPISODE_JOB = json.loads(jm_path.read_text(encoding="utf-8"))
 if EPISODE_JOB.get("episode_id"):
     EPISODE_ID = str(EPISODE_JOB["episode_id"])
@@ -1538,6 +1555,11 @@ for grp in ("characters", "archetypes"):
         aid = str(item["asset_id"])
         abase = f"library/history/{grp}/{aid}"
         mr = item["master_reference"]
+        mr_is_bust = (
+            (mr.get("framing_mode") == "waist_up")
+            or (item.get("layout_metrics", {}).get("framing_mode") == "waist_up")
+            or ("bust shot" in mr["prompt"].lower())
+        )
         seeds = list(mr.get("seeds") or [101 + i * 101 for i in range(int(mr.get("num_seeds", 3)))])
         default_seed = int(mr.get("default_seed", seeds[0]))
         rt = _route(mr, "character")
@@ -1553,8 +1575,8 @@ for grp in ("characters", "archetypes"):
                 "height": int(mr.get("height", 1024)),
                 "seed": int(sd),
                 "isolated": True,
-                "is_bust": False,
-                "bg_hex": mr.get("bg_hex", WARM_CREAM_HEX),
+                "is_bust": mr_is_bust,
+                "bg_hex": mr.get("bg_hex", COOL_GREY_HEX if mr_is_bust else WARM_CREAM_HEX),
                 **rt,
             })
         char_master_candidates[f"{grp}/{aid}"] = (abase, cand_rels, default_seed)

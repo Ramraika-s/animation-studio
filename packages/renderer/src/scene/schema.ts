@@ -14,6 +14,7 @@ import {
   HistoryRackFocusSchema,
   HistoryStoryOverlaySchema,
   HistoryVehicleRigSchema,
+  SeriesOutroSpecSchema,
 } from "../history/schema.js";
 import { VintageAtlasMapSpecSchema } from "../maps/schema.js";
 
@@ -304,6 +305,7 @@ export const SceneShotSchema = z
     flf2v_clip: HistoryFlf2vClipSchema.optional(),
     history_gag: HistoryGagOverlaySchema.optional(),
     history_story_overlays: z.array(HistoryStoryOverlaySchema).optional(),
+    series_outro: SeriesOutroSpecSchema.optional(),
   })
   .superRefine((val, ctx) => {
     if (val.end_ms <= val.start_ms) {

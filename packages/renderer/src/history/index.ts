@@ -6,4 +6,5 @@ export * from "./DoodleChibiRig.js";
 export * from "./HistoryGags.js";
 export * from "./HistoryStoryOverlays.js";
 export * from "./HistoryCinematography.js";
+export * from "./CinematicSeriesOutro.js";
 export * from "./HistoryEngineV2Preview.js";

@@ -12,6 +12,7 @@ import {
   ArchivalFrameOverlay,
   BattleStatCallout,
   ChecklistStrikeGag,
+  CinematicSeriesOutro,
   DEFAULT_VINTAGE_ATLAS_SPEC,
   DeadpanBeatOverlay,
   DoodleChibiCharacter,
@@ -1074,5 +1075,189 @@ describe("Phase 5 — Buried Timeline (history) Visual & Motion Engine v2", () =
     );
     assert.match(htmlBarrier, /data-occlusion-bottom-clip="346"/);
     assert.match(htmlBarrier, /clip-path:inset\(0 0 346px 0\)/);
+  });
+
+  it("renders CinematicSeriesOutro in 16:9 and 9:16 with zero end-card boxes and passes verifyScene", () => {
+    const outroSpec = {
+      eyebrow: "TO BE CONTINUED · PART II",
+      next_episode_title: "EPISODE 2: EUROPE GOES TO WAR",
+      teaser_line: "Next: How a blank check and a railway timetable lit the continent on fire.",
+      continue_cta: "Continue the World War I Series",
+      plate_image_src: "scenes/s05_outro_horizon/base_reference.png",
+      zoom_from: 1.0,
+      zoom_to: 1.05,
+      letterbox: true,
+      fade_out_ms: 900,
+    };
+    const beatFrames = [
+      { at_ms: 0, image_src: "scenes/s05_outro_horizon/base_reference.png" },
+      { at_ms: 3500, image_src: "scenes/s05_outro_horizon/beats/sky_flare_glow.png" },
+    ];
+
+    // Direct 16:9 render (mid-point after beat swap, with letterbox mattes and zoom between 1.0 and 1.05)
+    const html16 = renderToStaticMarkup(
+      createElement(CinematicSeriesOutro, {
+        spec: outroSpec,
+        width: 1920,
+        height: 1080,
+        localMs: 4000,
+        shotDurationMs: 8000,
+        frame: 96,
+        fps: 24,
+        isVertical: false,
+        displayFont: "Cinzel, serif",
+        bodyFont: "Oswald, sans-serif",
+        beatFrames,
+      }),
+    );
+    assert.match(html16, /data-component="cinematic-series-outro"/);
+    assert.match(html16, /data-aspect="16:9"/);
+    assert.match(html16, /data-endcard-boxes="none"/);
+    assert.match(html16, /data-active-plate-src="scenes\/s05_outro_horizon\/beats\/sky_flare_glow\.png"/);
+    assert.match(html16, /data-layer="series-outro-letterbox-top"/);
+    assert.match(html16, /data-layer="series-outro-letterbox-bottom"/);
+    assert.match(html16, /data-zoom-scale="1\.0250"/);
+    assert.match(html16, /EPISODE 2: EUROPE GOES TO WAR/);
+    assert.match(html16, /TO BE CONTINUED/);
+    // Zero fake YouTube end-card boxes or subscribe buttons
+    assert.doesNotMatch(html16, /youtube-next-video-box|youtube-subscribe-circle|outro-end-screen/i);
+    assert.doesNotMatch(html16, /\bsubscribe\b/i);
+
+    // Direct 9:16 render (full-bleed theatrical gradient veil, ZERO letterbox bars)
+    const html9 = renderToStaticMarkup(
+      createElement(CinematicSeriesOutro, {
+        spec: outroSpec,
+        width: 1080,
+        height: 1920,
+        localMs: 2000,
+        shotDurationMs: 8000,
+        frame: 48,
+        fps: 24,
+        isVertical: true,
+        displayFont: "Cinzel, serif",
+        bodyFont: "Oswald, sans-serif",
+        beatFrames,
+      }),
+    );
+    assert.match(html9, /data-aspect="9:16"/);
+    assert.match(html9, /data-letterbox-bar-px="0"/);
+    assert.doesNotMatch(html9, /data-layer="series-outro-letterbox-top"/);
+    assert.match(html9, /data-layer="series-outro-veil"/);
+    assert.doesNotMatch(html9, /youtube-next-video-box|youtube-subscribe-circle|outro-end-screen/i);
+
+    // Wired cleanly through parchment_doodle_atlas style pack
+    const pack = getStylePack("parchment_doodle_atlas");
+    const layout16 = computeResponsiveLayout({
+      aspect: "16:9",
+      characters: [],
+      camera: { shot_type: "wide", zoom: 1.0, pan_x: 0, pan_y: 0, shake: 0, transition: "fade_black", transition_duration_ms: 400 },
+      shotProgress: 0.5,
+    });
+    const packedHtml = renderToStaticMarkup(
+      pack.renderShot({
+        scene: PHASE5_HISTORY_PREVIEW_SCENE,
+        shot: {
+          shot_id: "outro_test_shot",
+          start_ms: 0,
+          end_ms: 8000,
+          camera: { shot_type: "wide", zoom: 1.0, pan_x: 0, pan_y: 0, shake: 0, transition: "fade_black", transition_duration_ms: 400 },
+          location_id: "s05_outro_horizon",
+          location_variant: "default",
+          whole_scene_plate: true,
+          beat_frames: beatFrames,
+          characters: [],
+          props: [],
+          sfx_cues: [],
+          visual_intent: "Close Episode 1 with a serialized teaser for Episode 2",
+          series_outro: outroSpec,
+        },
+        frame: 96,
+        localFrame: 96,
+        timeMs: 4000,
+        shotProgress: 0.5,
+        layout: layout16,
+        brand: {
+          primary: HISTORY_PALETTE.brassGold,
+          secondary: HISTORY_PALETTE.agedParchment,
+          accent: HISTORY_PALETTE.brassGold,
+          background: HISTORY_PALETTE.parchmentIvory,
+          muted: HISTORY_PALETTE.slateMuted,
+          text: HISTORY_PALETTE.agedParchment,
+          font_family: "Cinzel",
+        },
+        lipsyncByCharacter: {},
+      }) as ReactElement,
+    );
+    assert.match(packedHtml, /data-component="cinematic-series-outro"/);
+    assert.doesNotMatch(packedHtml, /data-layer="backdrop-vignette"/);
+
+    // verifyScene passes cleanly on a valid series_outro shot, and fails on low contrast or leaked TTS tags
+    const miniValidScene = {
+      schema_version: "2.0.0" as const,
+      episode_id: "outro_verify_test",
+      category: "history",
+      world_tag: "ww1_1914",
+      era_year: 1914,
+      allow_procedural_fallback: true,
+      title: "Outro Test",
+      language: "en" as const,
+      style_pack: "parchment_doodle_atlas",
+      lip_sync_mode: "rhubarb_mouth_flaps" as const,
+      fps: 24,
+      anim_fps: 12,
+      timeline: [
+        {
+          shot_id: "s1",
+          start_ms: 0,
+          end_ms: 4000,
+          camera: { shot_type: "medium" as const, zoom: 1.0, pan_x: 0, pan_y: 0, shake: 0, transition: "cut" as const, transition_duration_ms: 0 },
+          location_id: "s05_outro_horizon",
+          location_variant: "default",
+          history_backdrop: "parchment_stage" as const,
+          characters: [],
+          props: [],
+          sfx_cues: [],
+          visual_intent: "Establish horizon dusk before outro",
+        },
+        {
+          shot_id: "s2_outro",
+          start_ms: 4000,
+          end_ms: 12000,
+          camera: { shot_type: "wide" as const, zoom: 1.0, pan_x: 0, pan_y: 0, shake: 0, transition: "crossfade" as const, transition_duration_ms: 400 },
+          location_id: "s05_outro_horizon",
+          location_variant: "default",
+          whole_scene_plate: true,
+          beat_frames: beatFrames,
+          characters: [],
+          props: [],
+          sfx_cues: [],
+          visual_intent: "Serialized documentary teaser outro for Episode 2",
+          series_outro: outroSpec,
+        },
+      ],
+    };
+    const okRes = verifyScene(miniValidScene, { baseDir: REPO_ROOT });
+    assert.equal(okRes.valid, true, `Expected valid outro scene, got: ${okRes.errors.join("; ")}`);
+
+    const badRes = verifyScene(
+      {
+        ...miniValidScene,
+        timeline: [
+          miniValidScene.timeline[0]!,
+          {
+            ...miniValidScene.timeline[1]!,
+            series_outro: {
+              ...outroSpec,
+              accent_color: "#2A2420",
+              teaser_line: "[WHISPER] Next episode drops soon.",
+            },
+          },
+        ],
+      },
+      { baseDir: REPO_ROOT },
+    );
+    assert.equal(badRes.valid, false);
+    assert.ok(badRes.errors.some((e) => /WCAG contrast violation.*series_outro\.accent_color/.test(e)));
+    assert.ok(badRes.errors.some((e) => /series_outro\.teaser_line: leaked TTS\/direction tag/.test(e)));
   });
 });

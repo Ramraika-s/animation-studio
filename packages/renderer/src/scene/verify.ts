@@ -215,7 +215,9 @@ function hasExplicitMotionOrOverlay(shot: SceneShot): boolean {
       shot.history_gag ||
       (shot.history_story_overlays && shot.history_story_overlays.length > 0) ||
       (shot.history_vehicles && shot.history_vehicles.length > 0) ||
-      shot.flf2v_clip,
+      shot.flf2v_clip ||
+      shot.series_outro ||
+      (shot.beat_frames && shot.beat_frames.length > 0),
   );
 }
 
@@ -423,6 +425,8 @@ export function verifyScene(
           Boolean(shot.history_story_overlays && shot.history_story_overlays.length > 0) ||
           Boolean(shot.history_vehicles && shot.history_vehicles.length > 0) ||
           Boolean(shot.flf2v_clip) ||
+          Boolean(shot.series_outro) ||
+          Boolean(shot.whole_scene_plate && shot.beat_frames && shot.beat_frames.length > 0) ||
           (isComedy && shot.backdrop_mode === "emotion_stage");
 
         if (!hasFocalSubject && maxGap > maxStatic9x16Ms) {
@@ -559,6 +563,8 @@ export function verifyScene(
         (shot.history_story_overlays && shot.history_story_overlays.length > 0) ||
         (shot.history_vehicles && shot.history_vehicles.length > 0) ||
         shot.flf2v_clip ||
+        shot.series_outro ||
+        (shot.whole_scene_plate && shot.beat_frames && shot.beat_frames.length > 0) ||
         (isComedy && shot.backdrop_mode === "emotion_stage") ||
         (shot.visual_beats && shot.visual_beats.length > 0),
     );
@@ -954,6 +960,36 @@ export function verifyScene(
       }
     }
 
+    // 5k-1b. CinematicSeriesOutro validation (text lint, WCAG >= 4.5:1 on #0E0D0C, PNG scrubbing)
+    if (shot.series_outro) {
+      const o = shot.series_outro;
+      for (const [label, text] of [
+        ["eyebrow", o.eyebrow],
+        ["next_episode_title", o.next_episode_title],
+        ["teaser_line", o.teaser_line],
+        ["continue_cta", o.continue_cta],
+      ] as const) {
+        if (!text) continue;
+        for (const issue of lintDiegeticText(text)) {
+          errors.push(`Diegetic text lint in shot "${shot.shot_id}" series_outro.${label}: ${issue}`);
+        }
+      }
+      for (const [label, fg] of [
+        ["accent_color", o.accent_color ?? "#E8B86D"],
+        ["title_color", o.title_color ?? "#F5EAD4"],
+      ] as const) {
+        const ratio = computeContrastRatio(fg, "#0E0D0C");
+        if (ratio !== null && ratio < MIN_WCAG_CONTRAST_RATIO) {
+          errors.push(
+            `WCAG contrast violation in shot "${shot.shot_id}" series_outro.${label}: ${fg} on #0E0D0C is ${ratio}:1 (< ${MIN_WCAG_CONTRAST_RATIO}:1 minimum).`,
+          );
+        }
+      }
+      if (o.plate_image_src) {
+        checkAssetScrubbing(shot.shot_id, "series_outro.plate_image_src", o.plate_image_src);
+      }
+    }
+
     // 5k-2. Validate embedded war-room wall_map_atlas physics
     if (shot.wall_map_atlas) {
       for (const route of shot.wall_map_atlas.routes) {
@@ -984,6 +1020,7 @@ export function verifyScene(
           shot.cg_plate_src ||
           shot.history_gag ||
           shot.cutaway_text ||
+          shot.series_outro ||
           shot.history_story_overlays?.some(
             (o) => o.kind === "split_compare" || o.kind === "archival_frame",
           ),
@@ -1023,6 +1060,11 @@ export function verifyScene(
     // 5l. Scrubbed asset path checks
     if (shot.location_image_src) checkAssetScrubbing(shot.shot_id, "location_image_src", shot.location_image_src);
     if (shot.cg_plate_src) checkAssetScrubbing(shot.shot_id, "cg_plate_src", shot.cg_plate_src);
+    if (shot.beat_frames) {
+      shot.beat_frames.forEach((bf, bi) =>
+        checkAssetScrubbing(shot.shot_id, `beat_frames[${bi}].image_src`, bf.image_src),
+      );
+    }
     if (shot.location_layers) {
       for (const plane of ["background", "midground", "foreground"] as const) {
         const lp = shot.location_layers[plane];

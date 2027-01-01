@@ -152,6 +152,7 @@ Reusable Remotion cutaway components styled with matching `#1C1815` ink outlines
 - **Intentional Diegetic Text Stays:** Year/location cards, map labels, `FakeChatGag` bubbles, newspaper headlines, and comic impact stamps stay rendered as scene art.
 - **`9:16` Shorts Framing:** Full-bleed `1080×1920` with **zero decorative filmstrip borders** and adaptive luminance-aware `@buriedtimeline_zero` watermark backing.
 - **Thumbnails (`1280×720`):** 3 distinct high-CTR variants (`dramatic_closeup`, `versus_split`, `hook_reaction`) with real forged/rendered hero art, expressive chibi acting, zero empty boxes, and clamped `3–5` word hooks.
+- **Serialized Series Outro (`CinematicSeriesOutro`):** Multi-part serialized `Buried Timeline` episodes MUST end with **`CinematicSeriesOutro`** — a full-bleed `1344×768` teaser plate (2-beat `--ci` sky/lighting shift + `1.0 → 1.05` subtle zoom), animated `16:9` letterbox mattes / clean `9:16` theatrical gradient veil, and high-contrast WCAG `>= 4.5:1` serif typography (`eyebrow`, `next_episode_title`, `teaser_line`, `continue_cta`). **ZERO** fake YouTube end-card boxes or subscribe circles.
 
 ---
 
