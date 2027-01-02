@@ -1,0 +1,29 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Sonic Bat - Vintage Radio)",
+  "tags": [
+    "drama",
+    "vintage",
+    "radio",
+    "sbvr",
+    "mode",
+    "select",
+    "wheel",
+    "clicking",
+    "selection",
+    "wheels"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "SBvr_Mode Select Wheel 006.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle4of5/Sonic Bat - Vintage Radio/SBvr_Mode Select Wheel 006.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 1,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -2.3,
+    "output_max_volume_db": -4.3,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

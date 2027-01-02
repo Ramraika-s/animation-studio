@@ -1,0 +1,26 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Mixkit SFX",
+  "tags": [
+    "sfx",
+    "comedy",
+    "record",
+    "scratch",
+    "vinyl",
+    "stop",
+    "fast"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "record_scratch__mixkit-vinyl-stop-fast-scratch-704.wav",
+  "original_rel_path": "new_sfx/comedy/record_scratch__mixkit-vinyl-stop-fast-scratch-704.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -1.1,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

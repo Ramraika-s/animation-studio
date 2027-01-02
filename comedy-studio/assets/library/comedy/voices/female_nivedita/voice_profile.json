@@ -1,0 +1,19 @@
+{
+  "schema_version": "2.0.0",
+  "voice_id": "female_nivedita",
+  "character_id": "female_nivedita",
+  "category": "comedy",
+  "model_preference": "maya2_native",
+  "fallback_engines": [],
+  "language": "hinglish",
+  "register": "adult_indian_female_expressive",
+  "speed": 1,
+  "role": "Primary recurring female squad lead, adaptable across scenarios",
+  "post_preset": "maya2",
+  "perspective": "maya2_studio",
+  "clone_mode": "built_in",
+  "built_in_voice": "Nivedita",
+  "attribution_text": "Audio codec: Kyutai Mimi (CC-BY-4.0), used by Maya 2 Native (Apache-2.0).",
+  "usage_notes": "Built-in Maya 2 Native persona \"Nivedita\" (24 kHz -> 48 kHz resample).",
+  "world_tag": "comedy_shared"
+}

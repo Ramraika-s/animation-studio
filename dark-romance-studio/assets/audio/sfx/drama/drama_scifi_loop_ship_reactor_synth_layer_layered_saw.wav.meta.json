@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Epic Stock Media - Strange Game Ambient Loops 3)",
+  "tags": [
+    "drama",
+    "strange",
+    "game",
+    "ambient",
+    "loops",
+    "dsgnsynth",
+    "scifi",
+    "loop",
+    "ship",
+    "reactor",
+    "synth",
+    "layer",
+    "layered",
+    "saw",
+    "buzz",
+    "sga",
+    "enviornmental",
+    "ambience",
+    "scene",
+    "setting",
+    "futuristic",
+    "whispy",
+    "mechanism",
+    "spin"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "DSGNSynth_Scifi Loop Ship Reactor Synth Layer Layered Saw Buzz_ESM_SGA3.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Epic Stock Media - Strange Game Ambient Loops 3/DSGNSynth_Scifi Loop Ship Reactor Synth Layer Layered Saw Buzz_ESM_SGA3.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -1.0,
+    "output_max_volume_db": -1.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

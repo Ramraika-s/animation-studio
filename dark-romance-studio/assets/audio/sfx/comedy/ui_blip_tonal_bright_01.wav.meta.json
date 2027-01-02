@@ -1,0 +1,28 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "comedy",
+    "pacdv",
+    "ui",
+    "blip",
+    "beep",
+    "tonal",
+    "bright"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "sound100.wav",
+  "original_rel_path": "pacdv_sounds/interfaces/sound100.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 95.41,
+    "peak_limited": false,
+    "source_max_volume_db": -1.8,
+    "output_max_volume_db": -1.7,
+    "processed_at": "2026-12-27T13:13:58.000Z",
+    "acoustic_classification": "ui_blip_tonal_bright (dur=1.00s, active=0.20s, centroid=2875Hz, flat=0.014, atk=80ms, crest=4.4, env_cv=0.10)"
+  }
+}

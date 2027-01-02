@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Cinema Experience Vol. 1)",
+  "tags": [
+    "drama",
+    "cinema",
+    "experience",
+    "voxreac",
+    "spectator",
+    "female",
+    "various",
+    "questions",
+    "theatre",
+    "theater",
+    "movie",
+    "film",
+    "audience",
+    "viewer",
+    "reaction",
+    "popcorn",
+    "snacks",
+    "nachos",
+    "drink",
+    "soda",
+    "cola",
+    "fizzy",
+    "obnoxious",
+    "seat"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "VOXReac_Spectator, Female, Various Questions_344 Audio_Cinema Experience.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Cinema Experience Vol. 1/VOXReac_Spectator, Female, Various Questions_344 Audio_Cinema Experience.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -29.2,
+    "output_max_volume_db": -29.2,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

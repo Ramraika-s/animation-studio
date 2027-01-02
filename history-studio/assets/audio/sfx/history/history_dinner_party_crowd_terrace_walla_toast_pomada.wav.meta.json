@@ -1,0 +1,39 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Sonik Sound Library - Spanish Wallas)",
+  "tags": [
+    "history",
+    "spanish",
+    "wallas",
+    "crwdwalla",
+    "dinner",
+    "party",
+    "crowd",
+    "terrace",
+    "walla",
+    "toast",
+    "pomada",
+    "mixed",
+    "group",
+    "adults",
+    "men",
+    "women",
+    "catalan",
+    "language",
+    "menorcan",
+    "atmos"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "CRWDWalla_Dinner Party Crowd in Terrace, Walla, Toast with Pomada, Mixed Group of Adults, Men and Women, Spanish, Catalan Language, Menorcan Language-Atmos_KSL_KS014.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle4of5/Sonik Sound Library - Spanish Wallas/CRWDWalla_Dinner Party Crowd in Terrace, Walla, Toast with Pomada, Mixed Group of Adults, Men and Women, Spanish, Catalan Language, Menorcan Language-Atmos_KSL_KS014.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": -9.3,
+    "output_max_volume_db": -1.6,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

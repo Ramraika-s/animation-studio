@@ -1,0 +1,40 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Dog Vocalisations Vol. 1)",
+  "tags": [
+    "general",
+    "dog",
+    "vocalisations",
+    "anmldog",
+    "barks",
+    "multiple",
+    "indoors",
+    "perspective",
+    "whine",
+    "animal",
+    "canine",
+    "chew",
+    "squeal",
+    "toy",
+    "movement",
+    "sad",
+    "crying",
+    "bowl",
+    "playing",
+    "happy",
+    "bark"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "ANMLDog_Dog Barks, Multiple, Indoors, Perspective,_344 Audio_Dog Vocalisations_02.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Dog Vocalisations Vol. 1/ANMLDog_Dog Barks, Multiple, Indoors, Perspective,_344 Audio_Dog Vocalisations_02.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 249.13,
+    "peak_limited": true,
+    "source_max_volume_db": -0.2,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

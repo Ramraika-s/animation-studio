@@ -1,0 +1,26 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Mixkit SFX",
+  "tags": [
+    "sfx",
+    "history",
+    "horse",
+    "gallop",
+    "fast",
+    "concrete",
+    "surface"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "horse_gallop__mixkit-horse-fast-gallop-on-a-concrete-surface-83.wav",
+  "original_rel_path": "new_sfx/history/horse_gallop__mixkit-horse-fast-gallop-on-a-concrete-surface-83.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 81.76,
+    "peak_limited": false,
+    "source_max_volume_db": -1.4,
+    "output_max_volume_db": -1.4,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

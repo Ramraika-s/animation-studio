@@ -1,0 +1,37 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (InMotionAudio - Scratch Card)",
+  "tags": [
+    "comedy",
+    "scratch",
+    "card",
+    "objmisc",
+    "scratchcard",
+    "cardmovement",
+    "object",
+    "objects",
+    "instant",
+    "win",
+    "lotto",
+    "lottery",
+    "cardboard",
+    "movement",
+    "touch",
+    "rustling",
+    "crinkling",
+    "crumpling"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "OBJMisc_ScratchCard_CardMovement_09_InMotionAudio_ScratchCard.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle3of5/InMotionAudio - Scratch Card/OBJMisc_ScratchCard_CardMovement_09_InMotionAudio_ScratchCard.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 107.84,
+    "peak_limited": false,
+    "source_max_volume_db": -1.2,
+    "output_max_volume_db": -1.2,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

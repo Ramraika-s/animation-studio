@@ -1,0 +1,28 @@
+{
+  "license": "YouTube-Audio-Library",
+  "source": "YouTube Audio Library",
+  "tags": [
+    "bgm",
+    "dark_tension",
+    "aakash",
+    "gandhi",
+    "forest",
+    "fear"
+  ],
+  "sfx_type": "bgm",
+  "original_filename": "Aakash Gandhi - Forest of Fear.mp3",
+  "original_rel_path": "new_bgm/dark_tension/Aakash Gandhi - Forest of Fear.mp3",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": 0.0,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  },
+  "mood_tags": [
+    "dark_tension"
+  ]
+}

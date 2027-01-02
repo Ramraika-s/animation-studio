@@ -1,0 +1,26 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "99Sounds x Flame Sound Cinematic Sounds",
+  "tags": [
+    "bgm",
+    "history_tragedy",
+    "echoes",
+    "fallen"
+  ],
+  "sfx_type": "bgm",
+  "original_filename": "Echoes of the Fallen_Ambient_Mix_BMinor_85BPM.wav",
+  "original_rel_path": "99SxFS Cinematic Sounds/99SxFS Cinematic Sounds/SOUNDS/Music/Echoes of the Fallen_Ambient_Mix_BMinor_85BPM.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": 0.0,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  },
+  "mood_tags": [
+    "history_tragedy"
+  ]
+}

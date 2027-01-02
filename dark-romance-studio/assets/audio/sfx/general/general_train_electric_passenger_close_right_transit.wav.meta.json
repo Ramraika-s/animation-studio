@@ -1,0 +1,32 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (The Noisery - Transit Tunes - The German Train Collection)",
+  "tags": [
+    "general",
+    "transit",
+    "tunes",
+    "german",
+    "train",
+    "collection",
+    "trnelec",
+    "electric",
+    "passenger",
+    "close",
+    "right",
+    "left",
+    "germany"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "TRNElec_Train Electric Passenger By Close Right To_The Noisery_Transit Tunes_ The German Train Collection_01.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle5of5/The Noisery - Transit Tunes - The German Train Collection/TRNElec_Train Electric Passenger By Close Right To_The Noisery_Transit Tunes_ The German Train Collection_01.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": -0.1,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Car Foley Vol. 1)",
+  "tags": [
+    "drama",
+    "car",
+    "foley",
+    "vehint",
+    "climate",
+    "control",
+    "system",
+    "fan",
+    "speed",
+    "dial",
+    "fast",
+    "vehicle",
+    "interior",
+    "buttons",
+    "switches",
+    "dials",
+    "knobs",
+    "controls",
+    "cup",
+    "holder",
+    "sun",
+    "visor",
+    "indicator",
+    "wiper"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "VEHInt_CLIMATE CONTROL SYSTEM, FAN SPEED DIAL, FAST_344 Audio_Car Foley Vol 1.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Car Foley Vol. 1/VEHInt_CLIMATE CONTROL SYSTEM, FAN SPEED DIAL, FAST_344 Audio_Car Foley Vol 1.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 90.9,
+    "peak_limited": false,
+    "source_max_volume_db": -20.2,
+    "output_max_volume_db": -20.3,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

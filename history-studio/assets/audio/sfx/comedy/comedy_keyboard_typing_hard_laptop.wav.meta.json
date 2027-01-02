@@ -1,0 +1,25 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Mixkit SFX",
+  "tags": [
+    "sfx",
+    "comedy",
+    "keyboard",
+    "typing",
+    "hard",
+    "laptop"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "keyboard_typing__mixkit-hard-laptop-keyboard-typing-2538.wav",
+  "original_rel_path": "new_sfx/comedy/keyboard_typing__mixkit-hard-laptop-keyboard-typing-2538.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 214.55,
+    "peak_limited": false,
+    "source_max_volume_db": -5.2,
+    "output_max_volume_db": -4.9,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

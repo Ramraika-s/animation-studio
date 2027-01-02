@@ -1,0 +1,25 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "drama",
+    "pacdv",
+    "domestic",
+    "sharpening",
+    "knife"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "sharpening-knife-1.wav",
+  "original_rel_path": "pacdv_sounds/domestic/sharpening-knife-1.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 72.05,
+    "peak_limited": true,
+    "source_max_volume_db": -0.2,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

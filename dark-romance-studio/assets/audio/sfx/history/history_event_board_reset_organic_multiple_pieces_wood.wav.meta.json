@@ -1,0 +1,41 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Epic Stock Media - Board Game - Sound Set Kit for Tabletop and Digital Games)",
+  "tags": [
+    "history",
+    "board",
+    "game",
+    "tabletop",
+    "digital",
+    "games",
+    "gameboard",
+    "event",
+    "reset",
+    "organic",
+    "multiple",
+    "pieces",
+    "wood",
+    "small",
+    "notification",
+    "interaction",
+    "transition",
+    "next",
+    "round",
+    "tumble",
+    "clatter",
+    "movement"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "GAMEBoard_Event Board Reset Organic Multiple Pieces Wood Small 02_ESM_BG.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Epic Stock Media - Board Game - Sound Set Kit for Tabletop and Digital Games/GAMEBoard_Event Board Reset Organic Multiple Pieces Wood Small 02_ESM_BG.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": -1.0,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

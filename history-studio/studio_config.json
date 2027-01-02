@@ -1,0 +1,246 @@
+{
+  "$schema": "./studio_config.schema.json",
+  "schema_version": "3.0.0",
+  "global": {
+    "default_fps": 24,
+    "character_animation_cadence_fps": 12,
+    "audio_loudness_target_lufs": -14,
+    "compute_mode": "kaggle",
+    "series_mode_default": true,
+    "kaggle_quota_guard": {
+      "max_weekly_quota_percent": 80,
+      "weekly_gpu_hours_limit": 30,
+      "on_quota_exceeded": "stop_and_notify",
+      "quota_exceeded_choices": [
+        "wait_for_reset",
+        "local_assets_only"
+      ]
+    },
+    "kaggle": {
+      "secrets_dataset_slug": "history-studio-secrets",
+      "secrets_dataset_ref": "shivamramraika/history-studio-secrets",
+      "queue_stall_timeout_ms": 600000,
+      "max_stall_restarts": 3,
+      "max_wall_clock_sec": 5400
+    },
+    "antigravity_image_forge": {
+      "engine": "nano_banana_3",
+      "max_concurrent_calls": 3,
+      "persist_prompts_before_run": true,
+      "fail_fast_on_429": true,
+      "resume_enabled": true,
+      "canonical_height_px": 1000,
+      "base_anchor_y": 1000
+    },
+    "strict_commercial_licenses": true
+  },
+  "model_registry": {
+    "voice": {
+      "voxcpm2": {
+        "repo_id": "openbmb/VoxCPM2",
+        "repo_url": "https://huggingface.co/openbmb/VoxCPM2",
+        "kaggle_dataset_ref": "shivamramraika/voxcpm2-weights",
+        "mount_path": "/kaggle/input/voxcpm2-weights",
+        "license": "Apache-2.0",
+        "gated": false,
+        "supports_emotion_tags": true,
+        "supports_cloning": true
+      },
+      "maya2_native": {
+        "repo_id": "maya-research/maya2-native",
+        "repo_url": "https://huggingface.co/maya-research/maya2-native",
+        "kaggle_dataset_ref": "shivamramraika/maya2-native-weights",
+        "mount_path": "/kaggle/input/maya2-native-weights",
+        "license": "Apache-2.0",
+        "gated": false,
+        "supports_emotion_tags": true,
+        "supports_cloning": true,
+        "required_attribution": "Audio codec: Kyutai Mimi (CC-BY-4.0), used by Maya 2 Native (Apache-2.0)."
+      }
+    },
+    "alignment": {
+      "faster_whisper": {
+        "repo_id": "SYSTRAN/faster-whisper",
+        "repo_url": "https://github.com/SYSTRAN/faster-whisper",
+        "license": "MIT",
+        "note": "Local Fedora word-level timestamp alignment, .srt generation, and speech-interval cadence."
+      }
+    },
+    "forge": {
+      "z_image_turbo": {
+        "repo_id": "Tongyi-MAI/Z-Image-Turbo",
+        "repo_url": "https://huggingface.co/Tongyi-MAI/Z-Image-Turbo",
+        "license": "Apache-2.0",
+        "gated": false,
+        "kaggle_dataset_ref": "shivamramraika/z-image-turbo-weights",
+        "mount_path": "/kaggle/input/z-image-turbo-weights",
+        "num_inference_steps": 9,
+        "guidance_scale": 0,
+        "supports_negative_prompt": false,
+        "default_width": 1344,
+        "default_height": 768,
+        "default_width_9x16": 768,
+        "default_height_9x16": 1344,
+        "note": "BF16-converted transformer/ loaded locally from private Kaggle dataset; 9 steps (8 DiT forwards), guidance_scale=0.0, prose prompts, no negative prompt."
+      },
+      "rembg": {
+        "repo_url": "https://github.com/danielgatis/rembg",
+        "license": "MIT",
+        "default_model": "birefnet-general",
+        "allowed_models": [
+          "birefnet-general",
+          "u2net",
+          "isnet-general-use"
+        ]
+      }
+    },
+    "audio_forge": {
+      "moss_soundeffect_v2": {
+        "repo_id": "OpenMOSS-Team/MOSS-SoundEffect-v2.0",
+        "repo_url": "https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0",
+        "license": "Apache-2.0",
+        "gated": false,
+        "role": "on_demand_fallback",
+        "max_duration_sec": 30,
+        "sample_rate": 48000
+      },
+      "ace_step_1_5": {
+        "repo_id": "ACE-Step/acestep-v15-xl-turbo-diffusers",
+        "repo_url": "https://huggingface.co/ACE-Step/acestep-v15-xl-turbo-diffusers",
+        "license": "MIT",
+        "gated": false,
+        "role": "on_demand_fallback"
+      }
+    }
+  },
+  "voice_routing": {
+    "kaggle": {
+      "en": {
+        "engine": "voxcpm2",
+        "model": "VoxCPM2 2B",
+        "repo_id": "openbmb/VoxCPM2",
+        "repo_url": "https://huggingface.co/openbmb/VoxCPM2",
+        "kaggle_dataset_ref": "shivamramraika/voxcpm2-weights",
+        "mount_path": "/kaggle/input/voxcpm2-weights",
+        "license": "Apache-2.0",
+        "default_voice_id": "narrator_prime",
+        "supports_emotion_tags": true,
+        "fallback_engines": []
+      },
+      "hi": {
+        "engine": "maya2_native",
+        "model": "Maya 2 Native",
+        "repo_id": "maya-research/maya2-native",
+        "repo_url": "https://huggingface.co/maya-research/maya2-native",
+        "kaggle_dataset_ref": "shivamramraika/maya2-native-weights",
+        "mount_path": "/kaggle/input/maya2-native-weights",
+        "license": "Apache-2.0",
+        "default_voice_id": "maya2_hi_default",
+        "supports_emotion_tags": true,
+        "required_attribution": "Audio codec: Kyutai Mimi (CC-BY-4.0), used by Maya 2 Native (Apache-2.0).",
+        "fallback_engines": []
+      },
+      "hinglish": {
+        "engine": "maya2_native",
+        "model": "Maya 2 Native",
+        "repo_id": "maya-research/maya2-native",
+        "repo_url": "https://huggingface.co/maya-research/maya2-native",
+        "kaggle_dataset_ref": "shivamramraika/maya2-native-weights",
+        "mount_path": "/kaggle/input/maya2-native-weights",
+        "license": "Apache-2.0",
+        "default_voice_id": "maya2_hinglish_default",
+        "supports_emotion_tags": true,
+        "required_attribution": "Audio codec: Kyutai Mimi (CC-BY-4.0), used by Maya 2 Native (Apache-2.0).",
+        "fallback_engines": []
+      }
+    }
+  },
+  "categories": {
+    "history": {
+      "display_name": "History",
+      "brand_profile": {
+        "channel_name": "Buried Timeline",
+        "handle": "@buriedtimeline_zero",
+        "logo_path": "assets/shared/branding/buried-timeline.png",
+        "watermark": {
+          "path": "assets/shared/branding/buried-timeline.png",
+          "position": "top_left",
+          "opacity": 0.3
+        },
+        "watermark_opacity": 0.3,
+        "burn_watermark_16x9": false,
+        "burn_watermark_9x16": true,
+        "burn_captions_16x9": false,
+        "burn_captions_9x16": false,
+        "intro_style": "cold_open_then_sting",
+        "intro_sting_duration_sec": 2,
+        "cold_open_default_sec": 8,
+        "mid_video_cta": "subtle_lower_third",
+        "outro_end_screen_sec": 10,
+        "intro_sting_path": "assets/shared/history/intro_sting.wav",
+        "outro_sting_path": "assets/shared/history/outro_sting.wav",
+        "font_family": "Cinzel",
+        "typography": {
+          "display_font": "Cinzel",
+          "body_font": "Oswald",
+          "devanagari_display_font": "Yatra One",
+          "devanagari_body_font": "Noto Sans Devanagari"
+        },
+        "color_palette": {
+          "primary": "#E8B86D",
+          "secondary": "#F5EAD4",
+          "accent": "#E8B86D",
+          "background": "#1C2522",
+          "muted": "#5E7574",
+          "text": "#F5EAD4"
+        }
+      },
+      "style_pack": "parchment_doodle_atlas",
+      "lip_sync_mode": "pose_expression_swaps",
+      "active_language": "en",
+      "language_presets": {
+        "en": {
+          "burn_captions_16x9": false,
+          "burn_captions_9x16": false,
+          "export_srt": true
+        },
+        "hi": {
+          "burn_captions_16x9": false,
+          "burn_captions_9x16": false,
+          "export_srt": true
+        },
+        "hinglish": {
+          "burn_captions_16x9": false,
+          "burn_captions_9x16": false,
+          "export_srt": true
+        }
+      },
+      "format_presets": {
+        "structure": "narrative_chapters",
+        "series_mode": true,
+        "long_form": {
+          "aspect_ratio": "16:9",
+          "min_duration_minutes": 20,
+          "max_duration_minutes": 25,
+          "episodes_per_season": {
+            "min": 4,
+            "max": 12
+          },
+          "chapters_per_episode": {
+            "min": 4,
+            "max": 8
+          },
+          "auto_recap_previously_on": false,
+          "cliffhanger_endings": false
+        },
+        "shorts": {
+          "aspect_ratio": "9:16",
+          "min_count_per_episode": 3,
+          "max_count_per_episode": 6,
+          "min_duration_seconds": 30,
+          "max_duration_seconds": 120
+        }
+      }
+    }
+  }
+}

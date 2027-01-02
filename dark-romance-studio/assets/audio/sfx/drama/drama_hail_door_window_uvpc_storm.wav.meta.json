@@ -1,0 +1,29 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Jake Fielding - Interior Wind Rain and Storms)",
+  "tags": [
+    "drama",
+    "interior",
+    "wind",
+    "rain",
+    "storms",
+    "hail",
+    "door",
+    "window",
+    "uvpc",
+    "storm"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "HAIL_Hail on Door Window, UVPC_JF_INT Storm.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle3of5/Jake Fielding - Interior Wind Rain and Storms/HAIL_Hail on Door Window, UVPC_JF_INT Storm.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": 0.0,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

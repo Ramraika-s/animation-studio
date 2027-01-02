@@ -1,0 +1,27 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (SoundBits - Motorcycles - Kawasaki)",
+  "tags": [
+    "general",
+    "motorcycles",
+    "kawasaki",
+    "vehhorn",
+    "ninja",
+    "horn",
+    "single",
+    "motorcycle"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "VEHHorn_Kawasaki Ninja ZX 10R Horn Single 03_SNDBTS_MCK.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle5of5/SoundBits - Motorcycles - Kawasaki/VEHHorn_Kawasaki Ninja ZX 10R Horn Single 03_SNDBTS_MCK.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 1,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -3.6,
+    "output_max_volume_db": -4.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

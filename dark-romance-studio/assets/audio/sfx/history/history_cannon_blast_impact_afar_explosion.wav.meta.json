@@ -1,0 +1,26 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Mixkit SFX",
+  "tags": [
+    "sfx",
+    "history",
+    "cannon",
+    "blast",
+    "impact",
+    "afar",
+    "explosion"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "cannon_blast__mixkit-epic-impact-afar-explosion-2782.wav",
+  "original_rel_path": "new_sfx/history/cannon_blast__mixkit-epic-impact-afar-explosion-2782.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": -1.6,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

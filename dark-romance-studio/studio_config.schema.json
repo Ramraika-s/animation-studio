@@ -1,0 +1,1324 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Midnight Alibi (Dark Romance Studio) Configuration",
+  "description": "Standalone zero-touch v3 configuration for dark-romance-studio.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "type": "string",
+      "const": "3.0.0"
+    },
+    "global": {
+      "type": "object",
+      "properties": {
+        "default_fps": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "character_animation_cadence_fps": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "audio_loudness_target_lufs": {
+          "type": "number",
+          "minimum": -24,
+          "maximum": -6
+        },
+        "compute_mode": {
+          "type": "string",
+          "enum": [
+            "kaggle",
+            "local"
+          ]
+        },
+        "series_mode_default": {
+          "default": true,
+          "type": "boolean"
+        },
+        "kaggle_quota_guard": {
+          "type": "object",
+          "properties": {
+            "max_weekly_quota_percent": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "weekly_gpu_hours_limit": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "on_quota_exceeded": {
+              "type": "string",
+              "const": "stop_and_notify"
+            },
+            "quota_exceeded_choices": {
+              "minItems": 2,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "wait_for_reset",
+                  "local_assets_only"
+                ]
+              }
+            }
+          },
+          "required": [
+            "max_weekly_quota_percent",
+            "weekly_gpu_hours_limit",
+            "on_quota_exceeded",
+            "quota_exceeded_choices"
+          ],
+          "additionalProperties": false
+        },
+        "kaggle": {
+          "default": {
+            "secrets_dataset_slug": "dark-romance-studio-secrets",
+            "secrets_dataset_ref": "shivamramraika/dark-romance-studio-secrets",
+            "queue_stall_timeout_ms": 600000,
+            "max_stall_restarts": 3,
+            "max_wall_clock_sec": 5400
+          },
+          "type": "object",
+          "properties": {
+            "secrets_dataset_slug": {
+              "default": "dark-romance-studio-secrets",
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            },
+            "secrets_dataset_ref": {
+              "default": "shivamramraika/dark-romance-studio-secrets",
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]*\\/[a-z0-9]+(?:-[a-z0-9]+)*$"
+            },
+            "queue_stall_timeout_ms": {
+              "default": 600000,
+              "description": "Cancel and resubmit a Kaggle kernel if stuck in queued status longer than this (default 10 min = 600000 ms).",
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "max_stall_restarts": {
+              "default": 3,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "max_wall_clock_sec": {
+              "default": 5400,
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "secrets_dataset_slug",
+            "secrets_dataset_ref",
+            "queue_stall_timeout_ms",
+            "max_stall_restarts",
+            "max_wall_clock_sec"
+          ],
+          "additionalProperties": false
+        },
+        "antigravity_image_forge": {
+          "default": {
+            "engine": "nano_banana_3",
+            "max_concurrent_calls": 3,
+            "persist_prompts_before_run": true,
+            "fail_fast_on_429": true,
+            "resume_enabled": true,
+            "canonical_height_px": 1000,
+            "base_anchor_y": 1000
+          },
+          "type": "object",
+          "properties": {
+            "engine": {
+              "default": "nano_banana_3",
+              "type": "string",
+              "const": "nano_banana_3"
+            },
+            "max_concurrent_calls": {
+              "default": 3,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3
+            },
+            "persist_prompts_before_run": {
+              "default": true,
+              "type": "boolean",
+              "const": true
+            },
+            "fail_fast_on_429": {
+              "default": true,
+              "type": "boolean",
+              "const": true
+            },
+            "resume_enabled": {
+              "default": true,
+              "type": "boolean",
+              "const": true
+            },
+            "canonical_height_px": {
+              "default": 1000,
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "base_anchor_y": {
+              "default": 1000,
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "engine",
+            "max_concurrent_calls",
+            "persist_prompts_before_run",
+            "fail_fast_on_429",
+            "resume_enabled",
+            "canonical_height_px",
+            "base_anchor_y"
+          ],
+          "additionalProperties": false,
+          "description": "Antigravity IDE Nano Banana 3 hero-cast/prop RGBA generation guardrails."
+        },
+        "strict_commercial_licenses": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "default_fps",
+        "character_animation_cadence_fps",
+        "audio_loudness_target_lufs",
+        "compute_mode",
+        "series_mode_default",
+        "kaggle_quota_guard",
+        "kaggle",
+        "antigravity_image_forge",
+        "strict_commercial_licenses"
+      ],
+      "additionalProperties": false
+    },
+    "model_registry": {
+      "type": "object",
+      "properties": {
+        "voice": {
+          "type": "object",
+          "properties": {
+            "voxcpm2": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "kaggle_dataset_ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "mount_path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "gated": {
+                  "type": "boolean"
+                },
+                "supports_emotion_tags": {
+                  "type": "boolean"
+                },
+                "supports_cloning": {
+                  "type": "boolean"
+                },
+                "required_attribution": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "kaggle_dataset_ref",
+                "mount_path",
+                "license",
+                "gated"
+              ],
+              "additionalProperties": false
+            },
+            "maya2_native": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "kaggle_dataset_ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "mount_path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "gated": {
+                  "type": "boolean"
+                },
+                "supports_emotion_tags": {
+                  "type": "boolean"
+                },
+                "supports_cloning": {
+                  "type": "boolean"
+                },
+                "required_attribution": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "kaggle_dataset_ref",
+                "mount_path",
+                "license",
+                "gated"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "voxcpm2",
+            "maya2_native"
+          ],
+          "additionalProperties": false
+        },
+        "alignment": {
+          "type": "object",
+          "properties": {
+            "faster_whisper": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "note": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "faster_whisper"
+          ],
+          "additionalProperties": false
+        },
+        "forge": {
+          "type": "object",
+          "properties": {
+            "animagine_xl_4": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "const": "cagliostrolab/animagine-xl-4.0"
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "const": "CreativeML-Open-RAIL++-M"
+                },
+                "gated": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "kaggle_dataset_ref": {
+                  "type": "string",
+                  "const": "shivamramraika/animagine-xl-4-weights"
+                },
+                "mount_path": {
+                  "type": "string",
+                  "const": "/kaggle/input/animagine-xl-4-weights"
+                },
+                "scheduler": {
+                  "default": "EulerAncestralDiscreteScheduler",
+                  "type": "string",
+                  "const": "EulerAncestralDiscreteScheduler"
+                },
+                "num_inference_steps": {
+                  "default": 28,
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "guidance_scale": {
+                  "default": 5,
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "supports_negative_prompt": {
+                  "default": true,
+                  "type": "boolean",
+                  "const": true
+                },
+                "default_width": {
+                  "default": 1344,
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "default_height": {
+                  "default": 768,
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "default_width_9x16": {
+                  "default": 768,
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "default_height_9x16": {
+                  "default": 1344,
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "note": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license",
+                "gated",
+                "kaggle_dataset_ref",
+                "mount_path",
+                "scheduler",
+                "num_inference_steps",
+                "guidance_scale",
+                "supports_negative_prompt",
+                "default_width",
+                "default_height",
+                "default_width_9x16",
+                "default_height_9x16"
+              ],
+              "additionalProperties": false
+            },
+            "rembg": {
+              "type": "object",
+              "properties": {
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "const": "MIT"
+                },
+                "default_model": {
+                  "type": "string",
+                  "enum": [
+                    "birefnet-general",
+                    "u2net",
+                    "isnet-general-use"
+                  ]
+                },
+                "allowed_models": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "birefnet-general",
+                      "u2net",
+                      "isnet-general-use"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "repo_url",
+                "license",
+                "default_model",
+                "allowed_models"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "animagine_xl_4",
+            "rembg"
+          ],
+          "additionalProperties": false
+        },
+        "audio_forge": {
+          "type": "object",
+          "properties": {
+            "moss_soundeffect_v2": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "gated": {
+                  "type": "boolean"
+                },
+                "role": {
+                  "default": "on_demand_fallback",
+                  "type": "string",
+                  "const": "on_demand_fallback"
+                },
+                "max_duration_sec": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "sample_rate": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license",
+                "gated",
+                "role",
+                "max_duration_sec",
+                "sample_rate"
+              ],
+              "additionalProperties": false
+            },
+            "ace_step_1_5": {
+              "type": "object",
+              "properties": {
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "gated": {
+                  "type": "boolean"
+                },
+                "role": {
+                  "default": "on_demand_fallback",
+                  "type": "string",
+                  "const": "on_demand_fallback"
+                }
+              },
+              "required": [
+                "repo_id",
+                "repo_url",
+                "license",
+                "gated",
+                "role"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "moss_soundeffect_v2",
+            "ace_step_1_5"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "voice",
+        "alignment",
+        "forge",
+        "audio_forge"
+      ],
+      "additionalProperties": false
+    },
+    "voice_routing": {
+      "type": "object",
+      "properties": {
+        "kaggle": {
+          "type": "object",
+          "properties": {
+            "en": {
+              "type": "object",
+              "properties": {
+                "engine": {
+                  "type": "string",
+                  "enum": [
+                    "voxcpm2",
+                    "maya2_native"
+                  ]
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "kaggle_dataset_ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "mount_path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "default_voice_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "supports_emotion_tags": {
+                  "type": "boolean"
+                },
+                "required_attribution": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "fallback_engines": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "voxcpm2",
+                      "maya2_native"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "engine",
+                "model",
+                "repo_id",
+                "repo_url",
+                "kaggle_dataset_ref",
+                "mount_path",
+                "license",
+                "default_voice_id",
+                "supports_emotion_tags",
+                "fallback_engines"
+              ],
+              "additionalProperties": false
+            },
+            "hi": {
+              "type": "object",
+              "properties": {
+                "engine": {
+                  "type": "string",
+                  "enum": [
+                    "voxcpm2",
+                    "maya2_native"
+                  ]
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "kaggle_dataset_ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "mount_path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "default_voice_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "supports_emotion_tags": {
+                  "type": "boolean"
+                },
+                "required_attribution": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "fallback_engines": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "voxcpm2",
+                      "maya2_native"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "engine",
+                "model",
+                "repo_id",
+                "repo_url",
+                "kaggle_dataset_ref",
+                "mount_path",
+                "license",
+                "default_voice_id",
+                "supports_emotion_tags",
+                "fallback_engines"
+              ],
+              "additionalProperties": false
+            },
+            "hinglish": {
+              "type": "object",
+              "properties": {
+                "engine": {
+                  "type": "string",
+                  "enum": [
+                    "voxcpm2",
+                    "maya2_native"
+                  ]
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "repo_url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "kaggle_dataset_ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "mount_path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "license": {
+                  "type": "string",
+                  "enum": [
+                    "Apache-2.0",
+                    "MIT"
+                  ]
+                },
+                "default_voice_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "supports_emotion_tags": {
+                  "type": "boolean"
+                },
+                "required_attribution": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "fallback_engines": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "voxcpm2",
+                      "maya2_native"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "engine",
+                "model",
+                "repo_id",
+                "repo_url",
+                "kaggle_dataset_ref",
+                "mount_path",
+                "license",
+                "default_voice_id",
+                "supports_emotion_tags",
+                "fallback_engines"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "en",
+            "hi",
+            "hinglish"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kaggle"
+      ],
+      "additionalProperties": false,
+      "description": "Zero-touch Kaggle T4 x2 TTS routing per language (en=VoxCPM2, hi/hinglish=Maya 2 Native)."
+    },
+    "categories": {
+      "type": "object",
+      "properties": {
+        "dark_romance": {
+          "type": "object",
+          "properties": {
+            "display_name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "brand_profile": {
+              "type": "object",
+              "properties": {
+                "channel_name": {
+                  "default": "",
+                  "type": "string"
+                },
+                "handle": {
+                  "default": "",
+                  "type": "string"
+                },
+                "logo_path": {
+                  "default": "",
+                  "type": "string"
+                },
+                "watermark": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "default": "",
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "string",
+                      "enum": [
+                        "top_left",
+                        "top_right",
+                        "bottom_left",
+                        "bottom_right"
+                      ]
+                    },
+                    "opacity": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "position",
+                    "opacity"
+                  ],
+                  "additionalProperties": false
+                },
+                "watermark_opacity": {
+                  "default": 0.3,
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 0.6
+                },
+                "burn_watermark_16x9": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "burn_watermark_9x16": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "burn_captions_16x9": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "burn_captions_9x16": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "intro_style": {
+                  "default": "cold_open_then_sting",
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "cold_open_then_sting"
+                  ]
+                },
+                "intro_sting_duration_sec": {
+                  "default": 2,
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 4
+                },
+                "cold_open_default_sec": {
+                  "default": 8,
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 30
+                },
+                "mid_video_cta": {
+                  "default": "none",
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "subtle_lower_third"
+                  ]
+                },
+                "outro_end_screen_sec": {
+                  "default": 10,
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 20
+                },
+                "intro_sting_path": {
+                  "default": "",
+                  "type": "string"
+                },
+                "outro_sting_path": {
+                  "default": "",
+                  "type": "string"
+                },
+                "intro_video_path": {
+                  "type": "string"
+                },
+                "intro_sting_audio_path": {
+                  "type": "string"
+                },
+                "outro_bgm_path": {
+                  "type": "string"
+                },
+                "font_family": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "typography": {
+                  "type": "object",
+                  "properties": {
+                    "display_font": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "body_font": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "devanagari_display_font": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "devanagari_body_font": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "display_font",
+                    "body_font",
+                    "devanagari_display_font",
+                    "devanagari_body_font"
+                  ],
+                  "additionalProperties": false
+                },
+                "color_palette": {
+                  "type": "object",
+                  "properties": {
+                    "primary": {
+                      "type": "string",
+                      "pattern": "^#[0-9A-Fa-f]{6}$"
+                    },
+                    "secondary": {
+                      "type": "string",
+                      "pattern": "^#[0-9A-Fa-f]{6}$"
+                    },
+                    "accent": {
+                      "type": "string",
+                      "pattern": "^#[0-9A-Fa-f]{6}$"
+                    },
+                    "background": {
+                      "type": "string",
+                      "pattern": "^#[0-9A-Fa-f]{6}$"
+                    },
+                    "muted": {
+                      "type": "string",
+                      "pattern": "^#[0-9A-Fa-f]{6}$"
+                    },
+                    "surface": {
+                      "type": "string",
+                      "pattern": "^#[0-9A-Fa-f]{6}$"
+                    },
+                    "text": {
+                      "type": "string",
+                      "pattern": "^#[0-9A-Fa-f]{6}$"
+                    }
+                  },
+                  "required": [
+                    "primary",
+                    "secondary",
+                    "accent",
+                    "background",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "channel_name",
+                "handle",
+                "logo_path",
+                "watermark",
+                "watermark_opacity",
+                "burn_watermark_16x9",
+                "burn_watermark_9x16",
+                "burn_captions_16x9",
+                "burn_captions_9x16",
+                "intro_style",
+                "intro_sting_duration_sec",
+                "cold_open_default_sec",
+                "mid_video_cta",
+                "outro_end_screen_sec",
+                "intro_sting_path",
+                "outro_sting_path",
+                "font_family",
+                "color_palette"
+              ],
+              "additionalProperties": false
+            },
+            "style_pack": {
+              "type": "string",
+              "const": "noir_manhwa_cinema"
+            },
+            "lip_sync_mode": {
+              "type": "string",
+              "enum": [
+                "pose_expression_swaps",
+                "motion_comic_cuts"
+              ]
+            },
+            "active_language": {
+              "type": "string",
+              "enum": [
+                "en",
+                "hi",
+                "hinglish"
+              ]
+            },
+            "language_presets": {
+              "type": "object",
+              "properties": {
+                "en": {
+                  "type": "object",
+                  "properties": {
+                    "burn_captions_16x9": {
+                      "type": "boolean"
+                    },
+                    "burn_captions_9x16": {
+                      "type": "boolean"
+                    },
+                    "export_srt": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "burn_captions_16x9",
+                    "burn_captions_9x16",
+                    "export_srt"
+                  ],
+                  "additionalProperties": false
+                },
+                "hi": {
+                  "type": "object",
+                  "properties": {
+                    "burn_captions_16x9": {
+                      "type": "boolean"
+                    },
+                    "burn_captions_9x16": {
+                      "type": "boolean"
+                    },
+                    "export_srt": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "burn_captions_16x9",
+                    "burn_captions_9x16",
+                    "export_srt"
+                  ],
+                  "additionalProperties": false
+                },
+                "hinglish": {
+                  "type": "object",
+                  "properties": {
+                    "burn_captions_16x9": {
+                      "type": "boolean"
+                    },
+                    "burn_captions_9x16": {
+                      "type": "boolean"
+                    },
+                    "export_srt": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "burn_captions_16x9",
+                    "burn_captions_9x16",
+                    "export_srt"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "en",
+                "hi",
+                "hinglish"
+              ],
+              "additionalProperties": false
+            },
+            "format_presets": {
+              "type": "object",
+              "properties": {
+                "structure": {
+                  "type": "string",
+                  "enum": [
+                    "standalone_or_episodic",
+                    "narrative_chapters",
+                    "serialized_episodes"
+                  ]
+                },
+                "series_mode": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "long_form": {
+                  "type": "object",
+                  "properties": {
+                    "aspect_ratio": {
+                      "type": "string",
+                      "const": "16:9"
+                    },
+                    "min_duration_minutes": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "max_duration_minutes": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "episodes_per_season": {
+                      "type": "object",
+                      "properties": {
+                        "min": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "max": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "chapters_per_episode": {
+                      "type": "object",
+                      "properties": {
+                        "min": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "max": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "auto_recap_previously_on": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "cliffhanger_endings": {
+                      "default": false,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "aspect_ratio",
+                    "min_duration_minutes",
+                    "max_duration_minutes",
+                    "auto_recap_previously_on",
+                    "cliffhanger_endings"
+                  ],
+                  "additionalProperties": false
+                },
+                "shorts": {
+                  "type": "object",
+                  "properties": {
+                    "aspect_ratio": {
+                      "type": "string",
+                      "const": "9:16"
+                    },
+                    "min_count_per_episode": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "max_count_per_episode": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "min_duration_seconds": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "max_duration_seconds": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 120
+                    }
+                  },
+                  "required": [
+                    "aspect_ratio",
+                    "min_count_per_episode",
+                    "max_count_per_episode",
+                    "min_duration_seconds",
+                    "max_duration_seconds"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "structure",
+                "series_mode",
+                "long_form",
+                "shorts"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "display_name",
+            "brand_profile",
+            "style_pack",
+            "lip_sync_mode",
+            "active_language",
+            "language_presets",
+            "format_presets"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "dark_romance"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "global",
+    "model_registry",
+    "voice_routing",
+    "categories"
+  ],
+  "additionalProperties": false
+}

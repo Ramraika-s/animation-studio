@@ -1,0 +1,38 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Barbershop Vol. 1)",
+  "tags": [
+    "comedy",
+    "barbershop",
+    "objfurn",
+    "barber",
+    "chair",
+    "foot",
+    "pump",
+    "hairdresser",
+    "salon",
+    "hair",
+    "grooming",
+    "leather",
+    "cushion",
+    "metal",
+    "rest",
+    "sit",
+    "stand",
+    "foley",
+    "movement"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "OBJFurn_Barber Chair, Foot Pump 4_344 Audio_Barbershop Vol 1.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Barbershop Vol. 1/OBJFurn_Barber Chair, Foot Pump 4_344 Audio_Barbershop Vol 1.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 218.5,
+    "peak_limited": false,
+    "source_max_volume_db": -23.3,
+    "output_max_volume_db": -23.3,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

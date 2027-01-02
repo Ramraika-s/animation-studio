@@ -1,0 +1,43 @@
+{
+  "name": "@history-studio/audio",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./tts": {
+      "types": "./dist/tts/index.d.ts",
+      "default": "./dist/tts/index.js"
+    },
+    "./library": {
+      "types": "./dist/library/index.d.ts",
+      "default": "./dist/library/index.js"
+    },
+    "./mastering": {
+      "types": "./dist/mastering/index.d.ts",
+      "default": "./dist/mastering/index.js"
+    },
+    "./captions": {
+      "types": "./dist/captions/index.d.ts",
+      "default": "./dist/captions/index.js"
+    },
+    "./captions/profanity": {
+      "types": "./dist/captions/profanity.d.ts",
+      "default": "./dist/captions/profanity.js"
+    }
+  },
+  "dependencies": {
+    "@history-studio/core": "*",
+    "@remotion/captions": "4.0.551",
+    "zod": "^4.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

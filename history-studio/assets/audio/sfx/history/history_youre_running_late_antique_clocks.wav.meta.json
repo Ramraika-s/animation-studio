@@ -1,0 +1,36 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Antique Clocks)",
+  "tags": [
+    "history",
+    "antique",
+    "clocks",
+    "clocktick",
+    "you",
+    "running",
+    "late",
+    "antiques",
+    "time",
+    "metronome",
+    "tinkering",
+    "watch",
+    "clanking",
+    "ticking",
+    "tick",
+    "tock",
+    "countdown"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "CLOCKTick_You're Running Late _344 Audio_Antique Clocks.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Antique Clocks/CLOCKTick_You're Running Late _344 Audio_Antique Clocks.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -4.6,
+    "output_max_volume_db": -4.5,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

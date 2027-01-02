@@ -1,0 +1,26 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "general",
+    "pacdv",
+    "domestic",
+    "pot",
+    "lid",
+    "close"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "pot-lid-close-2.wav",
+  "original_rel_path": "pacdv_sounds/domestic/pot-lid-close-2.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 63.84,
+    "peak_limited": false,
+    "source_max_volume_db": -11.6,
+    "output_max_volume_db": -11.4,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

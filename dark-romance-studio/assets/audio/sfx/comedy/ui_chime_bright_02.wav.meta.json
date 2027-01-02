@@ -1,0 +1,28 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "comedy",
+    "pacdv",
+    "ui",
+    "chime",
+    "bell",
+    "tonal",
+    "bright"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "sound98.wav",
+  "original_rel_path": "pacdv_sounds/interfaces/sound98.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 92.51,
+    "peak_limited": false,
+    "source_max_volume_db": -1.7,
+    "output_max_volume_db": -1.7,
+    "processed_at": "2026-12-27T13:13:58.000Z",
+    "acoustic_classification": "ui_chime_bright (dur=1.20s, active=0.37s, centroid=2767Hz, flat=0.026, atk=20ms, crest=6.6, env_cv=1.00)"
+  }
+}

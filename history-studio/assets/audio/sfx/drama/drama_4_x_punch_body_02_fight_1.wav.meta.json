@@ -1,0 +1,39 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Cinematic Fight Vol. 1)",
+  "tags": [
+    "drama",
+    "fight",
+    "fghtimpt",
+    "punch",
+    "body",
+    "combat",
+    "fists",
+    "gritty",
+    "hollywood",
+    "action",
+    "brawl",
+    "melee",
+    "physical",
+    "confict",
+    "impact",
+    "fist",
+    "leg",
+    "swing",
+    "hard",
+    "hit"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "FGHTImpt_4 x Punch, Body 02_344 Audio_Cinematic Fight Vol 1.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Cinematic Fight Vol. 1/FGHTImpt_4 x Punch, Body 02_344 Audio_Cinematic Fight Vol 1.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 150.17,
+    "peak_limited": false,
+    "source_max_volume_db": -1.0,
+    "output_max_volume_db": -1.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "drama",
+    "pacdv",
+    "ambience",
+    "crowd",
+    "chatter",
+    "walla",
+    "mid"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "o-c-1.mp3",
+  "original_rel_path": "pacdv_sounds/ambience/o-c-1.mp3",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -8.4,
+    "output_max_volume_db": -8.4,
+    "processed_at": "2026-12-27T13:13:58.000Z",
+    "acoustic_classification": "ambience_crowd_chatter_mid (dur=30.30s, active=19.94s, centroid=2035Hz, flat=0.053, atk=7070ms, crest=13.2, env_cv=0.52)"
+  }
+}

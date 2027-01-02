@@ -1,0 +1,25 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "comedy",
+    "pacdv",
+    "domestic",
+    "chair",
+    "screech"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "chair-screech-1.wav",
+  "original_rel_path": "pacdv_sounds/domestic/chair-screech-1.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 56.75,
+    "peak_limited": false,
+    "source_max_volume_db": -6.2,
+    "output_max_volume_db": -6.2,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

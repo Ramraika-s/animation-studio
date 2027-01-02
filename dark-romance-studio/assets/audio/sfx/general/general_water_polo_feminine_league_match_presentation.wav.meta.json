@@ -1,0 +1,36 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Sonic Bat - Swimming Pool Ambience)",
+  "tags": [
+    "general",
+    "swimming",
+    "pool",
+    "ambience",
+    "sbspa",
+    "water",
+    "polo",
+    "feminine",
+    "league",
+    "match",
+    "presentation",
+    "speaker",
+    "presenting",
+    "teams",
+    "referees",
+    "women",
+    "clapping"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "SBspa_Water Polo Feminine League Match Presentation 001.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle4of5/Sonic Bat - Swimming Pool Ambience/SBspa_Water Polo Feminine League Match Presentation 001.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -4.5,
+    "output_max_volume_db": -4.9,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

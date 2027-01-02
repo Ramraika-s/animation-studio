@@ -1,0 +1,38 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (InMotionAudio - USA Hotel)",
+  "tags": [
+    "drama",
+    "usa",
+    "hotel",
+    "doormetl",
+    "stairwelldoor",
+    "usahotel",
+    "door",
+    "stairwell",
+    "heavy",
+    "metal",
+    "exit",
+    "emergency",
+    "open",
+    "opened",
+    "close",
+    "closed",
+    "squeak",
+    "squeaky",
+    "hinge"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "DOORMetl_StairWellDoor01_InMotionAudio_USAHotel.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle3of5/InMotionAudio - USA Hotel/DOORMetl_StairWellDoor01_InMotionAudio_USAHotel.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 64.79,
+    "peak_limited": false,
+    "source_max_volume_db": -1.9,
+    "output_max_volume_db": -2.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

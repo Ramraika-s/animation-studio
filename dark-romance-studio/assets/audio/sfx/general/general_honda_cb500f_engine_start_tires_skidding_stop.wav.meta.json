@@ -1,0 +1,29 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (SoundBits - Motorcycles - Honda)",
+  "tags": [
+    "general",
+    "motorcycles",
+    "honda",
+    "vehskid",
+    "engine",
+    "start",
+    "tires",
+    "skidding",
+    "stop",
+    "motorcycle"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "VEHSkid_Honda CB500F Engine Start Tires Skidding Stop 02_SNDBTS_MCH.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle5of5/SoundBits - Motorcycles - Honda/VEHSkid_Honda CB500F Engine Start Tires Skidding Stop 02_SNDBTS_MCH.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 1,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -4.0,
+    "output_max_volume_db": -4.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

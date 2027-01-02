@@ -1,0 +1,33 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (The Noisery - City Rain)",
+  "tags": [
+    "drama",
+    "city",
+    "rain",
+    "windint",
+    "wind",
+    "strong",
+    "metal",
+    "rattle",
+    "gusty",
+    "tornado",
+    "scary",
+    "interior",
+    "zoom",
+    "capsule"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "WINDInt_Wind Strong Metal Rattle_The Noisery_City Rain.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle5of5/The Noisery - City Rain/WINDInt_Wind Strong Metal Rattle_The Noisery_City Rain.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -9.2,
+    "output_max_volume_db": -9.3,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

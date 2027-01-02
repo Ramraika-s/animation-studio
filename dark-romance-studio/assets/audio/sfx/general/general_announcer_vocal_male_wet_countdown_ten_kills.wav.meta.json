@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Epic Stock Media - Shooter Game Announcer Voice)",
+  "tags": [
+    "general",
+    "shooter",
+    "game",
+    "announcer",
+    "voice",
+    "voxfutz",
+    "vocal",
+    "male",
+    "wet",
+    "countdown",
+    "ten",
+    "kills",
+    "remaining",
+    "processed",
+    "deep",
+    "spoken",
+    "word",
+    "dialouge",
+    "character",
+    "fps",
+    "god",
+    "npc",
+    "solider",
+    "commando"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "VOXFutz_Announcer Vocal Male Wet Countdown Ten Kills Remaining 03_ESM_SGAV.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Epic Stock Media - Shooter Game Announcer Voice/VOXFutz_Announcer Vocal Male Wet Countdown Ten Kills Remaining 03_ESM_SGAV.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -1.0,
+    "output_max_volume_db": -1.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

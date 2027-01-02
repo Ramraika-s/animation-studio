@@ -1,0 +1,41 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Cinematic Sound Design - Cartoon Impacts)",
+  "tags": [
+    "comedy",
+    "cartoon",
+    "impacts",
+    "airy",
+    "impact",
+    "creaks",
+    "ascend",
+    "boing",
+    "bongo",
+    "hit",
+    "jump",
+    "mallet",
+    "pops",
+    "pop",
+    "drain",
+    "punch",
+    "splat",
+    "squeak",
+    "sweep",
+    "swoosh",
+    "toys",
+    "whoosh"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "Cartoon Airy Impact Creaks.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Cinematic Sound Design - Cartoon Impacts/Cartoon Airy Impact Creaks.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 168.44,
+    "peak_limited": true,
+    "source_max_volume_db": 0.0,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

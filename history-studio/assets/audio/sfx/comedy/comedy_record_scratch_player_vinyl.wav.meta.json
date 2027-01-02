@@ -1,0 +1,25 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Mixkit SFX",
+  "tags": [
+    "sfx",
+    "comedy",
+    "record",
+    "scratch",
+    "player",
+    "vinyl"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "record_scratch__mixkit-record-player-vinyl-scratch-702.wav",
+  "original_rel_path": "new_sfx/comedy/record_scratch__mixkit-record-player-vinyl-scratch-702.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -8.1,
+    "output_max_volume_db": -8.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

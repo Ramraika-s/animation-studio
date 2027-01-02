@@ -1,0 +1,41 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (InMotionAudio - Saxophone)",
+  "tags": [
+    "general",
+    "saxophone",
+    "muscinst",
+    "grabandrelease",
+    "instrument",
+    "instruments",
+    "sax",
+    "woodwind",
+    "grab",
+    "grabs",
+    "grabbed",
+    "release",
+    "released",
+    "one",
+    "hit",
+    "touch",
+    "touched",
+    "foley",
+    "brass",
+    "copper",
+    "metal",
+    "alloy"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "MUSCInst_Grabandrelease30_InMotionAudio_Saxophone.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle3of5/InMotionAudio - Saxophone/MUSCInst_Grabandrelease30_InMotionAudio_Saxophone.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": -0.3,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

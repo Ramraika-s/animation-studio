@@ -1,0 +1,25 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "general",
+    "pacdv",
+    "domestic",
+    "rinsing",
+    "bowl"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "rinsing-a-bowl-1.mp3",
+  "original_rel_path": "pacdv_sounds/domestic/rinsing-a-bowl-1.mp3",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -3.1,
+    "output_max_volume_db": -3.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

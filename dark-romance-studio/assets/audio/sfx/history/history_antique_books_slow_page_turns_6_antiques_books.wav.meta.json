@@ -1,0 +1,38 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Antique Books)",
+  "tags": [
+    "history",
+    "antique",
+    "books",
+    "paprmisc",
+    "slow",
+    "page",
+    "turns",
+    "antiques",
+    "book",
+    "paper",
+    "pile",
+    "pages",
+    "literature",
+    "magic",
+    "spells",
+    "sorcery",
+    "hard",
+    "back",
+    "turning"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "PAPRMisc_Antique Books Slow Page Turns 6_344 Audio_Antiques - Books.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Antique Books/PAPRMisc_Antique Books Slow Page Turns 6_344 Audio_Antiques - Books.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 135.6,
+    "peak_limited": false,
+    "source_max_volume_db": -21.9,
+    "output_max_volume_db": -22.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

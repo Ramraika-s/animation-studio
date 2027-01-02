@@ -1,0 +1,42 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Sonik Sound Library - Spanish Crowds)",
+  "tags": [
+    "history",
+    "spanish",
+    "crowds",
+    "crwdwalla",
+    "crowd",
+    "walla",
+    "movement",
+    "people",
+    "working",
+    "film",
+    "crew",
+    "preparing",
+    "movie",
+    "warehouse",
+    "hum",
+    "voice",
+    "decor",
+    "mount",
+    "ladders",
+    "warning",
+    "alarm",
+    "light",
+    "contruction"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "CRWDWalla_Crowd, Walla, Movement, 30 People Working Film Crew, Preparing a Movie Set in a Warehouse, Spanish Hum of Voice, Decor Mount, Ladders, Warning Alarm, Light Contruction-Stereo_KSL_KS015.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle4of5/Sonik Sound Library - Spanish Crowds/CRWDWalla_Crowd, Walla, Movement, 30 People Working Film Crew, Preparing a Movie Set in a Warehouse, Spanish Hum of Voice, Decor Mount, Ladders, Warning Alarm, Light Contruction-Stereo_KSL_KS015.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -13.3,
+    "output_max_volume_db": -13.3,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

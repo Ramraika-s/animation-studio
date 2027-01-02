@@ -1,0 +1,39 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (InMotionAudio - The Commute)",
+  "tags": [
+    "drama",
+    "commute",
+    "ambtran",
+    "traininterior",
+    "amb",
+    "ambience",
+    "environment",
+    "background",
+    "interior",
+    "indoor",
+    "train",
+    "trains",
+    "transportation",
+    "transport",
+    "arrives",
+    "arrival",
+    "arriving",
+    "departs",
+    "depart",
+    "depar"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "AMBTran_TrainInterior12_InMotionAudio_UKTrainInteriorAmbience.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle3of5/InMotionAudio - The Commute/AMBTran_TrainInterior12_InMotionAudio_UKTrainInteriorAmbience.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": -0.3,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

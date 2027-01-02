@@ -1,0 +1,39 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Epic Stock Media - HD Game Materials)",
+  "tags": [
+    "general",
+    "game",
+    "materials",
+    "metlimpt",
+    "metal",
+    "old",
+    "file",
+    "impact",
+    "tap",
+    "against",
+    "tire",
+    "iron",
+    "metallic",
+    "hit",
+    "resonant",
+    "smack",
+    "ring",
+    "solid",
+    "steel",
+    "percussive"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "METLImpt_Metal Old File Impact Tap Against Tire Iron Metallic Hit 01_ESM_HDGM.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Epic Stock Media - HD Game Materials/METLImpt_Metal Old File Impact Tap Against Tire Iron Metallic Hit 01_ESM_HDGM.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 119.84,
+    "peak_limited": false,
+    "source_max_volume_db": -1.0,
+    "output_max_volume_db": -1.2,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

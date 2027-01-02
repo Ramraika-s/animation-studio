@@ -1,0 +1,28 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "drama",
+    "pacdv",
+    "ambience",
+    "interior",
+    "murmur",
+    "background",
+    "mid"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "l-c-2.mp3",
+  "original_rel_path": "pacdv_sounds/ambience/l-c-2.mp3",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -5.5,
+    "output_max_volume_db": -5.5,
+    "processed_at": "2026-12-27T13:13:58.000Z",
+    "acoustic_classification": "ambience_interior_murmur_mid (dur=60.32s, active=19.96s, centroid=1837Hz, flat=0.017, atk=1940ms, crest=6.8, env_cv=0.26)"
+  }
+}

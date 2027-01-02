@@ -1,0 +1,38 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (InMotionAudio - Car Interior Driving Ambience)",
+  "tags": [
+    "drama",
+    "car",
+    "interior",
+    "driving",
+    "ambience",
+    "vehcar",
+    "towndrivingambience",
+    "vehicle",
+    "vehicles",
+    "cars",
+    "transport",
+    "transportation",
+    "drive",
+    "driver",
+    "engine",
+    "machine",
+    "machines",
+    "rev",
+    "amb"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "VEHCar_TownDrivingAmbience13_InMotionAudio_CarInteriorDrivingAmbience.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle3of5/InMotionAudio - Car Interior Driving Ambience/VEHCar_TownDrivingAmbience13_InMotionAudio_CarInteriorDrivingAmbience.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": -0.3,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Elemental Palette Designed Vol. 1)",
+  "tags": [
+    "comedy",
+    "elemental",
+    "palette",
+    "watrmisc",
+    "water",
+    "liquid",
+    "impact",
+    "bubble",
+    "sci",
+    "hit",
+    "bubbles",
+    "splash",
+    "ripple",
+    "gush",
+    "wave",
+    "gurgle",
+    "surge",
+    "plasma",
+    "pulse",
+    "glitch",
+    "ambience",
+    "fantasy",
+    "action",
+    "adventure"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "WATRMisc_Water, Liquid Impact, Bubble, Sci Fi, Hit 04_344 Audio_Elemental Palette Designed Vol 1.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Elemental Palette Designed Vol. 1/WATRMisc_Water, Liquid Impact, Bubble, Sci Fi, Hit 04_344 Audio_Elemental Palette Designed Vol 1.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 79.74,
+    "peak_limited": false,
+    "source_max_volume_db": -6.2,
+    "output_max_volume_db": -6.2,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

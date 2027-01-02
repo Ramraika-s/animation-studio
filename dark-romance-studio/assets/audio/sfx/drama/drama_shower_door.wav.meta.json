@@ -1,0 +1,25 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "drama",
+    "pacdv",
+    "domestic",
+    "shower",
+    "door"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "shower_door.wav",
+  "original_rel_path": "pacdv_sounds/domestic/shower_door.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 1,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 130.15,
+    "peak_limited": false,
+    "source_max_volume_db": -7.7,
+    "output_max_volume_db": -7.7,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

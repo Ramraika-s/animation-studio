@@ -1,0 +1,25 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "drama",
+    "pacdv",
+    "domestic",
+    "door",
+    "open"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "door-open-4.wav",
+  "original_rel_path": "pacdv_sounds/domestic/door-open-4.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 48.56,
+    "peak_limited": false,
+    "source_max_volume_db": -8.3,
+    "output_max_volume_db": -8.3,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

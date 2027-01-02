@@ -1,0 +1,37 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Extreme Winds Vol. 1)",
+  "tags": [
+    "drama",
+    "extreme",
+    "winds",
+    "winddsgn",
+    "eye",
+    "storm",
+    "wind",
+    "gust",
+    "howling",
+    "whistling",
+    "blistering",
+    "cold",
+    "intense",
+    "swirling",
+    "rumble",
+    "synthesizer",
+    "synth",
+    "textured"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "WINDDsgn_EXT, Eye Of The Storm_344 Audio_Extreme Winds Vol 1.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Extreme Winds Vol. 1/WINDDsgn_EXT, Eye Of The Storm_344 Audio_Extreme Winds Vol 1.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -2.4,
+    "output_max_volume_db": -2.4,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

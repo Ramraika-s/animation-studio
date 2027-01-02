@@ -1,0 +1,32 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (SoundBits - Pass-By - Trains, Trucks & Cars 2)",
+  "tags": [
+    "drama",
+    "pass",
+    "trains",
+    "trucks",
+    "cars",
+    "trntram",
+    "generic",
+    "tram",
+    "ttc",
+    "train",
+    "transportation",
+    "railtracks",
+    "squeaks"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "TRNTram_Generic Tram Pass Py 13_SNDBTS_PB-TTC2.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle5of5/SoundBits - Pass-By - Trains, Trucks & Cars 2/TRNTram_Generic Tram Pass Py 13_SNDBTS_PB-TTC2.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -2.0,
+    "output_max_volume_db": -2.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

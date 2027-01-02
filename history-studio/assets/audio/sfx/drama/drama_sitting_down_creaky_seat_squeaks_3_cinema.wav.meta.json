@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Cinema Experience Vol. 1)",
+  "tags": [
+    "drama",
+    "cinema",
+    "experience",
+    "folyprop",
+    "sitting",
+    "down",
+    "creaky",
+    "seat",
+    "squeaks",
+    "theatre",
+    "theater",
+    "movie",
+    "film",
+    "audience",
+    "viewer",
+    "reaction",
+    "spectator",
+    "popcorn",
+    "snacks",
+    "nachos",
+    "drink",
+    "soda",
+    "cola",
+    "fizzy"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "FOLYProp_Sitting Down, Creaky Seat, Squeaks 3_344 Audio_CInema Experience.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Cinema Experience Vol. 1/FOLYProp_Sitting Down, Creaky Seat, Squeaks 3_344 Audio_CInema Experience.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 228.65,
+    "peak_limited": false,
+    "source_max_volume_db": -21.6,
+    "output_max_volume_db": -21.5,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

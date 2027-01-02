@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Cinematic Sound Design - UI Interaction Elements)",
+  "tags": [
+    "comedy",
+    "interaction",
+    "elements",
+    "ting",
+    "coins",
+    "interface",
+    "button",
+    "click",
+    "tap",
+    "menu",
+    "toggle",
+    "switch",
+    "slider",
+    "select",
+    "confirm",
+    "cancel",
+    "notify",
+    "alert",
+    "feedback",
+    "input",
+    "navigation",
+    "panel",
+    "tab",
+    "scroll"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "Ting Coins.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Cinematic Sound Design - UI Interaction Elements/Ting Coins.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 65.93,
+    "peak_limited": false,
+    "source_max_volume_db": -6.8,
+    "output_max_volume_db": -6.9,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

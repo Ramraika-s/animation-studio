@@ -1,0 +1,42 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Epic Stock Media - Public Spaces - Basic Transportation Sounds)",
+  "tags": [
+    "general",
+    "public",
+    "spaces",
+    "basic",
+    "transportation",
+    "aeroint",
+    "airplane",
+    "interior",
+    "small",
+    "plane",
+    "cruise",
+    "altitude",
+    "calm",
+    "flight",
+    "jet",
+    "engine",
+    "noise",
+    "inside",
+    "cabin",
+    "walla",
+    "movement",
+    "travel",
+    "airline"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "AEROInt_Airplane Interior Small Plane Cruise Altitude Calm Flight 01_ESM_CPS.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Epic Stock Media - Public Spaces - Basic Transportation Sounds/AEROInt_Airplane Interior Small Plane Cruise Altitude Calm Flight 01_ESM_CPS.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -15.2,
+    "output_max_volume_db": -15.2,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (InMotionAudio - Christmas Cracker)",
+  "tags": [
+    "general",
+    "christmas",
+    "cracker",
+    "objmisc",
+    "crackerhatmovement",
+    "christmascracker",
+    "object",
+    "objects",
+    "misc",
+    "xmas",
+    "festive",
+    "hat",
+    "tissue",
+    "crown",
+    "paper",
+    "foley",
+    "movement",
+    "rustle"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "OBJMisc_CrackerHatMovement16_InMotionAudio_ChristmasCracker.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle3of5/InMotionAudio - Christmas Cracker/OBJMisc_CrackerHatMovement16_InMotionAudio_ChristmasCracker.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 59.65,
+    "peak_limited": false,
+    "source_max_volume_db": -3.0,
+    "output_max_volume_db": -4.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

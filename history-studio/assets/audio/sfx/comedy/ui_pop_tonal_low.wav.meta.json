@@ -1,0 +1,27 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "comedy",
+    "pacdv",
+    "ui",
+    "pop",
+    "tonal",
+    "low"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "sound97.wav",
+  "original_rel_path": "pacdv_sounds/interfaces/sound97.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 95.57,
+    "peak_limited": true,
+    "source_max_volume_db": -0.7,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z",
+    "acoustic_classification": "ui_pop_tonal_low (dur=1.10s, active=0.19s, centroid=320Hz, flat=0.000, atk=0ms, crest=6.7, env_cv=0.73)"
+  }
+}

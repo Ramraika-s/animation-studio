@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Christmas Vol. 1)",
+  "tags": [
+    "general",
+    "christmas",
+    "magmisc",
+    "magic",
+    "bells",
+    "elves",
+    "elf",
+    "sleigh",
+    "tinsel",
+    "xmas",
+    "santa",
+    "grotto",
+    "present",
+    "carol",
+    "reindeer",
+    "footsteps",
+    "snow",
+    "snowball",
+    "wind",
+    "wrapping",
+    "paper",
+    "workhshop",
+    "factory",
+    "ice"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "MAGMisc_Magic Christmas Bells 2_344 Audio_Christmas.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Christmas Vol. 1/MAGMisc_Magic Christmas Bells 2_344 Audio_Christmas.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 1,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -15.0,
+    "output_max_volume_db": -17.2,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Epic Stock Media - Public Spaces - Basic Transportation Sounds)",
+  "tags": [
+    "general",
+    "public",
+    "spaces",
+    "basic",
+    "transportation",
+    "ambtraf",
+    "downtown",
+    "construction",
+    "traffic",
+    "light",
+    "walla",
+    "distant",
+    "beep",
+    "sparse",
+    "urban",
+    "city",
+    "ambience"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "AMBTraf_Downtown Construction Traffic Light Walla 03 Distant Beep_ESM_CPS.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Epic Stock Media - Public Spaces - Basic Transportation Sounds/AMBTraf_Downtown Construction Traffic Light Walla 03 Distant Beep_ESM_CPS.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -1.0,
+    "output_max_volume_db": -1.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

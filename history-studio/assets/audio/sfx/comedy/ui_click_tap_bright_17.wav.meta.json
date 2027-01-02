@@ -1,0 +1,28 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "comedy",
+    "pacdv",
+    "ui",
+    "click",
+    "tap",
+    "percussive",
+    "bright"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "sound82.wav",
+  "original_rel_path": "pacdv_sounds/interfaces/sound82.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 96.29,
+    "peak_limited": false,
+    "source_max_volume_db": -1.2,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z",
+    "acoustic_classification": "ui_click_tap_bright (dur=1.50s, active=0.63s, centroid=4179Hz, flat=0.076, atk=0ms, crest=8.4, env_cv=1.13)"
+  }
+}

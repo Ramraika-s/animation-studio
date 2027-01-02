@@ -1,0 +1,27 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "comedy",
+    "pacdv",
+    "ui",
+    "glitch",
+    "noise",
+    "bright"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "sound44.mp3",
+  "original_rel_path": "pacdv_sounds/interfaces/sound44.mp3",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 94.46,
+    "peak_limited": false,
+    "source_max_volume_db": -1.1,
+    "output_max_volume_db": -0.9,
+    "processed_at": "2026-12-27T13:13:58.000Z",
+    "acoustic_classification": "ui_glitch_noise_bright (dur=1.50s, active=0.60s, centroid=4586Hz, flat=0.321, atk=200ms, crest=6.2, env_cv=0.92)"
+  }
+}

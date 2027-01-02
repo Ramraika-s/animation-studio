@@ -1,0 +1,27 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Mixkit SFX",
+  "tags": [
+    "sfx",
+    "drama",
+    "heartbeat",
+    "clean",
+    "human",
+    "single",
+    "heart",
+    "beat"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "heartbeat_clean__mixkit-human-single-heart-beat-490.wav",
+  "original_rel_path": "new_sfx/drama/heartbeat_clean__mixkit-human-single-heart-beat-490.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -2.2,
+    "output_max_volume_db": -2.2,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

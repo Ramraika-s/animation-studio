@@ -1,0 +1,34 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - East Coast America Vol. 1)",
+  "tags": [
+    "drama",
+    "east",
+    "coast",
+    "america",
+    "ambsubn",
+    "ambience",
+    "forest",
+    "crickets",
+    "birds",
+    "connecticut",
+    "atmos",
+    "usa",
+    "insect",
+    "nature",
+    "water"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "AMBSubn_Ambience, Forest Crickets, Birds, Connecticut 02_344 Audio_East Coast America.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - East Coast America Vol. 1/AMBSubn_Ambience, Forest Crickets, Birds, Connecticut 02_344 Audio_East Coast America.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -23.6,
+    "output_max_volume_db": -23.6,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

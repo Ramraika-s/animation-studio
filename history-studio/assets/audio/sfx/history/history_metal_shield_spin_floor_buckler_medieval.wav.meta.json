@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Historical Weapons Vol. 2)",
+  "tags": [
+    "history",
+    "historical",
+    "weapons",
+    "weaparmr",
+    "metal",
+    "shield",
+    "spin",
+    "floor",
+    "buckler",
+    "medieval",
+    "sword",
+    "axe",
+    "spear",
+    "wooden",
+    "stick",
+    "metallic",
+    "war",
+    "warzone",
+    "battle",
+    "army",
+    "fight",
+    "combat",
+    "melee",
+    "impact"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "WEAPArmr_Metal Shield Spin On Floor, Buckler MKH_344 Audio_Medieval Weapons Vol 2.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Historical Weapons Vol. 2/WEAPArmr_Metal Shield Spin On Floor, Buckler MKH_344 Audio_Medieval Weapons Vol 2.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -9.1,
+    "output_max_volume_db": -9.2,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

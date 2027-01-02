@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (InMotionAudio - The Death Whistle)",
+  "tags": [
+    "drama",
+    "death",
+    "whistle",
+    "creaethr",
+    "aztec",
+    "distortion",
+    "samples",
+    "scream",
+    "crackle",
+    "breath",
+    "horror",
+    "dark",
+    "ghost",
+    "wraith",
+    "cry",
+    "haunted",
+    "haunting",
+    "evil",
+    "nightmare",
+    "mysterious",
+    "thriller",
+    "suspense",
+    "tension",
+    "fear"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "CREAEthr_Aztec Death Whistle Distortion_02_IMA_Death Whistle Samples.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle3of5/InMotionAudio - The Death Whistle/CREAEthr_Aztec Death Whistle Distortion_02_IMA_Death Whistle Samples.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -10.4,
+    "output_max_volume_db": -12.8,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

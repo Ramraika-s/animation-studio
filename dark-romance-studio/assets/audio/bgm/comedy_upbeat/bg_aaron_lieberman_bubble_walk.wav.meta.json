@@ -1,0 +1,28 @@
+{
+  "license": "YouTube-Audio-Library",
+  "source": "YouTube Audio Library",
+  "tags": [
+    "bgm",
+    "comedy_upbeat",
+    "aaron",
+    "lieberman",
+    "bubble",
+    "walk"
+  ],
+  "sfx_type": "bgm",
+  "original_filename": "Aaron Lieberman - Bubble Walk.mp3",
+  "original_rel_path": "Aaron Lieberman - Bubble Walk.mp3",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -1.0,
+    "output_max_volume_db": -1.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  },
+  "mood_tags": [
+    "comedy_upbeat"
+  ]
+}

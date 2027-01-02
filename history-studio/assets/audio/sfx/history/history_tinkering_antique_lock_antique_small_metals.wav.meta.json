@@ -1,0 +1,39 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Antique Small Metals)",
+  "tags": [
+    "history",
+    "antique",
+    "small",
+    "metals",
+    "metlmvmt",
+    "tinkering",
+    "lock",
+    "antiques",
+    "historical",
+    "mechanical",
+    "toolstinkering",
+    "movement",
+    "handling",
+    "foley",
+    "metal",
+    "steel",
+    "iron",
+    "brass",
+    "rust",
+    "rusty"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "METLMvmt_  Tinkering Antique Lock_344 Audio_Antique Small Metals.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Antique Small Metals/METLMvmt_  Tinkering Antique Lock_344 Audio_Antique Small Metals.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -9.4,
+    "output_max_volume_db": -9.4,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

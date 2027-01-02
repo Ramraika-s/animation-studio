@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Cinematic Sound Design - Cartoon & Animation Vol 2)",
+  "tags": [
+    "comedy",
+    "cartoon",
+    "animation",
+    "transition",
+    "bass",
+    "down",
+    "funny",
+    "whimsical",
+    "playful",
+    "characters",
+    "fantasy",
+    "magical",
+    "comedic",
+    "lively",
+    "vibrant",
+    "imaginative",
+    "quirky",
+    "joyful",
+    "laughter",
+    "cartoonish",
+    "expressive",
+    "colorful",
+    "adventures",
+    "animated"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "Cartoon Transition Bass Down.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Cinematic Sound Design - Cartoon & Animation Vol 2/Cartoon Transition Bass Down.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 157.6,
+    "peak_limited": false,
+    "source_max_volume_db": -3.0,
+    "output_max_volume_db": -3.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

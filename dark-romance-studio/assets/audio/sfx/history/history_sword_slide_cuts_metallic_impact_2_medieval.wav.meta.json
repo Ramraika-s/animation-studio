@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Historical Weapons Vol. 2)",
+  "tags": [
+    "history",
+    "historical",
+    "weapons",
+    "weapswrd",
+    "sword",
+    "slide",
+    "cuts",
+    "metallic",
+    "impact",
+    "medieval",
+    "shield",
+    "axe",
+    "spear",
+    "wooden",
+    "stick",
+    "metal",
+    "war",
+    "warzone",
+    "battle",
+    "army",
+    "fight",
+    "combat",
+    "melee",
+    "clash"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "WEAPSwrd_Sword Slide Cuts, Metallic, Impact CM4 2_344 Audio_Medieval Weapons Vol 2.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Historical Weapons Vol. 2/WEAPSwrd_Sword Slide Cuts, Metallic, Impact CM4 2_344 Audio_Medieval Weapons Vol 2.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 149.07,
+    "peak_limited": false,
+    "source_max_volume_db": -2.1,
+    "output_max_volume_db": -3.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

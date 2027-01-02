@@ -1,0 +1,48 @@
+{
+  "schema_version": "2.0.0",
+  "voice_id": "lead_main",
+  "character_id": "lead_main",
+  "category": "comedy",
+  "model_preference": "maya2_native",
+  "fallback_engines": [],
+  "language": "hinglish",
+  "reference_wav": "lead_banter.wav",
+  "reference_transcript": "\u092d\u093e\u0908, \u092e\u0948\u0902 \u0915\u094b\u0908 genius \u0928\u0939\u0940\u0902 \u0939\u0942\u0901, \u092a\u0930 exam \u0938\u0947 \u090f\u0915 \u0930\u093e\u0924 \u092a\u0939\u0932\u0947 \u092a\u0942\u0930\u093e syllabus \u0916\u0924\u094d\u092e \u0928\u0939\u0940\u0902 \u0939\u094b\u0924\u093e! \u092b\u093f\u0930 \u092d\u0940 \u0939\u0930 \u092c\u093e\u0930 \u091a\u093e\u092f \u0915\u093e thermos \u092d\u0930 \u0915\u0947 \u0910\u0938\u0947 \u092c\u0948\u0920 \u091c\u093e\u0924\u093e \u0939\u0942\u0901 \u091c\u0948\u0938\u0947 \u0915\u0932 Nobel Prize \u091c\u0940\u0924\u0928\u093e \u0939\u094b\u0964",
+  "register": "expressive_indian_male",
+  "speed": 1,
+  "role": "Permanent Zero Survival Skills lead protagonist (3 mood references: banter, panic, deadpan)",
+  "pitch_hz": 142.9,
+  "post_preset": "maya2",
+  "perspective": "maya2_studio",
+  "clone_mode": "icl_spk",
+  "attribution_text": "Audio codec: Kyutai Mimi (CC-BY-4.0), used by Maya 2 Native (Apache-2.0).",
+  "source_provenance": "Original studio voice recording by creator (3 mood takes: banter, panic, deadpan), pre-polished at 48 kHz mono pcm_s16le.",
+  "mood_references": {
+    "banter": {
+      "reference_wav": "lead_banter.wav",
+      "reference_transcript": "\u092d\u093e\u0908, \u092e\u0948\u0902 \u0915\u094b\u0908 genius \u0928\u0939\u0940\u0902 \u0939\u0942\u0901, \u092a\u0930 exam \u0938\u0947 \u090f\u0915 \u0930\u093e\u0924 \u092a\u0939\u0932\u0947 \u092a\u0942\u0930\u093e syllabus \u0916\u0924\u094d\u092e \u0928\u0939\u0940\u0902 \u0939\u094b\u0924\u093e! \u092b\u093f\u0930 \u092d\u0940 \u0939\u0930 \u092c\u093e\u0930 \u091a\u093e\u092f \u0915\u093e thermos \u092d\u0930 \u0915\u0947 \u0910\u0938\u0947 \u092c\u0948\u0920 \u091c\u093e\u0924\u093e \u0939\u0942\u0901 \u091c\u0948\u0938\u0947 \u0915\u0932 Nobel Prize \u091c\u0940\u0924\u0928\u093e \u0939\u094b\u0964",
+      "duration_sec": 16.54,
+      "sample_rate_hz": 48000,
+      "pitch_hz": 142.9,
+      "exceeds_10s_warning": true
+    },
+    "panic": {
+      "reference_wav": "lead_panic.wav",
+      "reference_transcript": "Wait, wait, wait\u2014\u0924\u0941\u092e \u0932\u094b\u0917 seriously \u092c\u093f\u0928\u093e ticket \u0915\u0947 AC coach \u092e\u0947\u0902 \u0918\u0941\u0938 \u0917\u090f?! Bro, TTE \u0926\u094b \u0921\u093f\u092c\u094d\u092c\u0947 \u092a\u0940\u091b\u0947 \u0939\u0948! \u0905\u092d\u0940 \u092a\u0915\u0921\u093c\u0947 \u0917\u090f \u0928\u093e, \u0924\u094b \u092e\u0947\u0930\u093e hostel rent \u0914\u0930 \u0907\u091c\u093c\u094d\u091c\u093c\u0924 \u0926\u094b\u0928\u094b\u0902 \u092f\u0939\u0940\u0902 \u0916\u0924\u094d\u092e \u0939\u094b \u091c\u093e\u090f\u0902\u0917\u0947!",
+      "duration_sec": 13.27,
+      "sample_rate_hz": 48000,
+      "pitch_hz": 160,
+      "exceeds_10s_warning": true
+    },
+    "deadpan": {
+      "reference_wav": "lead_deadpan.wav",
+      "reference_transcript": "\u0939\u093e\u0901, \u092c\u093f\u0932\u094d\u0915\u0941\u0932 \u0938\u0939\u0940 decision \u0925\u093e\u0964 \u0924\u0940\u0928 \u0918\u0902\u091f\u0947 Google Maps \u0926\u0947\u0916\u0928\u0947 \u0915\u0947 \u092c\u093e\u0926 \u0939\u092e \u0935\u093e\u092a\u0938 \u0909\u0938\u0940 \u091a\u093e\u092f \u0935\u093e\u0932\u0947 \u0915\u0947 \u0938\u093e\u092e\u0928\u0947 \u0916\u0921\u093c\u0947 \u0939\u0948\u0902\u0964 Incredible navigation skills. Literally zero survival instincts.",
+      "duration_sec": 17.47,
+      "sample_rate_hz": 48000,
+      "pitch_hz": 134.5,
+      "exceeds_10s_warning": true
+    }
+  },
+  "usage_notes": "All 3 mood reference WAVs exceed Maya 2 Native's optimal 10s zero-shot cloning ceiling (16.54s / 13.27s / 17.47s); slice cleanly on sentence boundaries <= 9.5s at clone time with matching transcript (never re-EQ original files).",
+  "world_tag": "comedy_shared"
+}

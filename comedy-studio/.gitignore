@@ -1,0 +1,82 @@
+# Rendered video & animation outputs
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+*.gif
+
+# Local audio caches & exports
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.aac
+
+# Heavy audio media inside assets/audio/ (keep metadata & licenses tracked)
+assets/audio/**/*.wav
+assets/audio/**/*.mp3
+assets/audio/**/*.flac
+assets/audio/**/*.ogg
+assets/audio/**/*.m4a
+assets/audio/**/*.aiff
+!assets/audio/audio_library.json
+!assets/audio/**/*.meta.json
+!assets/audio/**/_folder.meta.json
+!assets/audio/_licenses/
+!assets/audio/_licenses/**
+
+# Temp frames, raw media & render caches
+frames/
+tmp_frames/
+renders/
+out/
+tmp/
+temp/
+.cache/
+.remotion/
+.tools/
+*.raw
+*.pcm
+*.yuv
+
+# Secrets & cloud credentials
+.env
+.env.*
+!.env.example
+kaggle.json
+.kaggle/
+credentials.json
+client_secret*.json
+*.pem
+*.key
+.agents/mcp_config.json
+
+# Node / TypeScript
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# OS & editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*~
+models/
+shows

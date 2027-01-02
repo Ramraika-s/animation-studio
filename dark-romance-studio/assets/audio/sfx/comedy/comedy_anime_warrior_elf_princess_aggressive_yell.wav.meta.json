@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Anime Fight Voices Vol. 2)",
+  "tags": [
+    "comedy",
+    "anime",
+    "fight",
+    "voices",
+    "voxfem",
+    "warrior",
+    "elf",
+    "princess",
+    "aggressive",
+    "yell",
+    "voice",
+    "vox",
+    "vocal",
+    "combat",
+    "battle",
+    "woman",
+    "girl",
+    "schoolgirl",
+    "slayer",
+    "fighter",
+    "attack",
+    "defense",
+    "game",
+    "opponent"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "VOXFem_Anime, Warrior Elf Princess Aggressive Yell_344 Audio_Anime Fight Voices Vol 2_14.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Anime Fight Voices Vol. 2/VOXFem_Anime, Warrior Elf Princess Aggressive Yell_344 Audio_Anime Fight Voices Vol 2_14.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -3.0,
+    "output_max_volume_db": -3.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

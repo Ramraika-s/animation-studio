@@ -1,0 +1,27 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "comedy",
+    "pacdv",
+    "ui",
+    "alert",
+    "notification",
+    "bright"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "sound17.mp3",
+  "original_rel_path": "pacdv_sounds/interfaces/sound17.mp3",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 94.82,
+    "peak_limited": false,
+    "source_max_volume_db": -2.3,
+    "output_max_volume_db": -2.6,
+    "processed_at": "2026-12-27T13:13:58.000Z",
+    "acoustic_classification": "ui_alert_bright (dur=1.50s, active=0.64s, centroid=3612Hz, flat=0.056, atk=80ms, crest=7.6, env_cv=0.84)"
+  }
+}

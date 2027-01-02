@@ -1,0 +1,28 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "PacDV Sound Effects",
+  "tags": [
+    "sfx",
+    "drama",
+    "pacdv",
+    "ambience",
+    "crowd",
+    "chatter",
+    "walla",
+    "mid"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "g-t-1.mp3",
+  "original_rel_path": "pacdv_sounds/ambience/g-t-1.mp3",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -4.8,
+    "output_max_volume_db": -4.8,
+    "processed_at": "2026-12-27T13:13:58.000Z",
+    "acoustic_classification": "ambience_crowd_chatter_mid (dur=40.31s, active=19.93s, centroid=1651Hz, flat=0.022, atk=6520ms, crest=6.9, env_cv=0.32)"
+  }
+}

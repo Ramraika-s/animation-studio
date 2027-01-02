@@ -1,0 +1,42 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Epic Stock Media - Fantasy Game 2 - Sound Kit for Enchanted Realms)",
+  "tags": [
+    "general",
+    "fantasy",
+    "game",
+    "enchanted",
+    "realms",
+    "uialert",
+    "collect",
+    "scifi",
+    "futuristic",
+    "electronic",
+    "bass",
+    "burst",
+    "sweep",
+    "heavy",
+    "vibrant",
+    "shimmer",
+    "pop",
+    "unison",
+    "layered",
+    "mid",
+    "thump",
+    "riser",
+    "short"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "UIAlert_Collect Scifi Futuristic Electronic Bass Burst Sweep Heavy 04_ESM_FG2.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Epic Stock Media - Fantasy Game 2 - Sound Kit for Enchanted Realms/UIAlert_Collect Scifi Futuristic Electronic Bass Burst Sweep Heavy 04_ESM_FG2.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -1.0,
+    "output_max_volume_db": -1.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

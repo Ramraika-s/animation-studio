@@ -1,0 +1,39 @@
+{
+  "name": "@comedy-studio/cloud",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./quota": {
+      "types": "./dist/quota/index.d.ts",
+      "default": "./dist/quota/index.js"
+    },
+    "./kaggle": {
+      "types": "./dist/kaggle/index.d.ts",
+      "default": "./dist/kaggle/index.js"
+    },
+    "./forge": {
+      "types": "./dist/forge/index.d.ts",
+      "default": "./dist/forge/index.js"
+    },
+    "./audio-forge": {
+      "types": "./dist/audio-forge/index.d.ts",
+      "default": "./dist/audio-forge/index.js"
+    }
+  },
+  "dependencies": {
+    "@comedy-studio/audio": "*",
+    "@comedy-studio/core": "*",
+    "zod": "^4.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

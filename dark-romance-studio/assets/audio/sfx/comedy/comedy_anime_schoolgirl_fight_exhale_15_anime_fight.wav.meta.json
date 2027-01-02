@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (344 Audio - Anime Fight Voices Vol. 2)",
+  "tags": [
+    "comedy",
+    "anime",
+    "fight",
+    "voices",
+    "voxfem",
+    "schoolgirl",
+    "exhale",
+    "voice",
+    "vox",
+    "vocal",
+    "combat",
+    "battle",
+    "woman",
+    "girl",
+    "warrior",
+    "slayer",
+    "fighter",
+    "attack",
+    "defense",
+    "game",
+    "opponent",
+    "grunt",
+    "yell",
+    "gasp"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "VOXFem_Anime, Schoolgirl Fight Exhale 15_344 Audio_Anime Fight Voices Vol 2.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle1of5/344 Audio - Anime Fight Voices Vol. 2/VOXFem_Anime, Schoolgirl Fight Exhale 15_344 Audio_Anime Fight Voices Vol 2.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 69.1,
+    "peak_limited": false,
+    "source_max_volume_db": -7.4,
+    "output_max_volume_db": -7.4,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

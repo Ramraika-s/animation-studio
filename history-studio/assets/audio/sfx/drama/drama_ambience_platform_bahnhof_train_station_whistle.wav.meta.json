@@ -1,0 +1,39 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (The Noisery - Transit Tunes - The German Train Collection)",
+  "tags": [
+    "drama",
+    "transit",
+    "tunes",
+    "german",
+    "train",
+    "collection",
+    "ambtran",
+    "ambience",
+    "platform",
+    "bahnhof",
+    "station",
+    "whistle",
+    "doors",
+    "announcement",
+    "musical",
+    "away",
+    "approach",
+    "eurosprinter",
+    "light",
+    "walla"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "AMBTran_Ambience Platform Bahnhof Train Station Whistle_The Noisery_Transit Tunes_ The German Train Collection.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle5of5/The Noisery - Transit Tunes - The German Train Collection/AMBTran_Ambience Platform Bahnhof Train Station Whistle_The Noisery_Transit Tunes_ The German Train Collection.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": -0.1,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

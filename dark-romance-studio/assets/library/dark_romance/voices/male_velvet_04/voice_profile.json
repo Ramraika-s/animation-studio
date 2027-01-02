@@ -1,0 +1,30 @@
+{
+  "schema_version": "2.0.0",
+  "voice_id": "male_velvet_04",
+  "character_id": "male_velvet_04",
+  "category": "dark_romance",
+  "model_preference": "voxcpm2",
+  "fallback_engines": [],
+  "language": "en",
+  "reference_wav": "reference.wav",
+  "reference_transcript": "Cousin of one of my parishioners. I do not consider her choice of a piece happy. Beethoven is so usually simple and direct in his appeal that it is sheer perversity to choose a thing like that, which, if anything, disturbs.",
+  "clone_prompt_params": {
+    "cfg_value": 1.9,
+    "inference_timesteps": 15,
+    "denoise": false,
+    "retry_badcase": true,
+    "voxcpm_mode": "controllable_clone"
+  },
+  "register": "tenor_baritone",
+  "speed": 1,
+  "role": "Midnight Alibi male lead candidate 04 (tenor-baritone)",
+  "pitch_hz": 125,
+  "post_preset": "velvet_boy",
+  "perspective": "velvet_intimate",
+  "clone_mode": "controllable_clone",
+  "source_provenance": "CC0 public-domain speech recording (source: Vicar), pre-polished via scripts/polish_voice.sh (velvet_boy, 48 kHz mono pcm_s16le).",
+  "voice_direction": "slow, steady, intimate, composed",
+  "usage_notes": "Already polished (velvet_boy, 48 kHz mono pcm_s16le). Do NOT re-EQ raw reference. Duration: 19.08s.",
+  "world_tag": "dark_romance_voice_bank",
+  "gender": "male"
+}

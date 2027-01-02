@@ -1,0 +1,25 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { findWorkspaceRoot, loadStudioConfig, resolveCategoryConfig } from "../config/loader.js";
+import { generateStudioConfigJsonSchema } from "../config/schema.js";
+
+const root = findWorkspaceRoot();
+const config = loadStudioConfig(join(root, "studio_config.json"));
+const schemaPath = join(root, "studio_config.schema.json");
+assert.ok(existsSync(schemaPath), "studio_config.schema.json must exist");
+const expected = `${JSON.stringify(generateStudioConfigJsonSchema(), null, 2)}\n`;
+assert.equal(readFileSync(schemaPath, "utf8"), expected, "studio_config.schema.json out of sync (run npm run generate:schema)");
+assert.equal(config.schema_version, "3.0.0");
+assert.equal(config.global.strict_commercial_licenses, true);
+assert.equal(config.global.kaggle_quota_guard.on_quota_exceeded, "stop_and_notify");
+assert.equal(config.global.kaggle_quota_guard.max_weekly_quota_percent, 80);
+assert.equal(config.global.kaggle.queue_stall_timeout_ms, 600_000);
+assert.equal(config.global.antigravity_image_forge.engine, "nano_banana_3");
+assert.equal(config.global.antigravity_image_forge.max_concurrent_calls, 3);
+const resolved = resolveCategoryConfig(config, "comedy");
+assert.equal(resolved.category.style_pack, "snappy_flat_toon");
+assert.equal(resolved.category.format_presets.series_mode, true);
+assert.equal(resolved.category.format_presets.long_form.min_duration_minutes, 20);
+assert.equal(resolved.category.format_presets.long_form.max_duration_minutes, 25);
+console.log(`verify:config OK — comedy-studio v3 (${resolved.category.brand_profile.channel_name} / ${resolved.activeLanguage})`);

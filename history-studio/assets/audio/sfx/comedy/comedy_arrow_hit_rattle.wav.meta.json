@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Cinematic Sound Design - Cartoon Bloopers)",
+  "tags": [
+    "comedy",
+    "cartoon",
+    "bloopers",
+    "arrow",
+    "hit",
+    "rattle",
+    "funny",
+    "silly",
+    "goofy",
+    "blooper",
+    "gag",
+    "pratfall",
+    "slip",
+    "trip",
+    "stumble",
+    "clumsy",
+    "accident",
+    "mishap",
+    "fumble",
+    "laugh",
+    "humor",
+    "animated",
+    "childish",
+    "playful"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "Arrow Hit Rattle.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Cinematic Sound Design - Cartoon Bloopers/Arrow Hit Rattle.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -3.3,
+    "output_max_volume_db": -3.3,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

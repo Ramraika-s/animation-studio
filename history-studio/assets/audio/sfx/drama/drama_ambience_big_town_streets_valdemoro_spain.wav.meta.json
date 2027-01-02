@@ -1,0 +1,39 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Sonik Sound Library - Urban Life)",
+  "tags": [
+    "drama",
+    "urban",
+    "life",
+    "ambtown",
+    "ambience",
+    "big",
+    "town",
+    "streets",
+    "valdemoro",
+    "spain",
+    "daytime",
+    "brush",
+    "cutter",
+    "far",
+    "traffica",
+    "airplanes",
+    "people",
+    "activity",
+    "spanish",
+    "voices"
+  ],
+  "sfx_type": "ambience_loop",
+  "original_filename": "AMBTown_Ambience, Big Town, Streets, Valdemoro, Spain, Daytime, Brush Cutter, Far Traffica, Airplanes, People Activity, Spanish Voices-Stereo_KSL_KS016.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle4of5/Sonik Sound Library - Urban Life/AMBTown_Ambience, Big Town, Streets, Valdemoro, Spain, Daytime, Brush Cutter, Far Traffica, Airplanes, People Activity, Spanish Voices-Stereo_KSL_KS016.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -25.2,
+    "output_max_volume_db": -25.2,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

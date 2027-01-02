@@ -1,0 +1,31 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Cinematic Sound Design - Paper Foley)",
+  "tags": [
+    "history",
+    "paper",
+    "foley",
+    "encyclopedia",
+    "glossy",
+    "page",
+    "turn",
+    "muted",
+    "squash",
+    "movement",
+    "turning",
+    "soft"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "Encyclopedia Glossy Page Turn Muted.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Cinematic Sound Design - Paper Foley/Encyclopedia Glossy Page Turn Muted.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 55.04,
+    "peak_limited": false,
+    "source_max_volume_db": -19.4,
+    "output_max_volume_db": -19.6,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

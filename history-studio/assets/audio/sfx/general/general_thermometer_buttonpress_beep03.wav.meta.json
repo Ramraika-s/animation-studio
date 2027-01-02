@@ -1,0 +1,43 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (InMotionAudio - Medical Thermometer)",
+  "tags": [
+    "general",
+    "medical",
+    "thermometer",
+    "machmed",
+    "buttonpress",
+    "beep",
+    "medicalthermometer",
+    "machine",
+    "med",
+    "equipment",
+    "devices",
+    "heat",
+    "probe",
+    "temp",
+    "temperature",
+    "button",
+    "buttons",
+    "click",
+    "press",
+    "pressed",
+    "push",
+    "pushed",
+    "beeps",
+    "bee"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "MACHMed_Thermometer_ButtonPress_Beep03_InMotionAudio_MedicalThermometer.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle3of5/InMotionAudio - Medical Thermometer/MACHMed_Thermometer_ButtonPress_Beep03_InMotionAudio_MedicalThermometer.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": true,
+    "source_max_volume_db": -0.5,
+    "output_max_volume_db": -1.1,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}

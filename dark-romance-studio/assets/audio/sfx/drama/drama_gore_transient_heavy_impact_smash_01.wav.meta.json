@@ -1,0 +1,39 @@
+{
+  "license": "Royalty-Free-Commercial",
+  "source": "Sonniss #GameAudioGDC 2026 (Epic Stock Media - Halloween Game - Haunted House and Horror Audio Scare Kit)",
+  "tags": [
+    "drama",
+    "halloween",
+    "game",
+    "haunted",
+    "house",
+    "horror",
+    "scare",
+    "goresplt",
+    "gore",
+    "transient",
+    "heavy",
+    "impact",
+    "smash",
+    "squelch",
+    "source",
+    "injury",
+    "attack",
+    "blood",
+    "bone",
+    "crunchy"
+  ],
+  "sfx_type": "one_shot",
+  "original_filename": "GORESplt_Gore Designed Transient Heavy Impact Smash 01_ESM_HALG.wav",
+  "original_rel_path": "Sonniss.com-GDC2026-GameAudioBundle2of5/Epic Stock Media - Halloween Game - Haunted House and Horror Audio Scare Kit/GORESplt_Gore Designed Transient Heavy Impact Smash 01_ESM_HALG.wav",
+  "processing": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "codec": "pcm_s16le",
+    "leading_silence_trimmed_ms": 0.0,
+    "peak_limited": false,
+    "source_max_volume_db": -1.0,
+    "output_max_volume_db": -1.0,
+    "processed_at": "2026-12-27T13:13:58.000Z"
+  }
+}
