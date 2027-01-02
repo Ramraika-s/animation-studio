@@ -106,7 +106,7 @@ export interface VoiceProfileLookupOptions {
 
 /**
  * Resolves the canonical `voice_profile.json` path:
- *   1. Dark Romance / serialized cast: `shows/<category>/series/<series_id>/cast/<character_id>/voice_profile.json`
+ *   1. Serialized cast: `shows/<category>/series/<series_id>/cast/<character_id>/voice_profile.json`
  *   2. Mini-story cast: `shows/<category>/mini_stories/<mini_story_id>/cast/<character_id>/voice_profile.json`
  *   3. Sharded library voice bank: `assets/library/<category>/voices/<voice_id>/voice_profile.json`
  */

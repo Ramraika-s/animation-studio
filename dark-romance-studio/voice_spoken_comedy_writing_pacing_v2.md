@@ -2,52 +2,33 @@
 
 **Status:** Locked Blueprint — **Synced to `studio_config.json` & Phase 4 Stage B**
 
-**Scope:** Shared studio-wide audio, voice, writing, and subtitle architecture (`history`, `comedy`, `dark_romance`) with strict per-genre cadence and casting contracts.
+**Scope:** `Midnight Alibi` (`dark_romance`) audio, voice, writing, and subtitle architecture.
 
-**Cross-Doc Sync Notice:** **Doc #0 Section 2 Rule 4 (Final Locked Voice Architecture) supersedes the earlier staged audition defaults below (`VoxCPM2` for History/Dark Romance EN, `Maya 2 Native` for Comedy HI/Hinglish w/ 1-line `CC-BY-4.0` Mimi credit, `voxcpm2` removed from default routing, `Chatterbox` hard-banned).** **Section 7 (`Zero Burned-In Dialogue Captions Everywhere`) supersedes the legacy burned-in captions section of `buried_timeline_visual_rig_engine_v2.md`.**
+**Cross-Doc Sync Notice:** Locked v3 Voice Architecture (`VoxCPM2` for English `en`, `Maya 2 Native` for Hindi/Hinglish `hi`/`hinglish` w/ 1-line `CC-BY-4.0` Kyutai Mimi credit, local `faster-whisper` for word-level alignment and `.srt` only). Section 7 (`Zero Burned-In Dialogue Captions Everywhere`) is authoritative.
 
-**Core Philosophy:** **Quality over speed** (run Voice/TTS on free **Kaggle `GPU T4 x2`** with mandatory GUI-vs-API user approval before any push; never compromise vocal authenticity or comedic timing). Every rule below defines **Target Outcomes + Hard Never-Dos** while leaving implementation freedom open to the best engineering solution.
+**Core Philosophy:** **Quality over speed** (run Voice/TTS on free **Kaggle `GPU T4 x2`** via zero-touch API with 10-minute queue stall watchdog; never compromise vocal authenticity or emotional tension). Every rule below defines **Target Outcomes + Hard Never-Dos** while leaving implementation freedom open to the best engineering solution.
 
 ---
 
 ## 1. Final Locked Commercial-Safe Kaggle TTS Stack (100% Free)
 
-All primary voice engines run on free **Kaggle `GPU T4 x2`** GPUs (`1×` weekly quota clock; shard single-model batches on `cuda:0`+`cuda:1`; `5400s` cutoff; GUI-vs-API user approval checkpoint before any run) under commercial-safe licenses.
+All primary voice engines run on free **Kaggle `GPU T4 x2`** GPUs (`1×` weekly quota clock; shard single-model batches on `cuda:0`+`cuda:1`; `5400s` cutoff; 10-minute queue stall watchdog; 80% weekly quota guard) under commercial-safe licenses.
 
 | Model | License | Primary Studio Role | Key Capabilities |
 | :--- | :--- | :--- | :--- |
-| **`VoxCPM2` (`openbmb/VoxCPM2`, 2B)** | `Apache-2.0` | **Primary History & Dark Romance (EN)** | Native **`48 kHz`** output; default **Controllable Voice Cloning** (`reference_wav_path`, per-line parenthesized emotion/pace direction, `denoise=False`, `cfg_value` `1.5–1.8`, `inference_timesteps=15`, `retry_badcase=True`) + opt-in **Hi-Fi Continuation Mode**. |
-| **`Maya 2 Native` (`maya-research/maya2-native`)** | `Apache-2.0` weights + `CC-BY-4.0` Mimi codec | **Primary Comedy (Hindi / Hinglish / Indian EN)** | `24 kHz` -> resampled to `48 kHz`; 20 built-in voices + zero-shot cloning + optional LoRA hook, mandatory spoken-word text normalization (numbers, dates, symbols, currencies like `₹500`, URLs), and automatic 1-line `CC-BY-4.0` Kyutai Mimi codec credit in YouTube descriptions when used. |
-| **`Dia 1.6B` (`nari-labs/dia`)** | `Apache-2.0` | **2-Character Banter & Cold-Open Skits** | Generates an entire `[S1]`/`[S2]` back-and-forth conversation in a single pass with realistic interruptions and inline non-verbals (`(laughs)`, `(sighs)`, `(coughs)`). |
-| **`VoxCPM2` (`unsloth/orpheus-3b-0.1-ft`)** | `Apache-2.0` | **Local / English Backup Only** | Already hardened in `kaggle_tts_worker.py` (`5400s` cutoff, CUDA-13 guard, on-disk auto-resume) + local `automated checks` `Q8_0`. |
-| **`Maya 2 Native` (`ai4bharat`)** | `Apache-2.0` | **Comedy Hindi / Hinglish Backup** | 69 named voices across 20+ Indian languages; MUST use `attn_implementation="eager"` (never `"sdpa"` on `T5EncoderModel`). |
+| **`VoxCPM2` (`openbmb/VoxCPM2`, 2B)** | `Apache-2.0` | **Primary English (`en`)** | Loaded from Private Kaggle Dataset `shivamramraika/voxcpm2-weights`. Native **`48 kHz`** output; **Controllable Voice Cloning** (`narrator_prime`, `authority_elder`, `denoise=False`, `cfg_value` `1.5–1.8`, `inference_timesteps=15`, `retry_badcase=True`). |
+| **`Maya 2 Native` (`maya-research/maya2-native`)** | `Apache-2.0` weights + `CC-BY-4.0` Mimi codec | **Primary Hindi / Hinglish (`hi` / `hinglish`)** | Loaded from Private Kaggle Dataset `shivamramraika/maya2-native-weights`. `24 kHz` -> resampled to `48 kHz`; spoken-word text normalization (numbers, dates, symbols, currencies like `₹500`, URLs), and automatic 1-line `CC-BY-4.0` Kyutai Mimi codec credit in YouTube descriptions when used. |
 
-### 1.1 Explicitly Banned & Removed-From-Default Models (Hard Never-Do)
-* **HARD BANNED (`11` models + `Kokoro-82M`):** `Fish Audio S2-Pro`, `VibeVoice`, `Higgs TTS 3`, `XTTS-v2`, `Voxtral` (`CC BY-NC`), `Dia2` (research/educational card restriction), `MMS-TTS`, `edge-tts`, `Kokoro-82M`, `cagliostrolab/animagine-xl-4.0`, `bria-rmbg`, and **`Chatterbox`** (`MIT`, retired Aug 2026, irreversible PerTh audio watermark).
-* **Removed from Default Routing:** **`Qwen3-TTS` (`Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign`, `Apache-2.0`)** — auditioned in Phase 2 and removed from default routing (rejected by ear; NOT license-banned).
+### 1.1 Explicitly Banned Models (Hard Never-Do)
+* **HARD BANNED:** `Fish Audio S2-Pro`, `VibeVoice`, `Higgs TTS 3`, `XTTS-v2`, `Voxtral` (`CC BY-NC`), `Dia2` (research/educational card restriction), `MMS-TTS`, `edge-tts`, `Kokoro-82M`, `bria-rmbg`, and **`Chatterbox`** (`MIT`, retired Aug 2026, irreversible PerTh audio watermark).
 
 ---
 
-## 2. 5-Minute Kaggle Voice Audition & Sharded Voice Casting Library
+## 2. Locked Voice Casting Library
 
-### 2.1 Kaggle `GPU T4 x2` Voice Audition & Benchmark Harness *(Completed Phase 2)*
-Before locking default models per channel, the lightweight Kaggle audition harness (`packages/cloud/python/kaggle_voice_audition.py`) rendered the exact same 30-second test reels across candidates (`VoxCPM2 2B`, `Maya 2 Native`, `Qwen3-TTS 1.7B`, `Dia 1.6B`, tuned `VoxCPM2`, `Maya 2 Native`). Human ears locked **`VoxCPM2`** for EN (`history`/`dark_romance`) and **`Maya 2 Native`** for HI/Hinglish (`comedy`), removing `voxcpm2` from default routing:
-1. **History Reel:** Energetic narration + rapid list + deadpan comedic twist.
-2. **Comedy Reel:** Fast Indian-English / Hinglish banter + awkward pause + global English foreign character line.
-3. **Dark Romance Reel:** Deep baritone confrontation + velvety female internal monologue whisper.
-4. **2-Speaker Skit Reel:** Rapid overlapping back-and-forth cold-open exchange.
+### 2.1 Sharded Voice Casting Library (`assets/library/dark_romance/voices/<voice_id>/`)
+Organize locked voice profiles with a clean `5–10s` `reference.wav` (`48 kHz`), exact `reference_transcript.txt`, and `voice_profile.json` (`model_preference`, `clone_prompt_params`, `accent`, `register`, `default_wpm`, `usage_notes`):
 
-Human ears pick the winning model and voice reference clips once; those winners are locked permanently into the studio library.
-
-### 2.2 Per-Character Sharded Voice Casting Library
-Organize locked voice profiles inside each genre's sharded asset library (`assets/library/<genre>/voices/<voice_id>/`) with a clean `5–10s` `reference.wav` (`48 kHz`), exact `reference_transcript.txt`, and `voice_profile.json` (`model_preference`, `clone_prompt_params`, `accent`, `register`, `default_wpm`, `usage_notes`):
-
-* **Midnight Alibi (`history`):**
-  * **1 Permanent Signature Narrator:** Energetic, witty **neutral American** narrator (consistent across every episode so viewers immediately recognize the channel).
-  * **Reusable Historical Archetype Voices:** Pompous royal, frantic officer, gruff general, sly diplomat, deadpan sailor, plus named recurring historical figures.
-* **Midnight Alibi (`comedy`):**
-  * **Lead & Core Cast:** Expressive **Indian-English / Hinglish young-adult** energy.
-  * **Foreign / Global Characters:** Dedicated authentic **global English accents/tones** cast via `VoxCPM2` whenever foreign characters appear (never fake/caricature accents).
 * **Midnight Alibi (`dark_romance`):**
   * **ZERO Third-Person Narrator:** Never use an outside narrator explaining emotions or actions.
   * **Per-Series Locked Cast (`shows/dark_romance/series/<series_id>/cast/<char_id>/voice_profile.json`):** Every series casts a dedicated **deep, controlled baritone Male Lead** and a **sharp, velvety/expressive Female Lead** (accent and tone tailored to the series' world and chemistry), plus minor background archetypes (bartender, driver, security).
@@ -120,28 +101,20 @@ Formal written essays sound robotic out of any TTS engine. Every Checkpoint 1 `s
 
 ## 6. Genre-Specific Format & Cadence Contracts
 
-* **Midnight Alibi (`history`):**
-  * **Cadence:** Energetic friend telling a wild true story (`~165–185 wpm` bursts with sharp deadpan drops).
-  * **Flexible Skit Cold Opens (`8–25s`):** Default to a snappy `12–25s` in-scene comedic mini-skit (`Dia 1.6B` or rapid character cuts) before the `2s` channel sting whenever a historical topic has an absurd human moment; drop to an `8–12s` punchy narrator hook fallback when a shock fact lands harder. First **`15s` strictly clean** of hard profanity.
-* **Midnight Alibi (`comedy`):**
-  * **Dual Format Flexibility:** Allow **both** formats depending on the episode:
-    1. **Storytime Lead + Acted Cutaway Skits** (like *RG Bucket List*) for chaotic personal/observational stories.
-    2. **Pure Sitcom Ensemble Skits** (no narrator, purely characters interacting) for group banter episodes.
-  * **Cadence:** Fast conversational banter, awkward dead-air beats, natural Hinglish/English code-switching.
 * **Midnight Alibi (`dark_romance`):**
-  * **Format:** Pure dialogue + First-Person Internal Monologue (zero third-person narrator); `3–4` acts with `1s` breathers around `~3–4 min` and `~7–8 min` and a sharp cliffhanger.
-  * **Cadence:** Unhurried, intimate, low-register delivery (`~125–145 wpm`) with deliberate breathing room and tension pauses—**never** speed-trimmed like comedy.
+  * **Format:** Pure dialogue + First-Person Internal Monologue (zero third-person narrator); `3–4` acts with `1s` breathers and a sharp cliffhanger in `20–25 min` Series Mode.
+  * **Cadence:** Unhurried, intimate, low-register delivery (`~125–145 wpm`) with deliberate breathing room and tension pauses—**never** speed-trimmed.
 
 ---
 
-## 7. Studio-Wide Caption & `.srt` Policy *(Supersedes Doc #1 Section 8)*
+## 7. Studio-Wide Caption & `.srt` Policy *(Authoritative)*
 
 ### 7.1 Zero Burned-In Dialogue Captions Everywhere
-* **Studio Default (`studio_config.json`):** Set `burn_captions_16x9: false` and `burn_captions_9x16: false` across **all three channels** (`history`, `comedy`, `dark_romance`) so dialogue subtitles never clutter the frame or dilute atmosphere.
+* **Studio Default (`studio_config.json`):** Set `burn_captions_16x9: false` and `burn_captions_9x16: false` so dialogue subtitles never clutter the frame or dilute atmosphere.
 * **Intentional Diegetic & Visual Text Stays:** Story-serving art elements—year/location cards, map labels, Discord chat gag bubbles, phone texts, comic impact words, and `0–2s` visual hooks—remain rendered as part of the scene art.
 * **Non-Mutating CLI Escape Hatch:** Keep an optional `--burn-captions` CLI export flag (never mutating `studio_config.json`) strictly for one-off exports to platforms like Instagram Reels/TikTok that lack native `.srt` upload support.
 
 ### 7.2 Per-Short Rebased `.srt` Export & Formatting Rules
 * **Master + Per-Short `.srt` Files:** Automatically export `export_srt: true` for the `16:9` master **and** a dedicated time-rebased `.srt` for **every individual Short/Reel** (`<short_id>.en.srt`, starting cleanly at `00:00:00,000` and trimmed to the exact Short window) ready to attach in YouTube Studio.
-* **Romanized Hinglish for Comedy:** Export *Midnight Alibi* Hinglish `.srt` tracks in clean **Romanized Hinglish** (`"Bhai, yeh kya scene hai?"`) so both Indian and international viewers can read them effortlessly, while `tts_text` handles Devanagari/phonetic pronunciation under the hood.
+* **Romanized Hinglish (`hi`/`hinglish`):** Export Hinglish `.srt` tracks in clean **Romanized Hinglish** so viewers can read them effortlessly, while `tts_text` handles Devanagari/phonetic pronunciation under the hood.
 * **Display-Only Profanity Masking in `.srt`:** Apply display-only masking on hard profanity (`f*ck`, `sh*t`, `b*tch`, `c*nt`, `a*shole`) inside `.srt` files to protect YouTube automated ad-suitability scans—**never** masking non-profane words like `blood`, `kill`, `murder`, `war`, or `dead`—while spoken audio remains raw after the clean `15s` intro.

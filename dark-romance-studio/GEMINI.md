@@ -8,7 +8,7 @@ Standalone, 100% free ($0), commercial-safe 2D YouTube studio for **Midnight Ali
 
 ## Free ($0) Compute Split & Model Stack
 - **Antigravity IDE (agent + `Nano Banana 3`):** Research, Series Bible, scripts/beats, and **Hero Cast + Key Props** as native RGBA transparent PNGs. Always persist `prompts.json` before generation, cap concurrency at **3 max**, and fail-fast with clean resume on `429`.
-- **Zero-Touch Free Kaggle `GPU T4 x2` API:** Auth via `KAGGLE_API_TOKEN` (`KGAT_...`) or `~/.kaggle/kaggle.json`. Zero manual GUI-vs-API stop gates.
+- **Zero-Touch Free Kaggle `GPU T4 x2` API:** Auth via `KAGGLE_API_TOKEN` (`KGAT_...`) or `~/.kaggle/kaggle.json`. Zero manual stop gates or interactive pauses.
   - **10-minute queue stall watchdog (`packages/cloud/src/kaggle/runner.ts`):** cancels & resubmits any kernel stuck in `queued` > `600_000` ms (configurable via `studio_config.json`), preserving the 80% weekly GPU quota guard.
   - **Bulk scenes:** `cagliostrolab/animagine-xl-4.0` (`CreativeML-Open-RAIL++-M`) from Private Kaggle Dataset `shivamramraika/animagine-xl-4-weights` -> `/kaggle/input/animagine-xl-4-weights` (`EulerAncestralDiscreteScheduler` (`Euler a`), `28` steps, `guidance_scale=5.0`, `1344x768` (`16:9`) / `768x1344` (`9:16`), tag-ordered prompt + official quality/negative tags).
   - **TTS (`en`):** `openbmb/VoxCPM2` (`Apache-2.0`) from `shivamramraika/voxcpm2-weights` -> `/kaggle/input/voxcpm2-weights`.

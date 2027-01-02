@@ -2,13 +2,13 @@
 
 **Status:** Locked Blueprint (Ready for Engineering Implementation)  
 **Scope:** `comedy` (`Zero Survival Skills`) ONLY — strict single-genre isolation.  
-**Core Philosophy:** **Quality over speed** (run Voice/TTS on free Kaggle `GPU T4 x2` w/ GUI-vs-API checkpoint, Image/LoRA/FLF2V on Free Kaggle T4 x2 `A100`/`L4` pure `bf16`, local `rembg`/scrubbing/QA/render; never compromise comedic timing or visual punch). Every rule below defines **Target Outcomes + Hard Never-Dos** while leaving implementation freedom open to the best engineering solution.
+**Core Philosophy:** **Quality over speed** (run Antigravity `Nano Banana 3` for Hero Cast + Key Props as native RGBA PNGs normalized to `1000px` height at `y=1000` with `prompts.json` persisted / max 3 concurrent calls / fail-fast resume on `429`; Free Kaggle `GPU T4 x2` via zero-touch API with `10-minute` queue stall watchdog for bulk scenes via `cagliostrolab/animagine-xl-4.0` from `shivamramraika/animagine-xl-4-weights` at `28` steps / `Euler a` / `CFG 5.0` and TTS via `Maya 2 Native` + `VoxCPM2`; local Fedora for `faster-whisper` alignment/`.srt`, Alpha-BBox normalization, scrubbing, QA Contact Sheets, and Remotion rendering). Every rule below defines **Target Outcomes + Hard Never-Dos** while leaving implementation freedom open to the best engineering solution.
 
 ---
 
 ## 1. Visual Art Bible & Distinct Channel Identity
 
-*Zero Survival Skills* must look unmistakably like its own flagship comedy channel—**zero visual bleed from `Zero Survival Skills`'s vintage parchment aesthetic**.
+*Zero Survival Skills* must look unmistakably like its own flagship comedy channel—bold, modern, snappy flat-cartoon energy with zero visual bleed.
 
 ### 1.1 Signature Style: Bold Snappy Flat-Cartoon
 - **Inspiration & Originality:** Bold, snappy flat-cartoon style leaning toward *NOT YOUR TYPE* / *TheOdd1sOut* (cleaner, punchier shapes than *Domics*), with original proportions and palette so it reads instantly as *Zero Survival Skills*.
@@ -24,14 +24,14 @@
   - Every modern interior (hostel room, classroom, Indian metro/auto, late-night bedroom, chai stall, restaurant booth, office cubicle) uses **Background → Action Plane → Foreground Occlusion Plane** (study desks, dining tables, restaurant booths, car dashboards, hostel bunks) so characters physically sit behind surfaces, lean on tables, or slam laptops shut.
 
 ### 1.2 Whitelisted "Emotion Stages" (`backdrop_mode: "emotion_stage"`)
-- Unlike History (where solid/minimal backdrops are banned), flat-cartoon comedy uses deliberate stylized **Emotion Backdrops** during fast Storytime rants or punchlines:
+- Unlike documentary styles (where solid/minimal backdrops are banned), flat-cartoon comedy uses deliberate stylized **Emotion Backdrops** during fast Storytime rants or punchlines:
   - Crimson animated speed-line wall (rage rant),
   - Soft overhead spotlight in pitch black (existential spiral),
   - Clean minimalist pastel rant stage (rapid commentary).
 - **Validation Rule:** Shots using these must explicitly declare `backdrop_mode: "emotion_stage"` in `scene.json`. `verify:scene` allows intentional animated emotion stages while continuing to **hard-block accidental blank/empty voids**.
 
 ### 1.3 Hard Never-Dos (Art Direction)
-- **NEVER** reuse History's vintage parchment doodle-chibi faces, sepia ink, or archival paintings.
+- **NEVER** use vintage parchment doodle-chibi faces, sepia ink, or archival paintings.
 - **NEVER** render stiff talking-head stretches where a character stands motionless while reading jokes.
 - **NEVER** illustrate lines literally one-by-one like a PowerPoint slide; visuals must escalate, subvert, or contrast the spoken line.
 
@@ -45,11 +45,11 @@
 
 ---
 
-## 3. Expressive Comedy Lip-Sync & Face Acting
+## 3. Expressive Comedy Pose Swaps & Speaking Cadence
 
-- **Calibrated Hand-Inked Mouth Swaps:**
-  - Standard faster-whisper visemes (`12 fps`, episode-absolute `timeMs`, strictly on `is_speaking: true` characters) mapped proportionally to each pose's `mouth_anchor`.
-  - **5 Dedicated Comedy Override Mouths** triggered directly by script emotion tags: `jaw_drop`, `smug_grin`, `manic_scream`, `awkward_squiggly`, `deadpan_flat_line`.
+- **`POOF!` Smoke-Cloud Pose & Expression Swaps:**
+  - Replace brittle mouth overlays with crisp pose/expression swaps (`PoofCloudSwap`), subtle squash/stretch, and `faster-whisper` speech-interval head-bobbing cadence strictly on `is_speaking: true` characters.
+  - Dedicated comedy reaction expressions triggered directly by script emotion tags: `jaw_drop`, `smug_grin`, `manic_scream`, `awkward_squiggly`, `deadpan_flat_line`.
 - **Paired Eye-Mode Swaps & Micro-Acting:**
   - Expressive eye states: `normal_dots`, `suspicious_squint`, `wide_panic_rings`, `dead_inside`, `sparkle_delulu`, `wheeze_closed`.
   - Randomized **auto-blinks** every `2.5–4.0s` + **`deadpan_eye_twitch`** micro-loop specifically for awkward silent holds.
@@ -75,7 +75,7 @@ Forge reusable `2×2` (4-frame) or `2`-frame `12 fps` comedy action loops direct
 - **Secondary Sight Gags:** Plant subtle background jokes (absurd wall posters, unhinged alarm times on a phone, a friend doing something chaotic in the background) to drive rewatches and comments.
 
 ### Layer 4: Selective `12 fps` FLF2V Hero Chaos (~15%) + Dramatic Anime Cut-Ins
-- **FLF2V Hero Physical Comedy:** Use commercial-safe **`Wan 2.1 / 2.2 FLF2V`** or **`LTX-Video`** (`Apache-2.0`) on **Free Kaggle T4 x2 (`A100`/`L4`, pure `bf16`)**, strictly **quantized to `12 fps`**, for wild physical interactions (tripping over a hostel chair, dramatic dodge, throwing a phone across the room, chaotic group scramble).
+- **FLF2V Hero Physical Comedy:** Use commercial-safe **`Wan 2.1 / 2.2 FLF2V`** or **`LTX-Video`** (`Apache-2.0`) on **Free Kaggle `GPU T4 x2`**, strictly **quantized to `12 fps`**, for wild physical interactions (tripping over a hostel chair, dramatic dodge, throwing a phone across the room, chaotic group scramble).
 - **"Dramatic Anime / Hyper-Detailed Shock" Cut-Ins:**
   - Occasionally smash-cut from normal flat-cartoon style into a **`0.8–1.8s` dramatic anime or hyper-detailed shock face** on peak betrayals, fatal embarrassment, or absurd reveals (paired with speed-lines + heavy bass boom or anime sting).
   - **Rationing Rule:** Cap at **`2–4` per long-form episode** and **`0–1` per Short** so the tonal whiplash stays hilarious and never wears thin.
@@ -116,9 +116,9 @@ Instead of hardcoding a fixed list of UI gags inside the renderer, implement a *
 
 ## 7. Preserved Channel Packaging, Tone, Subtitles & Clean-Export Hygiene
 
-- **Runtime & Structure:** `9–13 min` (`540–780s`, `~1,450–2,100` words), `0–5s` hook, `8s` cold open → `2s` sting, `mid_video_cta: none`, `10s` outro, `9:16`-only watermark (`top_left`, `0.3` opacity), `1s` mid-roll breathers (`~3–4 min`, `~7–8 min`), button payoff ending.
+- **Runtime & Structure (Series Mode):** `20–25 min` multi-episode `16:9` Series Mode (`4–12` episodes/season, `4–8` chapters/episode), `0–5s` hook, `8s` cold open → `2s` sting, `mid_video_cta: none`, `10s` outro, `9:16`-only watermark (`top_left`, `0.3` opacity), `1s` mid-roll breathers, button payoff ending.
 - **BGM & Audio:** `comedy_upbeat` / `awkward_tension` / `chaos_panic` BGM pools, hard `[BGM CUT]` before deadpan punchlines, `48 kHz` / `-14 LUFS` / `-1.0 dBTP`.
 - **Monetization-Smart Profanity:** First `15s` strictly clean; unfiltered Hinglish/English slang natural after `~1 min` where voice earns it (`script.md` & `tts_text` raw/unmasked).
 - **Zero Burned-In Dialogue Captions (Per Doc #2 Section 7):** `burn_captions_16x9: false`, `burn_captions_9x16: false` (only intentional diegetic UI/gag text stays on screen). Export **Romanized Hinglish `.srt`** files for both the `16:9` master and **each rebased `9:16` Short** with display-only profanity masking (`f*ck`, `sh*t`).
-- **Checkpoint 2 & Visual QA:** Mandatory **universal Checkpoint 2** Contact Sheet approval + automated `>= 15%` alpha edge-clip rejection for all newly forged characters/props/locations/FLF2V clips + 5-point Shorts `npm run qa:visual` gate (with 3-frame motion-transition strips and optional local `automated checks` QA Contact Sheet VLM critic).
+- **Checkpoint 2 & Visual QA:** Mandatory **universal Checkpoint 2** Contact Sheet approval + automated `>= 15%` alpha edge-clip rejection + Canonical Alpha-BBox Auto-Normalizer for all newly forged characters/props/locations/FLF2V clips + deterministic 5-point Shorts `npm run qa:visual` Contact Sheet gate (with 3-frame motion-transition strips).
 - **Clean-Export Metadata & Watermark Sanitization (Studio-Wide Invariant):** Every forged PNG, mastered WAV, and rendered MP4 (`16:9` + all `9:16` Shorts + thumbnails) must be stripped of all PNG text/C2PA (`caBX`) chunks, EXIF/XMP, generator prompts/seeds, audio RIFF/ID3 tags, MP4 container/encoder metadata (`Made with Remotion`, `comment`, `Lavf`, `Lavc`), and H.264 x264 SEI NALs (`-bsf:v filter_units=remove_types=6`) so zero hidden AI provenance leaks into deliverables. *(Full FFmpeg/Pillow/audit engineering specification lives in **Doc #5: `shorts_clean_export_hygiene_visual_qa_v2.md`**.)*

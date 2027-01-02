@@ -57,7 +57,7 @@ Maintain a studio `pronunciation_lexicon.json` and separate what the TTS reads f
 ### 3.4 Acoustic Scene Perspective (FFmpeg Vocal Filters)
 Stop placing every voice inside the same flat studio booth. Support lightweight FFmpeg acoustic presets per line:
 * `clean_close` (default): Crisp narration / intimate indoor dialogue.
-* `internal_thought`: Close-mic warmth + subtle `-18 dB` dreamy reverb tail for Dark Romance internal monologues so viewers instantly distinguish private thought from spoken dialogue.
+* `internal_thought`: Close-mic warmth + subtle `-18 dB` dreamy reverb tail for inner monologues so viewers instantly distinguish private thought from spoken dialogue.
 * `radio_phone`: `300 Hz–3.4 kHz` bandpass + light static crackle for ship radios, walkie-talkies, and phone calls.
 * `hall_outdoor`: Subtle `6–10%` spatial reverb for battlefields, throne rooms, or marble hallways.
 
@@ -81,7 +81,7 @@ Support **`120–250ms` audio/visual overlaps** in `scene.json`:
 ### 4.3 The 3-Layer Studio Soundstage (`48 kHz`, `-14 LUFS`, `-1.0 dBTP`)
 1. **Layer 1 — World Ambience Bed (`-34 to -40 dBFS`):** Continuous low-level environment bed (rain on penthouse glass, wooden ship creak + ocean wind, college canteen hum) so voices sit inside a real space.
 2. **Layer 2 — Action & Entity Foley (`-14 to -20 dBFS`):** Auto-layered from asset `associated_sfx` bindings (sailing ships, flying planes, war-room paper rustle) plus motion-synced whooshes, pops, heels on marble, and chat pings (`5 ms` pad + `5 ms` fade-in on `one_shot` trims).
-3. **Layer 3 — Dynamic BGM & Musical Punctuation:** Sidechain-ducked cleanly under speech (`-18 dB` for phone-speaker clarity), **hard-cut dead silent** (`[BGM CUT]`) `150–250ms` right before major deadpan punchlines, and swelled into Dark Romance cliffhangers.
+3. **Layer 3 — Dynamic BGM & Musical Punctuation:** Sidechain-ducked cleanly under speech (`-18 dB` for phone-speaker clarity), **hard-cut dead silent** (`[BGM CUT]`) `150–250ms` right before major deadpan punchlines, and swelled into dramatic cliffhangers.
 
 ---
 

@@ -2,7 +2,7 @@
 
 **Status:** Locked Blueprint (Ready for Engineering Implementation)  
 **Scope:** `dark_romance` (`Midnight Alibi`) ONLY — strict single-genre isolation.  
-**Core Philosophy:** **Quality over speed** (run Voice/TTS on free Kaggle `GPU T4 x2` w/ GUI-vs-API checkpoint, Image/LoRA/I2V on Free Kaggle T4 x2 `A100`/`L4` pure `bf16`, local `rembg`/scrubbing/QA/render; never compromise atmosphere, attractiveness, or emotional tension). Every rule below defines **Target Outcomes + Hard Never-Dos** while leaving implementation freedom open.
+**Core Philosophy:** **Quality over speed** (run Antigravity `Nano Banana 3` for Hero Cast + Key Props as native RGBA PNGs normalized to `1000px` height at `y=1000` with `prompts.json` persisted / max 3 concurrent calls / fail-fast resume on `429`; Free Kaggle `GPU T4 x2` via zero-touch API with `10-minute` queue stall watchdog for bulk scenes via `cagliostrolab/animagine-xl-4.0` from `shivamramraika/animagine-xl-4-weights` at `28` steps / `Euler a` / `CFG 5.0` and TTS via `VoxCPM2` + `Maya 2 Native`; local Fedora for `faster-whisper` alignment/`.srt`, Alpha-BBox normalization, scrubbing, QA Contact Sheets, and Remotion rendering). Every rule below defines **Target Outcomes + Hard Never-Dos** while leaving implementation freedom open.
 
 ---
 
@@ -22,7 +22,7 @@ Used strictly as **lighting, linework, and camera-grammar benchmarks**—never c
 ### 1.2 Channel Packaging & Hard Never-Dos
 - **`brand_profile` Anchors:** Obsidian (`#070709`), Deep Crimson (`#8B1E2D`), Ivory (`#F2F4F7`), `Playfair Display` / `Plus Jakarta Sans` (Hindi/Devanagari: `Rozha One` / `Noto Sans Devanagari`), `8–10s` cold open → `2s` sting, `mid_video_cta: none`, `10s` outro, `9:16`-only watermark.
 - **Hard Never-Dos:**
-  - **NEVER** render circle-head puppets (`HistoryPuppetSvg`), crude geometric figures, bordered placeholder boxes, or flat `#1C2522` voids anywhere in episodes or thumbnails.
+  - **NEVER** render generic cartoon circle-head puppets, crude geometric figures, bordered placeholder boxes, or flat `#1C2522` voids anywhere in episodes or thumbnails.
   - **NEVER** use snappy cartoon squash-and-stretch, bouncy pop-ins, or goofy comedy whooshes.
   - **NEVER** paste brightly lit cutouts onto dark rooms without matching scene relighting and atmospheric depth.
 
@@ -30,7 +30,7 @@ Used strictly as **lighting, linework, and camera-grammar benchmarks**—never c
 
 ## 2. Three-Tier Visual Shot Grammar
 
-Direct episodes across three complementary visual tiers so `9–12 min` dramas feel cinematic rather than repetitive:
+Direct episodes across three complementary visual tiers so `20–25 min` Series Mode dramas feel cinematic rather than repetitive:
 
 ### Tier 1 — Multi-Plane 2.5D Acting (~50% of Shots)
 - Characters drawn from expanded Character Bibles (`8+` expressions + **bust close-ups + `4–6` dramatic poses** such as `leaning_wall`, `holding_whiskey`, `looking_over_shoulder`, `hand_in_pocket`, `collar_adjust`).
@@ -39,10 +39,10 @@ Direct episodes across three complementary visual tiers so `9–12 min` dramas f
 
 ### Tier 2 — Full-Scene Unified CG Interaction Plates (~30% of Shots)
 - Whenever two characters share physical proximity or touch (grabbing a wrist, stepping into personal space, whispering beside an ear, pinning against a doorframe, handing over a burner phone or dossier), **never fake it with two floating cutouts**.
-- Forge a single unified full-bleed **CG Interaction Plate** anchored to both leads' `master_reference.png` via **`FLUX.2 [klein] 4B`** (`Apache-2.0`) / **`Nano Banana 3`** (`Apache-2.0`) **forged directly in full cinematic scene lighting**, gated by Checkpoint 2 Contact Sheet approval.
+- Forge a single unified full-bleed **CG Interaction Plate** anchored to both leads' `master_reference.png` via **`cagliostrolab/animagine-xl-4.0`** (`CreativeML-Open-RAIL++-M`) / **`Nano Banana 3`** **forged directly in full cinematic scene lighting**, gated by Checkpoint 2 Contact Sheet approval.
 
 ### Tier 3 — Selective `24 fps` Smooth Cinema I2V / FLF2V Hero Shots (~15–20% of Shots)
-- Unlike History and Comedy (which quantize motion to `12 fps`), *Midnight Alibi* uses **smooth `24 fps` restrained cinema motion** via **`Wan 2.1 / 2.2`** or **`LTX-Video`** (`Apache-2.0`) on **Free Kaggle T4 x2 (`A100`/`L4`, pure `bf16`)** for `2–4s` slow-burn hero beats: hair shifting in night wind, rain tracing down window glass as eyes flick up, a slow turn over the shoulder, fingers tilting a chin, or headlights sweeping across a dark room.
+- *Midnight Alibi* uses **smooth `24 fps` restrained cinema motion** via **`Wan 2.1 / 2.2`** or **`LTX-Video`** (`Apache-2.0`) on **Free Kaggle `GPU T4 x2`** for `2–4s` slow-burn hero beats: hair shifting in night wind, rain tracing down window glass as eyes flick up, a slow turn over the shoulder, fingers tilting a chin, or headlights sweeping across a dark room.
 - Motion must stay deliberate and subtle (zero chaotic AI morphing), with mandatory Checkpoint 2 visual sign-off.
 
 ---
@@ -81,7 +81,7 @@ Every Lead's layered sheet standard includes toggleable `state_overlay` plates:
 
 ### 4.1 Facial Dialogue Mode (`"expression_swaps"` Default)
 - **Default Mode:** **`"expression_swaps"` + Subtle Micro-Acting** (`"motion_comic_cuts"` retained as an accepted backward-compatible alias) — smooth `150–250ms` crossfades between approved painted expressions (`guarded`, `smirk`, `possessive`, `vulnerable`, `furious`, `shocked`, `whisper`) paired with slow breathing drift, subtle eye-glint/blinks, and camera focus pulls.
-- **Vector `mouth_flaps` OFF by Default:** Keep cartoon vector mouth overlays disabled on Dark Romance so painted manhwa realism is never broken (retaining scaled `mouth_anchor` math strictly as an opt-in fallback).
+- **Zero Mouth Overlays:** Keep all cartoon mouth overlays disabled on Dark Romance so painted manhwa realism is never broken; drive subtle speaking presence strictly with painted expression swaps and `faster-whisper` speech-interval cadence.
 
 ### 4.2 Manhwa Eye-Strip & Split-Panel Cut-Ins
 - Support tight horizontal/diagonal **manhwa eye-strip and panel-cut inserts** focusing strictly on narrowing eyes, a guarded smirk, or a clenched hand during whispered threats and **First-Person Internal Monologues**.
@@ -131,7 +131,7 @@ Implement a modular **Diegetic Overlay Registry (`packages/renderer/src/overlays
 
 ### 7.2 Preserved Narrative, Audio & Monetization Contracts
 - **POV & Voice (Per Doc #2):** **Zero third-person narrator.** Dialogue-First + **First-Person Internal Monologue** (lead's own voice with `internal_thought` close-mic filter). `S01E02+` opens with `~15s` clipped-dialogue `"Previously on..."` (`buildPreviouslyOnContext()`).
-- **Episode 1 Cold Open & Structure:** `9–12 min` (`540–720s`, `~1,250–1,800` words incl. pauses); Ep 1 opens with an `8–10s` in-medias-res flash-forward hook → `2s` sting → `SerifTimeCard`; **3–4 acts** with `1s` mid-roll breathers (`~3–4 min`, `~7–8 min`); razor-sharp smash-to-black cliffhanger.
+- **Episode 1 Cold Open & Structure (Series Mode):** `20–25 min` multi-episode `16:9` Series Mode (`4–12` episodes/season, `4–8` chapters/episode); Ep 1 opens with an `8–10s` in-medias-res flash-forward hook → `2s` sting → `SerifTimeCard`; **3–4 acts** with `1s` mid-roll breathers; razor-sharp smash-to-black cliffhanger.
 - **Unapologetic Adult Drama & Monetization-Smart Profanity:** *Haunting Adeline*-level adult drama (obsession, stalker/cat-and-mouse, possessiveness, blackmail/leverage, power imbalance, blurred lines, fade-to-black heat—no bans beyond YouTube hard lines). First `15s` strictly clean of hard profanity; raw audio after opening minute; display-only `.srt` masking.
 - **Audio Pools:** `assets/audio/sfx/drama/` + `dark_tension` / `romantic_melancholy` / `betrayal_cliffhanger` BGM, `48 kHz` / `-14 LUFS` / `-1.0 dBTP`.
 - **Checkpoint 2 & Clean-Export Hygiene:** Universal Checkpoint 2 Contact Sheet approval + `>= 15%` Alpha Edge-Clip pre-flight required for all newly forged raster/video assets; only `"approved"` slots enter `scene.json`; sync `story_bible.json` & `location_bible.json` on `rendered`. Strip all PNG metadata/C2PA (`caBX`) chunks post-forge, wipe container/encoder tags (`Made with Remotion`, `comment`, `Lavf`, `Lavc`) and H.264 x264 SEI NALs (`-bsf:v filter_units=remove_types=6`) on final MP4/thumbnails, and pass the Doc #5 automated `npm run verify:exports` leak-check gate. *(Full engineering spec in **Doc #5: `shorts_clean_export_hygiene_visual_qa_v2.md`**.)*

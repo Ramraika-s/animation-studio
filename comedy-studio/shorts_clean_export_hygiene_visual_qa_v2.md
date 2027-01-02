@@ -70,27 +70,23 @@ Enforced across **all 3 channels** so zero hidden AI provenance, prompts, seeds,
 ## 3. Visual, Physics, Logic & Audio-Sync QA v2 (3 Gates)
 
 ### Gate 1 — Hard Structural & Domain-Logic Checks (`npm run verify:scene`)
-- **Spatial & Domain Physics:**
-  - Naval paths validated against Natural Earth land polygons via `d3.geoContains` (fails if waypoints cross dry land unless tagged `portage` / `canal` / `landing`).
-  - Land units stay on land unless tagged `amphibious` / `crossing`; aircraft stay unconstrained.
-  - Historical/world-tag consistency: blocks anachronistic props/locations (e.g., smartphone inside `gothic_manor` or `1904` battle).
+- **Spatial & Domain Consistency:**
+  - Validates framing, prop grounding, and `world_tag` consistency across everyday comedy scenes.
 - **Grounding, Continuity & Pacing:**
   - Characters anchored to floor/desk planes (foreground occlusion aligned to waist/desk anchors).
   - Enforces *Zero Survival Skills* `continuity_state` (wardrobe, outerwear on/off, hair state, visible injuries/marks across continuous scenes).
-  - Genre-aware deterministic hold ceilings (**clean break — zero legacy v1 exceptions**): `<= 5000 ms` History/Comedy `16:9`, `<= 7500 ms` animated `tension_hold` Dark Romance `16:9` (active parallax/particle/focus/expression motion required), `1200–2500 ms` `deadpan_hold` Comedy, `<= 3500 ms` History/Comedy `9:16` Shorts, `<= 4000 ms` Dark Romance `9:16` Shorts; whitelists `backdrop_mode: "emotion_stage"` in Comedy only.
+  - Genre-aware deterministic hold ceilings (**clean break — zero legacy v1 exceptions**): `<= 5000 ms` `16:9`, `1200–2500 ms` `deadpan_hold`, `<= 3500 ms` `9:16` Shorts; whitelists `backdrop_mode: "emotion_stage"`.
   - Requires concrete `visual_intent` per shot linking visuals directly to spoken lines.
 - **Typography & Readability Lint:**
   - Minimum **WCAG `4.5:1` contrast** on badges/stamps/UI overlays.
   - Bounding-box collision detector flagging overlapping labels, map markers, compass roses, or watermarks against the `9:16` safe zone.
   - Whitespace/ligature check flagging crushed words (`crossingtheir`) and leaked TTS tags (`<laugh>`, `[BEAT]`) in `.srt` or diegetic cards.
 
-### Gate 2 — Universal Asset-Level Pre-Checkpoint-2 Hygiene (All 3 Genres)
+### Gate 2 — Asset-Level Pre-Checkpoint-2 Hygiene (Zero Survival Skills)
 - **Alpha Edge-Clip Detector:** Scans every forged transparent sprite's alpha border (`top`, `left`, `right`, plus `bottom` unless intentionally waist-up/desk-lean) with `>= 15%` breathing margin; auto-rejects sliced hats, hands, or props and escalates to surgical regen before reaching Checkpoint 2.
 - **Aspect-Ratio & Anchor Check:** Verifies zero stretching, minimum resolution/sharpness, and confirms `manifest.json` anchor points land inside opaque pixels.
 
-### Gate 3 — Expanded `npm run qa:visual` (Stills + Motion Strips + Local `automated checks` VLM Critic)
-- Renders stills for `16:9` (cold open, act boundaries, hero CG/FLF2V shots, cliffhanger/outro), all `3` thumbnails, and **all Shorts at `5` sample points (`START`, `25%`, `50%`, `75%`, `END`)**.
-- **3-Frame Motion-Transition Strip:** Captures `(t-1, t, t+1)` around key `12 fps` smear/pose swaps and `24 fps` I2V hero shots to confirm fluid motion with zero morphing glitches.
-- Flags blank/low-variance frames, duplicate consecutive Short samples (respecting Comedy `deadpan_hold`), and boundary-bleed flashes on rendered MP4 tail frames (`-0.12s`, `-0.04s`, last frame).
-- **Optional Local VLM Visual Critic (`automated checks`, ZERO Ollama):**
-  - Runs on-demand via `automated checks/build/bin/automated checks` loading `./models/QA Contact Sheet-UD-Q8_K_XL.gguf` + `--mmproj ./models/mmproj-F16.gguf` with `--reasoning-budget 0` (start/stop cleanly around the QA pass, structured JSON output). Scans `qa_contact_sheet.png` tiles purely to flag visual/logic anomalies (*"ship crosses landmass"*, *"text overlaps face"*, *"sliced hat"*, *"floating cutout"*) as advisory warnings before manual Checkpoint 3 review.
+### Gate 3 — Deterministic `npm run qa:visual` (Stills + Motion Strips + Contact Sheet)
+- Renders stills for `16:9` (cold open, act boundaries, hero shots, outro), all `3` thumbnails, and **all Shorts at `5` sample points (`START`, `25%`, `50%`, `75%`, `END`)**.
+- **3-Frame Motion-Transition Strip:** Captures `(t-1, t, t+1)` around key `12 fps` `POOF!` pose swaps and hero shots to confirm fluid motion with zero morphing glitches.
+- Flags blank/low-variance frames, duplicate consecutive Short samples (respecting `deadpan_hold`), and boundary-bleed flashes on rendered MP4 tail frames (`-0.12s`, `-0.04s`, last frame), assembling `qa_contact_sheet.png` for human Checkpoint 3 review.

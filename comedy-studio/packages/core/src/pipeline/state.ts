@@ -23,7 +23,7 @@ export type PipelineStage = z.infer<typeof PipelineStageSchema>;
 const ALLOWED_FORWARD_TRANSITIONS: Record<PipelineStage, readonly PipelineStage[]> = {
   idea: ["checkpoint1_script_pending"],
   checkpoint1_script_pending: ["checkpoint1_approved"],
-  // Checkpoint 2 is mandatory for Dark Romance / 2.5D forged assets, optional for vector/comic genres.
+  // Checkpoint 2 is mandatory for forged raster assets, optional for procedural vector scenes.
   checkpoint1_approved: ["checkpoint2_assets_pending", "audio_ready"],
   checkpoint2_assets_pending: ["checkpoint2_approved"],
   checkpoint2_approved: ["audio_ready"],
